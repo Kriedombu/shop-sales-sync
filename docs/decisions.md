@@ -47,3 +47,11 @@
 - 결정: 앱은 `className` · 전역 CSS로 패키지 요소를 덮지 않는다(`kriedombu-ui check`가 막는 길). 패키지에서 고친다. 그 전까지 `test/e2e/screens.test.mjs`의 `KNOWN`이 1 · 2를 **규칙 + 요소**로 정확히 짚어 건너뛰고, 마지막 시험이 그 둘이 아직 나는지 본다 — 패키지가 고쳐지면 빨강이 되어 목록을 지우게 한다. 다른 규칙 · 다른 요소의 위반은 그대로 빨강
 - 3은 사고 스위치 화면(먼저 순서 8) 전에 패키지 판을 올려 고친다. 그 화면의 e2e에 스위치 대비 측정을 넣는다
 - 확인 방법(위반 주입 — 한 빌드에 넷): 로그인 화면에 600px 칸 → 가로 스크롤 91-269 빨강 · 수집 로그에 alt 없는 그림 → `image-alt` 빨강 · 로그아웃이 세션을 지우지 않음 → 옛 쿠키 통과로 빨강 · `KNOWN`에 나지 않는 항목 → 마지막 시험 빨강. 되돌려 초록
+
+## D-007 Supabase 명령은 레포 밖 비밀 파일을 `node --env-file`로만 넘기고 판정만 남긴다 (2026-12-18)
+
+- 결정: `pnpm supabase:env:init`이 빈 틀(`scripts/supabase.env.example`)을 `~/.config/shop-sales-sync/supabase.env`(권한 600 · 덮지 않음)로 복사하고, 사람이 값을 넣는다. `pnpm db:migrate:supabase` · `pnpm check:supabase`는 `scripts/supabase-run.sh`가 그 파일을 `node --env-file`로 넘긴다 — 셸 스크립트는 파일이 있는지만 본다
+- 결과(`.test-tmp/supabase-<명령>.txt`)에는 고객사 · 판정 · 오류 코드(SQLSTATE · Node · Prisma)만. 연결 문자열 · 호스트 · 오류 문장은 찍지 않는다(문장에 호스트가 섞임)
+- 판정 코드는 Supabase와 로컬이 같다: `test/db/supabase-check.test.mjs`가 로컬 고객사 DB 둘로 돌린다(풀러 꼴만 로컬에서 건너뜀)
+- 확인 방법: 로컬 판정 실패 0 · A 실행 연결에 B 주소 → 고객사 표지 · 잠금 끊기 빨강 · `SET LOCAL lock_timeout`을 뺌 → 잠금 끊기 빨강(4.0초 잠금 얻음) · 실행기 결과 파일에서 연결 문자열 0건
+- 남은 일: 사람이 Supabase에서 두 명령을 돌린 결과로 「연결 구성」 결정을 적는다(판정 표 D14)
