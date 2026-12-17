@@ -24,5 +24,6 @@ mkdir -p "$OUT_DIR"
 STATUS=${PIPESTATUS[0]}
 echo "결과 파일: $OUT"
 NOTIFY="$HOME/.claude/hooks/notify-done.sh"
-[ -x "$NOTIFY" ] && "$NOTIFY" "supabase $MODE" "$OUT"
+# pnpm supabase:setup이 부르면 그쪽이 끝에 한 번만 알린다
+[ -z "${SSS_NO_NOTIFY:-}" ] && [ -x "$NOTIFY" ] && "$NOTIFY" "supabase $MODE" "$OUT"
 exit "$STATUS"

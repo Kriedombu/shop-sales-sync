@@ -55,3 +55,11 @@
 - 판정 코드는 Supabase와 로컬이 같다: `test/db/supabase-check.test.mjs`가 로컬 고객사 DB 둘로 돌린다(풀러 꼴만 로컬에서 건너뜀)
 - 확인 방법: 로컬 판정 실패 0 · A 실행 연결에 B 주소 → 고객사 표지 · 잠금 끊기 빨강 · `SET LOCAL lock_timeout`을 뺌 → 잠금 끊기 빨강(4.0초 잠금 얻음) · 실행기 결과 파일에서 연결 문자열 0건
 - 남은 일: 사람이 Supabase에서 두 명령을 돌린 결과로 「연결 구성」 결정을 적는다(판정 표 D14)
+
+## D-008 Supabase 비밀 파일은 묻고 답해 채우고, 채우기 · migrate · check를 한 명령으로 (2026-12-18)
+
+- 까닭: 사람이 파일에 문자열 넷을 손으로 넣은 05:26 실행에서 check 「설정 꼴」이 고객사 a · b 모두 실패(`DATABASE_URL` 포트 6543 아님 · `pgbouncer=true` · `connection_limit=1` 없음 · `DIRECT_URL` 포트 5432 아님 — 나머지 판정은 통과). 사용자 「스크립트로 수행 안되나?」
+- 결정: `pnpm supabase:setup`(`scripts/supabase-setup.sh`)이 `scripts/supabase-env-fill.mjs`(묻고 답함) → `supabase-run.sh migrate` → `check`를 차례로 돌고 앞이 실패하면 멈춘다. 채우기는 고객사마다 풀러 문자열 하나(트랜잭션 · 세션 어느 쪽이든)와 비밀번호만 받아, 같은 풀러 호스트 · `postgres.<ref>` 사용자로 트랜잭션 풀러(6543 · `?pgbouncer=true&connection_limit=1`)와 세션 풀러(5432)를 만든다. 비밀번호는 퍼센트 부호로 바꾸고 화면에 찍지 않는다. 파일은 임시 파일 → 이름 바꾸기 · 권한 600 · 값이 이미 있으면 물어보고 덮는다. 터미널이 아니면 종료 코드 2
+- 결과: `.test-tmp/supabase-setup.txt`에 세 단계 판정을 합쳐 남기고(시작할 때 앞 결과를 지움) 알림은 끝에 한 번(`SSS_NO_NOTIFY`로 단계별 알림을 끔). 따로 쓰는 `supabase:env:init` · `db:migrate:supabase` · `check:supabase`는 그대로
+- 가드: Supabase 화면의 자리 표시 `[YOUR-PASSWORD]`가 든 주소를 비밀 값 꼴에서 허용(`test/unit/guard.test.mjs`에 허용 줄)
+- 확인 방법: `test/unit/supabase-env-fill.test.mjs`(어느 풀러 문자열을 넣어도 같은 결과 · 특수 문자 비밀번호 되읽기 · Direct connection · 다른 프로토콜 · ref 없는 사용자 거절 · 오류 문장에 값 없음) · 가상 터미널로 가짜 값 채우기(비밀번호 화면 출력 0 · 권한 600 · `readTenants`가 6543 · 5432로 읽음) · 값이 있는 파일에 「n」 → 파일 해시 같음 · 터미널 아님 → setup이 채우기에서 멈춤

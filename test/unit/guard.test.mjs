@@ -191,6 +191,7 @@ describe("가드 — 로컬 훅", () => {
       "전화 010-0000-0000 · 주문 2026-12-18 · 금액 1,234,567원",
       "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app",
       "DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/app",
+      "DIRECT_URL=postgresql://postgres.ref:[YOUR-PASSWORD]@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres",
       "경로는 ./app/page.tsx · src/lib",
       "시각 12:30 · 비율 3/4 · 매출 ÷ 광고비",
     ].join("\n")
