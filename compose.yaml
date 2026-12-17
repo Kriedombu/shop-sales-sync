@@ -1,0 +1,15 @@
+# 로컬 시험용 PostgreSQL(잠금 · 동시성 · 큐 시험). CI는 같은 판의 서비스 컨테이너를 쓴다
+services:
+  postgres:
+    image: postgres:17.7
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sss_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sss_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

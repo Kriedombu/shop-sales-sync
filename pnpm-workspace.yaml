@@ -1,0 +1,4 @@
+allowBuilds:
+  puppeteer: true
+overrides:
+  "@adobe/react-spectrum": "3.47.5"

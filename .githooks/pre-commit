@@ -1,0 +1,3 @@
+#!/bin/sh
+# 공개 레포 가드: 스테이징한 내용 · 경로 · 브랜치 이름
+exec node scripts/guard.mjs staged
