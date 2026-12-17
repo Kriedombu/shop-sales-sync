@@ -1,0 +1,273 @@
+// 고객사 DB 하나의 스키마. 고객사마다 이 스키마가 한 벌씩 따로 적용된다(docs/spec/data-model.md).
+// 표 · 칸 이름은 SQL 기준(snake_case) — 잠금 · 판 규칙 · 집계는 원시 SQL로 쓰므로 이름을 맞춘다.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum source_kind {
+  sales
+  ad
+}
+
+enum revision_mode {
+  version
+  time
+  none
+}
+
+enum trigger_kind {
+  cron
+  manual
+  recollect
+  rerun
+}
+
+enum trigger_outcome {
+  ok
+  error
+}
+
+enum job_kind {
+  cron
+  manual
+  recollect
+}
+
+enum job_status {
+  queued
+  running
+  retry_wait
+  done
+  failed_final
+}
+
+enum job_event_type {
+  claimed
+  page_done
+  yielded
+  retry_scheduled
+  lease_expired
+  stale_write_rejected
+  done
+  failed_final
+  recovered
+  conflict
+  possible_gap
+}
+
+enum conflict_rule {
+  same_revision
+  same_revised_at
+}
+
+// ── 사람 · 세션 ──
+
+model operator {
+  id           String        @id
+  display_name String
+  sessions     session[]
+  triggers     trigger_log[]
+}
+
+model session {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token_hash  Bytes     @unique
+  operator_id String
+  operator    operator  @relation(fields: [operator_id], references: [id])
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at  DateTime  @db.Timestamptz(6)
+  revoked_at  DateTime? @db.Timestamptz(6)
+
+  @@index([expires_at])
+}
+
+// ── 브랜드 · 곳 · 계정 ──
+
+model brand {
+  id       String           @id
+  name     String
+  accounts source_account[]
+}
+
+model source {
+  code          String           @id
+  kind          source_kind
+  revision_mode revision_mode
+  display_name  String
+  accounts      source_account[]
+}
+
+model source_account {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id    String
+  brand       brand              @relation(fields: [brand_id], references: [id])
+  source_code String
+  source      source             @relation(fields: [source_code], references: [code])
+  watermark   Json               @default("{}")
+  credential  source_credential?
+  jobs        collect_job[]
+  raws        raw_record[]
+  currents    current_version[]
+  conflicts   version_conflict[]
+  totals      daily_total[]
+
+  @@unique([brand_id, source_code])
+}
+
+model source_credential {
+  account_id        String         @id @db.Uuid
+  account           source_account @relation(fields: [account_id], references: [id])
+  client_id         String
+  secret            String
+  access_token      String?
+  access_expires_at DateTime?      @db.Timestamptz(6)
+  refresh_token     String?
+  updated_at        DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+// ── 큐 · 실행 기록 ──
+
+model trigger_log {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id      String          @unique
+  kind            trigger_kind
+  received_at     DateTime        @default(now()) @db.Timestamptz(6)
+  schedule_header String?
+  operator_id     String?
+  operator        operator?       @relation(fields: [operator_id], references: [id])
+  enqueued        Int             @default(0)
+  outcome         trigger_outcome @default(ok)
+  error_type      String?
+  jobs            collect_job[]
+}
+
+model collect_job {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id      String             @db.Uuid
+  account         source_account     @relation(fields: [account_id], references: [id])
+  trigger_id      String?            @db.Uuid
+  trigger         trigger_log?       @relation(fields: [trigger_id], references: [id])
+  kind            job_kind
+  dedupe_key      String             @unique
+  window_from     DateTime           @db.Timestamptz(6)
+  window_to       DateTime           @db.Timestamptz(6)
+  status          job_status         @default(queued)
+  lease_no        Int                @default(0)
+  lease_until     DateTime?          @db.Timestamptz(6)
+  leased_by       String?
+  attempts        Int                @default(0)
+  next_run_at     DateTime           @default(now()) @db.Timestamptz(6)
+  cursor          Json               @default("{}")
+  pages_done      Int                @default(0)
+  fetched         Int                @default(0)
+  inserted        Int                @default(0)
+  deduped         Int                @default(0)
+  stale           Int                @default(0)
+  conflicts       Int                @default(0)
+  last_error_type String?
+  created_at      DateTime           @default(now()) @db.Timestamptz(6)
+  started_at      DateTime?          @db.Timestamptz(6)
+  finished_at     DateTime?          @db.Timestamptz(6)
+  events          job_event[]
+  raws            raw_record[]
+  conflict_rows   version_conflict[]
+
+  @@index([status, next_run_at])
+}
+
+model job_event {
+  id           BigInt         @id @default(autoincrement())
+  occurred_at  DateTime       @default(now()) @db.Timestamptz(6)
+  request_id   String
+  tenant       String
+  job_id       String         @db.Uuid
+  job          collect_job    @relation(fields: [job_id], references: [id])
+  lease_no     Int
+  type         job_event_type
+  error_type   String?
+  attempts     Int
+  detail       Json           @default("{}")
+  recovered_at DateTime?      @db.Timestamptz(6)
+
+  @@index([job_id, occurred_at])
+}
+
+// ── 원본 · 판 · 집계 ──
+
+model raw_record {
+  id             BigInt             @id @default(autoincrement())
+  account_id     String             @db.Uuid
+  account        source_account     @relation(fields: [account_id], references: [id])
+  external_id    String
+  revision       Int?
+  revised_at     DateTime?          @db.Timestamptz(6)
+  settled_on     DateTime?          @db.Date
+  occurred_at    DateTime?          @db.Timestamptz(6)
+  business_day   DateTime           @db.Date
+  amount_won     BigInt
+  metrics        Json               @default("{}")
+  content_hash   Bytes
+  body           Json
+  received_at    DateTime           @default(now()) @db.Timestamptz(6)
+  job_id         String?            @db.Uuid
+  job            collect_job?       @relation(fields: [job_id], references: [id])
+  lease_no       Int?
+  current_of     current_version[]
+  conflicts_cur  version_conflict[] @relation("conflict_current")
+  conflicts_new  version_conflict[] @relation("conflict_incoming")
+
+  @@unique([account_id, external_id, content_hash])
+}
+
+model current_version {
+  account_id   String         @db.Uuid
+  account      source_account @relation(fields: [account_id], references: [id])
+  external_id  String
+  raw_id       BigInt
+  raw          raw_record     @relation(fields: [raw_id], references: [id])
+  business_day DateTime       @db.Date
+  amount_won   BigInt
+  decided_by   Int
+  updated_at   DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([account_id, external_id])
+  @@index([account_id, business_day])
+}
+
+model version_conflict {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  account_id      String         @db.Uuid
+  account         source_account @relation(fields: [account_id], references: [id])
+  external_id     String
+  current_raw_id  BigInt
+  current_raw     raw_record     @relation("conflict_current", fields: [current_raw_id], references: [id])
+  incoming_raw_id BigInt
+  incoming_raw    raw_record     @relation("conflict_incoming", fields: [incoming_raw_id], references: [id])
+  rule            conflict_rule
+  detected_at     DateTime       @default(now()) @db.Timestamptz(6)
+  job_id          String?        @db.Uuid
+  job             collect_job?   @relation(fields: [job_id], references: [id])
+
+  @@unique([current_raw_id, incoming_raw_id])
+}
+
+model daily_total {
+  account_id   String         @db.Uuid
+  account      source_account @relation(fields: [account_id], references: [id])
+  business_day DateTime       @db.Date
+  amount_won   BigInt
+  item_count   Int
+  impressions  BigInt         @default(0)
+  clicks       BigInt         @default(0)
+  provisional  Boolean        @default(false)
+  updated_at   DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([account_id, business_day])
+}

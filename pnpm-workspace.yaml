@@ -1,4 +1,7 @@
 allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
+  prisma: true
   puppeteer: true
 overrides:
   "@adobe/react-spectrum": "3.47.5"
