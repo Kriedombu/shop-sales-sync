@@ -133,6 +133,7 @@ type ActionResult<T> =
 - 응답 본문: `[{ id, created_ms, updated_ms, total_price, discount }]` · 머리글 `Link: <…&page_key=…>; rel="next"`
 - 끝: `Link`에 `rel="next"`가 없음
 - 재개 지점: 다음 `Link` 주소. 기간 단위가 아니라 **마지막으로 반영한 `updated_ms` − 5분**부터 받습니다. 처음 받을 때는 7일 전 한국 00:00부터
+- 기간 다시 수집: 시작일 한국 00:00을 `updated_since`로 보내고 지금까지 수정된 건을 모두 받습니다. 이 API는 끝일로 자를 수 없으므로 끝일 뒤의 건도 함께 들어옵니다(판 규칙 · 고유 제약으로 중복 · 되돌림은 없음)
 - 토큰 만료: 401 · `WWW-Authenticate: Bearer error="invalid_token"`
 
 **매체 G**
