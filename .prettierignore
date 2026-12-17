@@ -6,3 +6,6 @@ node_modules/
 docs/screens-layout/
 # 아티팩트 페이지 작업 폴더(git에서 뺌)
 .artifact/
+# pnpm theme:build가 만드는 것(pnpm theme:check가 원본과 견줌)
+app/theme.css
+app/theme.gen.ts

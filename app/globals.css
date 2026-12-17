@@ -1,4 +1,5 @@
 @import "kriedombu-ui/layers.css";
 @import "@heroui/styles";
 @import "kriedombu-ui/styles.css";
-@import "kriedombu-ui/theme/darren-web.css";
+/* 테마 ⑤ — scripts/theme.mjs가 만든 것(먼저 순서 3-C에서 고름) */
+@import "./theme.css";

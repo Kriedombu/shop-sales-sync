@@ -1,4 +1,4 @@
-// SC-1 로그인(docs/spec/screens.md). 배치 · 테마는 화면 정리(먼저 순서 3-C)에서 고른 뒤 다시 다듬는다
+// SC-1 로그인(docs/spec/screens.md). 배치 L4 A — 옆 칸에 데모 설명(해 볼 수 있는 것 · 지원자 개인 데모 · 지어낸 데이터)
 import { Button, FocusPage, PlainFrame, Prose, Stack } from "kriedombu-ui"
 import { redirect } from "next/navigation"
 import { COPY } from "@/app/copy"
@@ -29,6 +29,15 @@ export default async function LoginPage({
           children: (
             <Prose>
               <p>{COPY.login.aside}</p>
+              <p>
+                <strong>{COPY.login.tryTitle}</strong>
+              </p>
+              <ul>
+                {COPY.login.tryList.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+              <p>{COPY.login.disclosure}</p>
             </Prose>
           ),
         }}

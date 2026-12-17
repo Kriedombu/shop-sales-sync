@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import localFont from "next/font/local"
 import "./globals.css"
+import { RADIUS, THEME } from "./theme-config"
 import {
   LeaveGuard,
   ThemeConfigProvider,
@@ -16,11 +17,6 @@ const pretendard = localFont({
   weight: "45 920",
   variable: "--kui-font-body",
 })
-// global-error.tsx와 같은 값
-const THEME = {
-  storageKey: "sss-theme",
-  colors: { light: "#ffffff", dark: "#12140f" },
-}
 
 export const metadata: Metadata = { title: "매출 · 광고비 통합" }
 
@@ -30,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="ko"
       data-theme="light"
       data-density="compact"
-      data-radius="up"
+      data-radius={RADIUS}
       className={`light ${pretendard.variable}`}
       suppressHydrationWarning
     >

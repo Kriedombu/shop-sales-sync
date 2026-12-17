@@ -6,6 +6,7 @@
 // 링크 라우터(NextRouter)가 없어 「홈으로」는 네이티브 링크로 페이지를 새로 불러온다
 import localFont from "next/font/local"
 import "./globals.css"
+import { RADIUS, THEME } from "./theme-config"
 import { useEffect } from "react"
 import {
   ButtonLink,
@@ -22,10 +23,6 @@ const pretendard = localFont({
   weight: "45 920",
   variable: "--kui-font-body",
 })
-const THEME = {
-  storageKey: "sss-theme",
-  colors: { light: "#ffffff", dark: "#12140f" },
-}
 
 export default function GlobalError({
   error,
@@ -44,7 +41,7 @@ export default function GlobalError({
       lang="ko"
       data-theme="light"
       data-density="compact"
-      data-radius="up"
+      data-radius={RADIUS}
       className={`light ${pretendard.variable}`}
       suppressHydrationWarning
     >

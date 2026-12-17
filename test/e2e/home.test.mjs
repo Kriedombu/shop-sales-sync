@@ -33,7 +33,7 @@ describe("로그인 → 첫 화면", () => {
     ])
     expect(new URL(page.url()).pathname).toBe("/")
     expect(await page.$eval("h1", (el) => el.textContent)).toContain(
-      "매출 · 광고비 통합",
+      "통합 매출",
     )
     expect(await page.content()).toContain("고객사 A")
     expect((await checkPage(page, { maxPrimary: 2 })).violations).toEqual([])

@@ -1,0 +1,70 @@
+"use client"
+
+// 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴 셋: 통합 매출 · 수집 로그 · 사고 스위치
+// 머리말 사용자 메뉴: 담당자 · 「고객사 X · 지원자 개인 데모」 · 로그아웃(POST /api/session/logout — 이 세션만 없앰)
+import { useRef, type ReactNode } from "react"
+import { usePathname } from "next/navigation"
+import { BarChart3, ListChecks, ToggleLeft } from "lucide-react"
+import { AdminFrame, type Crumb, type SideNavGroup } from "kriedombu-ui"
+import { NextNavLocation } from "kriedombu-ui/next"
+import { COPY } from "@/app/copy"
+
+const S = COPY.screens
+const NAV: SideNavGroup[] = [
+  { items: [{ href: "/", label: S.sales.title, icon: <BarChart3 /> }] },
+  {
+    title: COPY.frame.navCollect,
+    items: [
+      { href: "/collect", label: S.collect.title, icon: <ListChecks /> },
+      { href: "/collect/faults", label: S.faults.title, icon: <ToggleLeft /> },
+    ],
+  },
+]
+
+export function crumbsOf(pathname: string): Crumb[] {
+  if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
+  if (pathname.startsWith("/collect/jobs/"))
+    return [
+      { label: S.collect.title, href: "/collect" },
+      { label: S.job.title },
+    ]
+  if (pathname.startsWith("/collect")) return [{ label: S.collect.title }]
+  return [{ label: S.sales.title }]
+}
+
+export default function AppShell({
+  operatorName,
+  tenantLabel,
+  children,
+}: {
+  operatorName: string
+  tenantLabel: string
+  children: ReactNode
+}) {
+  const pathname = usePathname()
+  const logout = useRef<HTMLFormElement>(null)
+  return (
+    <NextNavLocation>
+      <AdminFrame
+        brand={{ name: COPY.appName }}
+        nav={NAV}
+        user={{
+          name: operatorName,
+          description: tenantLabel,
+          items: [
+            [
+              {
+                label: COPY.home.logout,
+                onPress: () => logout.current?.requestSubmit(),
+              },
+            ],
+          ],
+        }}
+        crumbs={crumbsOf(pathname)}
+      >
+        {children}
+      </AdminFrame>
+      <form ref={logout} action="/api/session/logout" method="post" hidden />
+    </NextNavLocation>
+  )
+}

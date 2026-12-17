@@ -22,14 +22,16 @@
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "test:e2e": "vitest run --project e2e",
-    "gate:fast": "pnpm guard && pnpm spec:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm kui:check && pnpm test:unit",
+    "gate:fast": "pnpm guard && pnpm spec:check && pnpm theme:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm kui:check && pnpm test:unit",
     "gate": "pnpm gate:fast && pnpm build && pnpm test:db && pnpm test:e2e",
     "hooks:install": "git config core.hooksPath .githooks",
     "db:up": "docker compose -p shop-sales-sync up -d --wait",
     "db:down": "docker compose -p shop-sales-sync down",
     "db:migrate": "node scripts/db/migrate.mjs",
     "db:generate": "prisma generate",
-    "layout:shots": "node scripts/layout-shots.mjs"
+    "layout:shots": "node scripts/layout-shots.mjs",
+    "theme:build": "node scripts/theme.mjs build",
+    "theme:check": "node scripts/theme.mjs check"
   },
   "dependencies": {
     "@heroui/react": "3.2.6",
@@ -52,6 +54,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "~19.2.18",
     "@types/react-dom": "~19.2.7",
+    "axe-core": "4.14.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.0",
     "pg": "^8.23.1",

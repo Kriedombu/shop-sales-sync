@@ -6,6 +6,7 @@ import { join } from "node:path"
 import puppeteer from "puppeteer"
 import { createTheme, themeToCss } from "kriedombu-ui/theme"
 import { checkPage } from "../test/e2e/render.mjs"
+import { appTheme, RADIUS as APP_RADIUS, SEED as BRAND } from "./theme.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
 const OUT = join(ROOT, "docs/screens-layout")
@@ -24,11 +25,16 @@ const SCREENS = [
 ]
 
 const SEED = "#3558d6"
-const BRAND = "#f4a91e"
-const BRAND_INK = "#2b1f04"
-/** 테마 후보 — css가 비면 지금 테마(globals.css의 darren-web) 그대로 */
+/** 테마 후보 — 앱 테마(globals.css)를 덮어 그린다 */
 const THEMES = [
-  { id: "t1-darren-web", radius: "up", css: "" },
+  {
+    id: "t1-darren-web",
+    radius: "up",
+    css: await readFile(
+      join(ROOT, "node_modules/kriedombu-ui/dist/themes/darren-web.css"),
+      "utf8",
+    ),
+  },
   {
     id: "t2-darren-admin",
     radius: "base",
@@ -49,15 +55,11 @@ const THEMES = [
     radius: "base",
     css: themeToCss(createTheme({ seed: BRAND }), { root: ":root" }),
   },
-  // 같은 시드 + 밝은 모드 주 버튼만 잉크 색. `ink` 옵션은 어두운 모드 버튼도 #2b1f04로 만들어
-  // 어두운 바탕(#141311)에 버튼이 묻힌다(테마 검사는 버튼 위 글자 대비만 봄) — 그래서 밝은 모드만 덮는다
+  // 앱이 쓰는 테마(⑤ — 3-C에서 고름) — scripts/theme.mjs 원본 그대로
   {
     id: "t5-seed-f4a91e-ink",
-    radius: "base",
-    css: themeToCss(
-      createTheme({ seed: BRAND, overrides: { action: { light: BRAND_INK } } }),
-      { root: ":root" },
-    ),
+    radius: APP_RADIUS,
+    css: themeToCss(appTheme(), { root: ":root" }),
   },
 ]
 /** LAYOUT_THEMES=t4,t5처럼 주면 그 테마만 찍고 나머지 그림 · 결과는 그대로 둔다(이미 찍은 것을 다시 찍지 않게) */
@@ -140,7 +142,7 @@ async function main() {
             await page.evaluate((radius) => {
               document.documentElement.dataset.radius = radius
             }, theme.radius)
-            if (theme.css) await page.addStyleTag({ content: theme.css })
+            await page.addStyleTag({ content: theme.css })
             await page.evaluate(() => document.fonts.ready)
             if (rail) {
               const toggle = await page.$(
