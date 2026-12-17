@@ -5,7 +5,8 @@
 //   node scripts/guard.mjs staged                 스테이징한 파일 내용 · 경로 + 지금 브랜치 이름(pre-commit)
 //   node scripts/guard.mjs message <파일>          커밋 메시지(commit-msg)
 //   node scripts/guard.mjs pre-push <원격 이름>    표준 입력의 push 목록: 그 push의 커밋 전부 · 브랜치 이름(pre-push)
-//   node scripts/guard.mjs range <이전> <이후> <브랜치>   CI: push의 커밋 전부와 바뀐 파일 · 브랜치 이름
+//   node scripts/guard.mjs ci                     CI: push 이벤트의 커밋 전부와 바뀐 파일 · 브랜치 이름
+//   node scripts/guard.mjs range <이전> <이후> <브랜치>   같은 일을 인자로(로컬에서 CI 흉내)
 //   node scripts/guard.mjs tree                   추적 · 새 파일 전체(게이트)
 //
 // 금지어 목록: 환경 변수 GUARD_WORDS(줄마다 하나 — CI 비밀 값) → 없으면 git config guard.listPath의 파일(레포 밖).
@@ -325,6 +326,18 @@ export function main(argv = process.argv.slice(2)) {
         found.push(...scanCommit(c, wordRes))
       return report(found, "push된 커밋")
     }
+    if (mode === "ci") {
+      // GitHub Actions push: 이전 · 이후는 이벤트 파일에서, 브랜치는 GITHUB_REF_NAME에서 읽는다
+      // (워크플로 글에 넣으면 로그에 찍히므로 스크립트 안에서만 읽는다)
+      const event = JSON.parse(
+        readFileSync(process.env.GITHUB_EVENT_PATH ?? "", "utf8"),
+      )
+      const branch = process.env.GITHUB_REF_NAME ?? ""
+      const found = branch ? scanBranch(branch, wordRes) : []
+      for (const c of commitsBetween(event.before ?? "", event.after ?? ""))
+        found.push(...scanCommit(c, wordRes))
+      return report(found, "push된 커밋")
+    }
     if (mode === "tree") {
       const paths = splitZ(
         git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]),
@@ -339,7 +352,7 @@ export function main(argv = process.argv.slice(2)) {
       return report(found, "작업 폴더 전체")
     }
     console.error(
-      "쓰는 법: guard.mjs staged | message <파일> | pre-push <원격> | range <이전> <이후> <브랜치> | tree",
+      "쓰는 법: guard.mjs staged | message <파일> | pre-push <원격> | ci | range <이전> <이후> <브랜치> | tree",
     )
     return 2
   } catch (e) {

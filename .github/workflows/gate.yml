@@ -1,0 +1,60 @@
+# 공개 레포 가드와 게이트. push에서만 돈다(외부 PR · 의존성 자동 PR은 받지 않음 — pull_request_target 쓰지 않음)
+name: gate
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    # 그 push의 커밋 전부 · 바뀐 파일 · 커밋 메시지 · 브랜치 이름. 걸린 낱말 · 브랜치 이름이 로그에 찍히지 않게
+    # actions/checkout(받는 브랜치 이름을 찍음)을 쓰지 않고 커밋 해시로만 받는다
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.13.1
+      - name: 커밋 해시로 받기
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --no-tags origin "${GITHUB_SHA}"
+          git checkout -q --detach "${GITHUB_SHA}"
+      - name: 가드
+        env:
+          GUARD_WORDS: ${{ secrets.GUARD_WORDS }}
+        run: node scripts/guard.mjs ci
+
+  gate:
+    needs: guard
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sss_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sss_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      GUARD_WORDS: ${{ secrets.GUARD_WORDS }}
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/sss_test
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Ubuntu 23.10+는 권한 없는 사용자 네임스페이스를 막아 Chrome 샌드박스가 뜨지 않는다 — 시험 코드에서 샌드박스를 끄지 않고 러너 설정을 연다
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # 로컬 gate와 같은 명령 · 같은 순서
+      - run: pnpm gate

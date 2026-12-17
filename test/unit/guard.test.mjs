@@ -234,3 +234,72 @@ describe("가드 — push 범위(G10 · G11의 로컬 짝)", () => {
     expect(r.code, r.out).toBe(0)
   })
 })
+
+describe("가드 — CI 모드(이벤트 파일 · GITHUB_REF_NAME)", () => {
+  /** @param {string} before @param {string} after @param {string} branch @param {string | undefined} words */
+  function ci(before, after, branch, words) {
+    const ev = join(
+      dir,
+      "..",
+      `event-${Math.random().toString(36).slice(2)}.json`,
+    )
+    writeFileSync(ev, JSON.stringify({ before, after }))
+    const env = {
+      GITHUB_EVENT_PATH: ev,
+      GITHUB_REF_NAME: branch,
+      GUARD_WORDS: words ?? "",
+    }
+    const r = spawnSync("node", ["scripts/guard.mjs", "ci"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, ...env },
+    })
+    rmSync(ev, { force: true })
+    return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") }
+  }
+  const head = () => run(["rev-parse", "HEAD"]).out.trim()
+  /** @param {string} path @param {string} text @param {string} msg */
+  const skip = (path, text, msg) => {
+    put(path, text)
+    run(["add", "-A"])
+    run(["commit", "-q", "--no-verify", "-m", msg])
+  }
+  const WORDS = `${LATIN}\n${HANGUL}\n`
+
+  it("G10 짝: 커밋 셋 가운데에만 위반 → 빨강", () => {
+    const base = head()
+    skip("a.md", "하나\n", "첫째")
+    skip("b.md", `둘 ${HANGUL}\n`, "둘째")
+    skip("c.md", "셋\n", "셋째")
+    const r = ci(base, head(), "main", WORDS)
+    expect(r.code).toBe(1)
+    noLeak(r.out)
+  })
+
+  it("G12 짝: 비밀 값(GUARD_WORDS)이 없고 목록 경로도 없으면 실패", () => {
+    run(["config", "--unset", "guard.listPath"])
+    const r = ci(head(), head(), "main", undefined)
+    expect(r.code).toBe(2)
+  })
+
+  it("G14 짝: 브랜치 이름 · 커밋 메시지 위반 → 빨강 · 낱말을 찍지 않음", () => {
+    const base = head()
+    skip("d.md", "넷\n", "평범")
+    const b = ci(base, head(), `feat/${LATIN}`, WORDS)
+    expect(b.code).toBe(1)
+    expect(b.out).toContain("브랜치 이름 · 금지어")
+    noLeak(b.out)
+    const base2 = head()
+    skip("e.md", "다섯\n", `${HANGUL} 메시지`)
+    const m = ci(base2, head(), "main", WORDS)
+    expect(m.code).toBe(1)
+    expect(m.out).toMatch(/커밋 [0-9a-f]{7} 메시지:1 · 금지어/)
+    noLeak(m.out)
+  })
+
+  it("새 브랜치(이전이 0)는 원격에 없는 커밋 전부를 본다 · 깨끗하면 통과", () => {
+    skip("f.md", "여섯\n", "깨끗")
+    const r = ci("0".repeat(40), head(), "main", WORDS)
+    expect(r.code, r.out).toBe(0)
+  })
+})
