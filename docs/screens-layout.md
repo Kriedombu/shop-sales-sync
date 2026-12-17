@@ -3,7 +3,7 @@
 화면마다 셸(바깥 틀) · 페이지 템플릿 · 영역 배치를 정하고, 테마 후보마다 찍은 그림으로 사람이 배치와 테마를 고릅니다. 무엇이 보이고 어떤 상태가 있는지는 [화면 동작](spec/screens.md)이 정하고, 이 문서는 **어디에 어떤 틀로 놓는지**만 정합니다.
 
 - 견본: `app/layout-preview/*` — `LAYOUT_PREVIEW=1`일 때만 열리고(아니면 404) DB를 쓰지 않는 견본 데이터만 그립니다. 고른 뒤 3-D에서 실제 화면으로 옮기고 지웁니다
-- 다시 찍기: `pnpm build` → `pnpm layout:shots` → `docs/screens-layout/`(그림 69장 · `results.json`)
+- 다시 찍기: `pnpm build` → `pnpm layout:shots` → `docs/screens-layout/`(그림 115장 · `results.json`). 테마 몇 개만 다시 찍으려면 `LAYOUT_THEMES=t4,t5 pnpm layout:shots`(나머지 그림 · 결과는 그대로)
 - 부품: kriedombu-ui v0.9.1 템플릿 · 부품만 씁니다. 다섯 화면 모두 맞는 템플릿이 있어 「템플릿 없음 — 캡처 근거」가 필요한 화면은 없습니다
 
 ## 화면마다
@@ -28,7 +28,7 @@
 | SC-4 재개 지점을 옆 칸(`aside`)에                  | 사건 표의 「복구 시각」 열이 가려짐           | 작업 \| 재개 지점을 두 칸으로, 사건 표는 전체 폭                                |
 | SC-5 곳마다 패널                                   | 명세의 「곳 × 사고 표」와 다름                | 표를 기본안 A로, 패널은 비교안 B로 남김                                         |
 
-## 측정(세 테마 같은 값)
+## 측정(다섯 테마 같은 값)
 
 `0` = 페이지 가로 스크롤 없음 · 「검사」 = `checkRender` 위반 수 · 「표 안 넘김」 = 표가 제 안에서 가로로 넘기는 것(그림자로 표시됨). 「768 접음」은 사이드바를 접은(rail) 채입니다.
 
@@ -47,26 +47,33 @@
 
 ### 1. 테마
 
-| 후보                  | 무엇                                               | 모서리     | 데모 B에서                    |
-| --------------------- | -------------------------------------------------- | ---------- | ----------------------------- |
-| ① `darren-web`        | 지금 쓰는 것 · 흰 바탕 · 올리브 초록               | `up`(둥긂) | 패키지 CSS 그대로             |
-| ② `darren-admin`      | 옅은 초록 바탕 위 흰 패널 · 같은 초록              | `base`     | 패키지 CSS 그대로             |
-| ③ 시드 파랑 `#3558d6` | `createTheme({ seed })`로 만든 것 · 흰 바탕 · 파랑 | `base`     | 테마 모듈로 CSS를 만들어 넣음 |
+| 후보                    | 무엇                                                                                                       | 모서리     | 데모 B에서                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------- |
+| ① `darren-web`          | 지금 쓰는 것 · 흰 바탕 · 올리브 초록                                                                       | `up`(둥긂) | 패키지 CSS 그대로             |
+| ② `darren-admin`        | 옅은 초록 바탕 위 흰 패널 · 같은 초록                                                                      | `base`     | 패키지 CSS 그대로             |
+| ③ 시드 파랑 `#3558d6`   | `createTheme({ seed })`로 만든 것 · 흰 바탕 · 파랑                                                         | `base`     | 테마 모듈로 CSS를 만들어 넣음 |
+| ④ 시드 노랑 `#f4a91e`   | 지원처 브랜드 노랑(로고 · 사이트 CSS)을 시드로 · 따뜻한 미색 바탕 · 주 버튼은 대비를 맞춰 겨자색 `#9e6a00` | `base`     | 같음                          |
+| ⑤ 시드 노랑 + 잉크 버튼 | ④에서 밝은 모드 주 버튼만 `#2b1f04`(지원처 사이트의 짙은 글자색) · 노랑은 선택 · 현재 메뉴 · 링크에만      | `base`     | 같음                          |
+
+- ④ · ⑤ 모두 테마 모듈 검사(밝음 · 어두움) 문제 0건. 모듈이 「강조가 주의 색에 가까워 진행 · 안내는 파랑으로」 바꿨다(메모 R6)
+- ⑤를 `ink` 옵션으로 만들면 어두운 모드 주 버튼도 `#2b1f04`가 되어 어두운 바탕 `#141311`에 묻힌다. 테마 검사는 버튼 위 글자 대비만 보아 잡지 못한다 → 밝은 모드만 덮고 어두운 모드는 모듈 값(`#5e4110`)
+- ④ · ⑤의 「재시도 대기」 같은 주의 배지가 브랜드 노랑과 가까운 색이다. 배지에 「!」 아이콘과 글이 있어 색으로만 가르지는 않는다
+- 로고 · 회사 이름은 쓰지 않고 색만 빌린다(「지원자 개인 데모」 표시 그대로)
 
 같은 화면을 테마끼리 견주기(1280):
 
-| 화면   | ① darren-web                                                      | ② darren-admin                                                      | ③ 시드 파랑                                                      |
-| ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| SC-1   | [그림](screens-layout/t1-darren-web-sc1-login-1280.webp)          | [그림](screens-layout/t2-darren-admin-sc1-login-1280.webp)          | [그림](screens-layout/t3-seed-blue-sc1-login-1280.webp)          |
-| SC-2   | [그림](screens-layout/t1-darren-web-sc2-sales-1280.webp)          | [그림](screens-layout/t2-darren-admin-sc2-sales-1280.webp)          | [그림](screens-layout/t3-seed-blue-sc2-sales-1280.webp)          |
-| SC-3   | [그림](screens-layout/t1-darren-web-sc3-collect-1280.webp)        | [그림](screens-layout/t2-darren-admin-sc3-collect-1280.webp)        | [그림](screens-layout/t3-seed-blue-sc3-collect-1280.webp)        |
-| SC-4   | [그림](screens-layout/t1-darren-web-sc4-job-1280.webp)            | [그림](screens-layout/t2-darren-admin-sc4-job-1280.webp)            | [그림](screens-layout/t3-seed-blue-sc4-job-1280.webp)            |
-| SC-5 A | [그림](screens-layout/t1-darren-web-sc5-faults-1280.webp)         | [그림](screens-layout/t2-darren-admin-sc5-faults-1280.webp)         | [그림](screens-layout/t3-seed-blue-sc5-faults-1280.webp)         |
-| SC-5 B | [그림](screens-layout/t1-darren-web-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t2-darren-admin-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t3-seed-blue-sc5b-faults-panels-1280.webp) |
+| 화면   | ①                                                                 | ②                                                                   | ③                                                                | ④                                                                  | ⑤                                                                      |
+| ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| SC-1   | [그림](screens-layout/t1-darren-web-sc1-login-1280.webp)          | [그림](screens-layout/t2-darren-admin-sc1-login-1280.webp)          | [그림](screens-layout/t3-seed-blue-sc1-login-1280.webp)          | [그림](screens-layout/t4-seed-f4a91e-sc1-login-1280.webp)          | [그림](screens-layout/t5-seed-f4a91e-ink-sc1-login-1280.webp)          |
+| SC-2   | [그림](screens-layout/t1-darren-web-sc2-sales-1280.webp)          | [그림](screens-layout/t2-darren-admin-sc2-sales-1280.webp)          | [그림](screens-layout/t3-seed-blue-sc2-sales-1280.webp)          | [그림](screens-layout/t4-seed-f4a91e-sc2-sales-1280.webp)          | [그림](screens-layout/t5-seed-f4a91e-ink-sc2-sales-1280.webp)          |
+| SC-3   | [그림](screens-layout/t1-darren-web-sc3-collect-1280.webp)        | [그림](screens-layout/t2-darren-admin-sc3-collect-1280.webp)        | [그림](screens-layout/t3-seed-blue-sc3-collect-1280.webp)        | [그림](screens-layout/t4-seed-f4a91e-sc3-collect-1280.webp)        | [그림](screens-layout/t5-seed-f4a91e-ink-sc3-collect-1280.webp)        |
+| SC-4   | [그림](screens-layout/t1-darren-web-sc4-job-1280.webp)            | [그림](screens-layout/t2-darren-admin-sc4-job-1280.webp)            | [그림](screens-layout/t3-seed-blue-sc4-job-1280.webp)            | [그림](screens-layout/t4-seed-f4a91e-sc4-job-1280.webp)            | [그림](screens-layout/t5-seed-f4a91e-ink-sc4-job-1280.webp)            |
+| SC-5 A | [그림](screens-layout/t1-darren-web-sc5-faults-1280.webp)         | [그림](screens-layout/t2-darren-admin-sc5-faults-1280.webp)         | [그림](screens-layout/t3-seed-blue-sc5-faults-1280.webp)         | [그림](screens-layout/t4-seed-f4a91e-sc5-faults-1280.webp)         | [그림](screens-layout/t5-seed-f4a91e-ink-sc5-faults-1280.webp)         |
+| SC-5 B | [그림](screens-layout/t1-darren-web-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t2-darren-admin-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t3-seed-blue-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t4-seed-f4a91e-sc5b-faults-panels-1280.webp) | [그림](screens-layout/t5-seed-f4a91e-ink-sc5b-faults-panels-1280.webp) |
 
 360 · 768 · 768 접음은 같은 이름 끝을 `-360` · `-768` · `-768-rail`로 바꾼 파일입니다.
 
-**권고: ② `darren-admin`.** 이 데모는 운영 담당자가 쓰는 어드민입니다. 옅은 바탕 위 흰 패널이 표 · 칸의 경계를 ①보다 또렷하게 나눕니다. 데모 B도 패키지 CSS를 그대로 쓸 수 있습니다. ③은 데모 B에 CSS를 만들어 넣는 일이 하나 늘고, 화면에서 얻는 차이는 색뿐입니다.
+**권고: ⑤ 시드 노랑 + 잉크 버튼.** 지원하는 곳의 브랜드 색으로 만든 데모라는 것이 첫 화면에서 보이면서, 주 버튼(지금 수집 · 다시 돌리기)은 가장 짙은 색이라 또렷합니다. 노랑을 선택 · 링크에만 쓰는 것은 지원처 사이트의 쓰임새와 같습니다. ④는 주 버튼이 겨자색이 되어 브랜드 노랑보다 탁해 보입니다. 브랜드 색을 쓰지 않는다면 ② `darren-admin`(옅은 바탕 위 흰 패널이 경계를 또렷하게 나눔)을 권합니다.
 
 ### 2. 배치
 

@@ -4,3 +4,5 @@ node_modules/
 
 # pnpm layout:shots가 만드는 것
 docs/screens-layout/
+# 아티팩트 페이지 작업 폴더(git에서 뺌)
+.artifact/

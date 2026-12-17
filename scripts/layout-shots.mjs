@@ -24,6 +24,8 @@ const SCREENS = [
 ]
 
 const SEED = "#3558d6"
+const BRAND = "#f4a91e"
+const BRAND_INK = "#2b1f04"
 /** 테마 후보 — css가 비면 지금 테마(globals.css의 darren-web) 그대로 */
 const THEMES = [
   { id: "t1-darren-web", radius: "up", css: "" },
@@ -41,7 +43,33 @@ const THEMES = [
     // themeToCss가 이미 @layer kriedombu.theme로 감싼다 — 한 번 더 감싸면 아래 겹이 되어 지금 테마에 밀린다
     css: themeToCss(createTheme({ seed: SEED }), { root: ":root" }),
   },
+  // 지원처 브랜드 색(로고 · 사이트 CSS의 노랑)을 시드로 — 이름은 색 값으로만 짓는다(공개 레포 금지어)
+  {
+    id: "t4-seed-f4a91e",
+    radius: "base",
+    css: themeToCss(createTheme({ seed: BRAND }), { root: ":root" }),
+  },
+  // 같은 시드 + 밝은 모드 주 버튼만 잉크 색. `ink` 옵션은 어두운 모드 버튼도 #2b1f04로 만들어
+  // 어두운 바탕(#141311)에 버튼이 묻힌다(테마 검사는 버튼 위 글자 대비만 봄) — 그래서 밝은 모드만 덮는다
+  {
+    id: "t5-seed-f4a91e-ink",
+    radius: "base",
+    css: themeToCss(
+      createTheme({ seed: BRAND, overrides: { action: { light: BRAND_INK } } }),
+      { root: ":root" },
+    ),
+  },
 ]
+/** LAYOUT_THEMES=t4,t5처럼 주면 그 테마만 찍고 나머지 그림 · 결과는 그대로 둔다(이미 찍은 것을 다시 찍지 않게) */
+const ONLY = (process.env.LAYOUT_THEMES ?? "")
+  .split(",")
+  .map((x) => x.trim())
+  .filter(Boolean)
+const PICKED = ONLY.length
+  ? THEMES.filter((t) => ONLY.some((o) => t.id.startsWith(o)))
+  : THEMES
+if (ONLY.length && PICKED.length === 0)
+  throw new Error(`LAYOUT_THEMES에 맞는 테마가 없음: ${ONLY.join(", ")}`)
 /** 후보마다 360 · 768 · 1280(a3-plan 3-C 3번)
  * @type {Record<string, number[]>} */
 const WIDTHS = Object.fromEntries(THEMES.map((t) => [t.id, [360, 768, 1280]]))
@@ -79,13 +107,20 @@ async function startServer() {
 }
 
 async function main() {
-  await rm(OUT, { recursive: true, force: true })
+  /** @type {any[]} */
+  let kept = []
+  if (ONLY.length) {
+    const old = JSON.parse(await readFile(join(OUT, "results.json"), "utf8"))
+    kept = old.filter(
+      (/** @type {any} */ r) => !PICKED.some((t) => t.id === r.theme),
+    )
+  } else await rm(OUT, { recursive: true, force: true })
   await mkdir(OUT, { recursive: true })
   const proc = await startServer()
   const browser = await puppeteer.launch({ headless: true })
   const results = []
   try {
-    for (const theme of THEMES) {
+    for (const theme of PICKED) {
       for (const width of WIDTHS[theme.id] ?? [1280]) {
         // 768은 사이드바를 펼친 채(기본)와 접은 채(rail) 둘 다 — 태블릿에서 어느 쪽을 기본으로 할지 고르게
         for (const rail of width === 768 ? [false, true] : [false])
@@ -171,7 +206,7 @@ async function main() {
   }
   await writeFile(
     join(OUT, "results.json"),
-    JSON.stringify(results, null, 2) + "\n",
+    JSON.stringify([...kept, ...results], null, 2) + "\n",
   )
   for (const r of results)
     console.log(
