@@ -1,0 +1,79 @@
+// 빌드된 앱(next build 뒤)을 시험 안에서 띄운다. 고객사 연결은 시험 준비가 넘긴 값(inject("tenantEnv"))
+import { spawn } from "node:child_process"
+import { join } from "node:path"
+
+const ROOT = join(import.meta.dirname, "../..")
+
+/**
+ * @param {{ port: number, tenantEnv: Record<string, string>, extraEnv?: Record<string, string> }} opts
+ */
+export async function startServer({ port, tenantEnv, extraEnv = {} }) {
+  const base = `http://127.0.0.1:${port}`
+  const proc = spawn(
+    join(ROOT, "node_modules/.bin/next"),
+    ["start", "-p", String(port), "-H", "127.0.0.1"],
+    {
+      cwd: ROOT,
+      stdio: ["ignore", "ignore", "pipe"],
+      env: { ...process.env, ...tenantEnv, APP_ORIGIN: base, ...extraEnv },
+    },
+  )
+  let stderr = ""
+  proc.stderr?.on("data", (d) => (stderr += String(d)))
+  // 응답할 때까지 상태를 조회한다(고정 시간 기다림 없음)
+  const end = Date.now() + 60000
+  for (;;) {
+    if (proc.exitCode !== null)
+      throw new Error(
+        `next start가 끝남(${proc.exitCode}) ${stderr.slice(0, 500)}`,
+      )
+    try {
+      const r = await fetch(`${base}/login`)
+      if (r.status === 200) break
+    } catch {
+      // 아직 안 뜸
+    }
+    if (Date.now() > end) throw new Error("60초 안에 뜨지 않음")
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  return {
+    base,
+    proc,
+    stderr: () => stderr,
+    stop: () => {
+      proc.kill("SIGTERM")
+    },
+  }
+}
+
+/**
+ * Set-Cookie 한 줄에서 세션 쿠키 값과 속성
+ * @param {Response} res
+ */
+export function sessionCookieOf(res) {
+  const raw = res.headers
+    .getSetCookie()
+    .find((c) => c.startsWith("__Host-sid="))
+  if (!raw) return null
+  const [pair, ...attrs] = raw.split(";").map((s) => s.trim())
+  return { value: pair.slice("__Host-sid=".length), attrs, raw }
+}
+
+/**
+ * 데모 계정으로 로그인하고 쿠키 값을 돌려준다
+ * @param {string} base
+ * @param {string} account
+ * @param {Record<string, string>} [extra] 본문에 더할 칸
+ */
+export async function login(base, account, extra = {}) {
+  const res = await fetch(`${base}/api/session`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      Origin: base,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ account, ...extra }),
+  })
+  return { res, cookie: sessionCookieOf(res) }
+}

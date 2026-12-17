@@ -1,59 +1,41 @@
-// 첫 화면을 실제 Chrome(Puppeteer)으로 열고 kriedombu-ui 렌더 검사(checkRender)를 건다
-// 빌드된 앱(next build 뒤)을 이 시험 안에서 띄우고 끝나면 내린다
-import { spawn } from "node:child_process"
-import { join } from "node:path"
+// 로그인 화면 → 데모 계정 버튼 → 첫 화면을 실제 Chrome(Puppeteer)으로 누르고 kriedombu-ui 렌더 검사(checkRender)를 건다
 import puppeteer from "puppeteer"
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { checkPage } from "./render.mjs"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { startServer } from "./server.mjs"
 
-const ROOT = join(import.meta.dirname, "../..")
-const PORT = 3101
-const BASE = `http://127.0.0.1:${PORT}`
-/** @type {import("node:child_process").ChildProcess} */ let server
+/** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
 
-// 서버가 응답할 때까지 상태를 조회한다(고정 시간 기다림 없음)
-async function waitReady() {
-  const end = Date.now() + 60000
-  while (Date.now() < end) {
-    if (server.exitCode !== null)
-      throw new Error(`next start가 끝남(${server.exitCode})`)
-    try {
-      const r = await fetch(BASE)
-      if (r.status === 200) return
-    } catch {
-      // 아직 안 뜸
-    }
-    await new Promise((r) => setTimeout(r, 200))
-  }
-  throw new Error("60초 안에 뜨지 않음")
-}
-
 beforeAll(async () => {
-  server = spawn(
-    join(ROOT, "node_modules/.bin/next"),
-    ["start", "-p", String(PORT), "-H", "127.0.0.1"],
-    {
-      cwd: ROOT,
-      stdio: "ignore",
-    },
-  )
-  await waitReady()
+  srv = await startServer({ port: 3101, tenantEnv: inject("tenantEnv") })
   browser = await puppeteer.launch({ headless: true })
 })
 afterAll(async () => {
   await browser?.close()
-  server?.kill("SIGTERM")
+  srv?.stop()
 })
 
-describe("첫 화면", () => {
-  it("제목이 보이고 렌더 검사 위반이 없다", async () => {
+describe("로그인 → 첫 화면", () => {
+  it("로그인 없이 첫 화면을 열면 로그인으로 · 버튼을 누르면 첫 화면 · 렌더 검사 위반 없음", async () => {
     const page = await browser.newPage()
-    const res = await page.goto(BASE, { waitUntil: "networkidle0" })
+    const res = await page.goto(srv.base, { waitUntil: "networkidle0" })
     expect(res?.status()).toBe(200)
-    const h1 = await page.$eval("h1", (el) => el.textContent)
-    expect(h1).toContain("매출 · 광고비 통합")
-    const { violations } = await checkPage(page, { maxPrimary: 2 })
-    expect(violations).toEqual([])
+    expect(new URL(page.url()).pathname).toBe("/login")
+    expect(await page.$eval("h1", (el) => el.textContent)).toContain("로그인")
+    expect((await checkPage(page, { maxPrimary: 2 })).violations).toEqual([])
+
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "networkidle0" }),
+      page.click(
+        'form[aria-label="고객사 A 담당자로 체험"] button[type="submit"]',
+      ),
+    ])
+    expect(new URL(page.url()).pathname).toBe("/")
+    expect(await page.$eval("h1", (el) => el.textContent)).toContain(
+      "매출 · 광고비 통합",
+    )
+    expect(await page.content()).toContain("고객사 A")
+    expect((await checkPage(page, { maxPrimary: 2 })).violations).toEqual([])
   })
 })

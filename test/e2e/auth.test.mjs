@@ -1,0 +1,239 @@
+// 먼저 순서 3 판정 표 D5-D11 · 시험 T-24 · T-25 · T-26 · T-27 · T-23 일부 — 실제 서버 요청으로
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import pg from "pg"
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { login, startServer } from "./server.mjs"
+
+const ROOT = join(import.meta.dirname, "../..")
+const env = inject("tenantEnv")
+/** @type {Awaited<ReturnType<typeof startServer>>} */
+let srv
+/** @type {string} */
+let base
+
+/** @param {string} url @param {string} sql @param {unknown[]} [params] */
+async function q(url, sql, params = []) {
+  const c = new pg.Client({ connectionString: url })
+  await c.connect()
+  try {
+    return (await c.query(sql, params)).rows
+  } finally {
+    await c.end()
+  }
+}
+
+/** 두 고객사 DB의 세션 · 작업 수(변경 0건 확인용) */
+async function counts() {
+  const one = async (/** @type {string} */ url) =>
+    (
+      await q(
+        url,
+        "select (select count(*)::int from session) s, (select count(*)::int from session where revoked_at is not null) r, (select count(*)::int from collect_job) j",
+      )
+    )[0]
+  return { a: await one(env.DATABASE_URL_A), b: await one(env.DATABASE_URL_B) }
+}
+
+/** @param {string | undefined} cookieValue */
+const get = (/** @type {string} */ path, cookieValue) =>
+  fetch(`${base}${path}`, {
+    redirect: "manual",
+    headers: cookieValue ? { Cookie: `__Host-sid=${cookieValue}` } : {},
+  })
+
+/** @param {Response} res */
+const isLoginRedirect = (res) =>
+  [303, 307].includes(res.status) &&
+  (res.headers.get("location") ?? "").startsWith("/login")
+
+beforeAll(async () => {
+  srv = await startServer({ port: 3102, tenantEnv: env })
+  base = srv.base
+})
+afterAll(() => srv?.stop())
+
+describe("D5 로그인", () => {
+  it("로그인할 때마다 새 토큰 · DB에는 해시만 · 쿠키 속성", async () => {
+    const one = await login(base, "demo-a")
+    const two = await login(base, "demo-a")
+    expect(one.res.status).toBe(303)
+    expect(one.res.headers.get("location")).toBe("/")
+    expect(one.cookie && two.cookie).toBeTruthy()
+    const c1 = /** @type {NonNullable<typeof one.cookie>} */ (one.cookie)
+    const c2 = /** @type {NonNullable<typeof two.cookie>} */ (two.cookie)
+    expect(c1.value).not.toBe(c2.value)
+    expect(c1.value.startsWith("a.")).toBe(true)
+    const attrs = c1.attrs.map((a) => a.toLowerCase())
+    for (const want of [
+      "path=/",
+      "httponly",
+      "secure",
+      "samesite=lax",
+      "max-age=43200",
+    ])
+      expect(attrs).toContain(want)
+    expect(attrs.some((a) => a.startsWith("domain="))).toBe(false)
+    // DB에는 토큰 그대로가 아니라 SHA-256만
+    const token = c1.value.slice(2)
+    const hash = createHash("sha256").update(token).digest()
+    const rows = await q(
+      env.DATABASE_URL_A,
+      "select token_hash from session where token_hash = $1",
+      [hash],
+    )
+    expect(rows.length).toBe(1)
+    const raw = await q(
+      env.DATABASE_URL_A,
+      "select count(*)::int n from session where encode(token_hash, 'escape') like $1",
+      [`%${token}%`],
+    )
+    expect(raw[0].n).toBe(0)
+    // 로그인한 쿠키로 첫 화면이 열림
+    const home = await get("/", c2.value)
+    expect(home.status).toBe(200)
+  })
+
+  it("없는 계정 → 400 · 세션 0건", async () => {
+    const before = await counts()
+    const r = await login(base, "demo-z")
+    expect(r.res.status).toBe(400)
+    expect(await counts()).toEqual(before)
+  })
+
+  it("돌아갈 주소는 앱 안 경로만", async () => {
+    const ok = await login(base, "demo-a", { next: "/collect" })
+    expect(ok.res.headers.get("location")).toBe("/collect")
+    const bad = await login(base, "demo-a", { next: "//evil.example/x" })
+    expect(bad.res.headers.get("location")).toBe("/")
+  })
+})
+
+describe("D6 · D7 로그아웃 · 만료 (T-26)", () => {
+  it("두 세션 중 하나만 로그아웃 → 그 세션만 거절 · 다른 세션은 그대로", async () => {
+    const s1 = /** @type {string} */ (
+      (await login(base, "demo-a")).cookie?.value
+    )
+    const s2 = /** @type {string} */ (
+      (await login(base, "demo-a")).cookie?.value
+    )
+    const out = await fetch(`${base}/api/session/logout`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { Origin: base, Cookie: `__Host-sid=${s1}` },
+    })
+    expect(out.status).toBe(303)
+    expect(out.headers.getSetCookie().join()).toMatch(
+      /__Host-sid=;.*Max-Age=0/i,
+    )
+    expect(isLoginRedirect(await get("/", s1))).toBe(true)
+    expect((await get("/", s2)).status).toBe(200)
+  })
+
+  it("만료된 세션 → 거절", async () => {
+    const s = /** @type {string} */ (
+      (await login(base, "demo-a")).cookie?.value
+    )
+    const hash = createHash("sha256").update(s.slice(2)).digest()
+    await q(
+      env.DATABASE_URL_A,
+      "update session set expires_at = now() - interval '1 second' where token_hash = $1",
+      [hash],
+    )
+    expect(isLoginRedirect(await get("/", s))).toBe(true)
+  })
+})
+
+describe("D8 쿠키의 고객사 표시를 바꿈 (T-23 일부)", () => {
+  it("A의 토큰에 B 표시 → 거절(B DB에 해시 없음)", async () => {
+    const s = /** @type {string} */ (
+      (await login(base, "demo-a")).cookie?.value
+    )
+    expect((await get("/", s)).status).toBe(200)
+    expect(isLoginRedirect(await get("/", `b.${s.slice(2)}`))).toBe(true)
+    expect(isLoginRedirect(await get("/", `zz.${s.slice(2)}`))).toBe(true)
+  })
+})
+
+describe("D9 다른 출처 · Origin 없음 (T-27)", () => {
+  it("로그인: Origin 없음 · 다른 출처 → 403 · 세션 0건", async () => {
+    const before = await counts()
+    for (const headers of /** @type {Record<string, string>[]} */ ([
+      {},
+      { Origin: "http://evil.example" },
+      { Origin: "null" },
+    ])) {
+      const r = await fetch(`${base}/api/session`, {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+          ...headers,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ account: "demo-a" }),
+      })
+      expect(r.status).toBe(403)
+      expect(r.headers.getSetCookie()).toEqual([])
+    }
+    expect(await counts()).toEqual(before)
+  })
+
+  it("로그아웃: Origin 없음 · 다른 출처 → 403 · 세션은 살아 있음", async () => {
+    const s = /** @type {string} */ (
+      (await login(base, "demo-a")).cookie?.value
+    )
+    for (const headers of /** @type {Record<string, string>[]} */ ([
+      {},
+      { Origin: "http://evil.example" },
+    ])) {
+      const r = await fetch(`${base}/api/session/logout`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { ...headers, Cookie: `__Host-sid=${s}` },
+      })
+      expect(r.status).toBe(403)
+    }
+    expect((await get("/", s)).status).toBe(200)
+  })
+})
+
+describe("D10 모든 Server Action을 세션 없이 직접 부름 (T-24)", () => {
+  it("빌드의 Server Action 목록 전체가 거절 · 변경 0건", async () => {
+    const path = join(ROOT, ".next/server/server-reference-manifest.json")
+    const manifest = existsSync(path)
+      ? JSON.parse(readFileSync(path, "utf8"))
+      : { node: {} }
+    const ids = Object.keys(manifest.node ?? {})
+    console.log(`Server Action ${ids.length}개`)
+    const before = await counts()
+    for (const id of ids) {
+      const worker =
+        Object.keys(manifest.node[id].workers ?? {})[0] ?? "app/page"
+      const page = worker.replace(/^app/, "").replace(/\/page$/, "") || "/"
+      const r = await fetch(`${base}${page}`, {
+        method: "POST",
+        headers: {
+          Origin: base,
+          "Next-Action": id,
+          "Content-Type": "text/plain;charset=UTF-8",
+        },
+        body: "[]",
+      })
+      const body = await r.text()
+      expect(body, `액션 ${id}`).toContain("UNAUTHENTICATED")
+    }
+    expect(await counts()).toEqual(before)
+  })
+})
+
+describe("D11 본문의 고객사 값 (T-25)", () => {
+  it("demo-a로 로그인하며 tenant=b를 넣어도 세션은 A DB에", async () => {
+    const before = await counts()
+    const r = await login(base, "demo-a", { tenant: "b", operator: "demo-b" })
+    expect(r.cookie?.value.startsWith("a.")).toBe(true)
+    const after = await counts()
+    expect(after.a.s).toBe(before.a.s + 1)
+    expect(after.b).toEqual(before.b)
+  })
+})

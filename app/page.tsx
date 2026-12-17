@@ -1,21 +1,32 @@
-// 뼈대 단계의 첫 화면 — 화면 정리(화면 목록과 배치)를 승인받은 뒤 바꾼다
-import { FocusPage, PlainFrame, Prose } from "kriedombu-ui"
+// SC-2 통합 매출 자리. 로그인한 담당자만 — 본문은 먼저 순서 7에서 채우고, 틀(AdminFrame)은 화면 정리 뒤(3-D)
+import { Button, FocusPage, PlainFrame, Prose, Stack } from "kriedombu-ui"
+import { COPY } from "@/app/copy"
+import { requireSession } from "@/lib/auth/guard"
 
-export default function Home() {
+export default async function Home() {
+  const s = await requireSession("/")
   return (
     <PlainFrame>
       <FocusPage
         header={{
-          title: "매출 · 광고비 통합",
-          description: "개인 데모를 준비하고 있습니다.",
+          title: COPY.appName,
+          description: COPY.home.signedInAs(s.tenant, s.operatorName),
         }}
       >
-        <Prose>
-          <p>
-            여러 판매 채널과 광고 매체의 매출 · 광고비를 모아 통합 손익을
-            봅니다.
-          </p>
-        </Prose>
+        <Stack>
+          <Prose>
+            <p>{COPY.home.preparing}</p>
+          </Prose>
+          <form
+            aria-label={COPY.home.logout}
+            action="/api/session/logout"
+            method="post"
+          >
+            <Button type="submit" variant="secondary" fullWidth>
+              {COPY.home.logout}
+            </Button>
+          </form>
+        </Stack>
       </FocusPage>
     </PlainFrame>
   )
