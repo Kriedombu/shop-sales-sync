@@ -28,7 +28,8 @@
     "db:up": "docker compose -p shop-sales-sync up -d --wait",
     "db:down": "docker compose -p shop-sales-sync down",
     "db:migrate": "node scripts/db/migrate.mjs",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "layout:shots": "node scripts/layout-shots.mjs"
   },
   "dependencies": {
     "@heroui/react": "3.2.6",

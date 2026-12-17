@@ -1,0 +1,61 @@
+"use client"
+
+// 배치 견본의 셸 — AdminFrame(어드민 셸). 메뉴 셋: 통합 매출 · 수집 로그 · 사고 스위치
+// 켜진 사고 스위치가 있으면 모든 화면 위에 띠(screens.md 상태 명세 「성공 + 경고」 SC-5 칸)
+import type { ReactNode } from "react"
+import { usePathname } from "next/navigation"
+import { BarChart3, ListChecks, ToggleLeft } from "lucide-react"
+import { AdminFrame, Banner, type Crumb, type SideNavGroup } from "kriedombu-ui"
+import { NextNavLocation } from "kriedombu-ui/next"
+import { COPY } from "@/app/copy"
+
+const BASE = "/layout-preview"
+const NAV: SideNavGroup[] = [
+  { items: [{ href: BASE, label: "통합 매출", icon: <BarChart3 /> }] },
+  {
+    title: "수집",
+    items: [
+      { href: `${BASE}/collect`, label: "수집 로그", icon: <ListChecks /> },
+      { href: `${BASE}/faults`, label: "사고 스위치", icon: <ToggleLeft /> },
+    ],
+  },
+]
+
+function crumbsOf(pathname: string): Crumb[] {
+  if (pathname === BASE) return [{ label: "통합 매출" }]
+  if (pathname.startsWith(`${BASE}/collect/jobs/`))
+    return [
+      { label: "수집 로그", href: `${BASE}/collect` },
+      { label: "작업 상세" },
+    ]
+  if (pathname.startsWith(`${BASE}/collect`)) return [{ label: "수집 로그" }]
+  if (pathname.startsWith(`${BASE}/faults`)) return [{ label: "사고 스위치" }]
+  return [{ label: "통합 매출" }]
+}
+
+export default function PreviewShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  return (
+    <NextNavLocation>
+      <AdminFrame
+        brand={{ name: COPY.appName }}
+        nav={NAV}
+        user={{
+          name: "고객사 A 운영 담당자",
+          description: `고객사 A · ${COPY.demoBadge}`,
+          items: [[{ label: COPY.home.logout, onPress: () => undefined }]],
+        }}
+        crumbs={crumbsOf(pathname)}
+      >
+        <Banner
+          variant="strip"
+          aria-label="사고 스위치"
+          text="사고 스위치가 켜져 있습니다 — 모의몰 P 인증 만료(24분 남음) · 매체 G 호출 제한(7분 남음)"
+          shortText="사고 스위치 2개가 켜져 있습니다"
+          action={{ label: "사고 스위치 보기", href: `${BASE}/faults` }}
+        />
+        {children}
+      </AdminFrame>
+    </NextNavLocation>
+  )
+}

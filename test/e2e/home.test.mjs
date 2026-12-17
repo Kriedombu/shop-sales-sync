@@ -39,3 +39,18 @@ describe("로그인 → 첫 화면", () => {
     expect((await checkPage(page, { maxPrimary: 2 })).violations).toEqual([])
   })
 })
+
+describe("배치 견본(3-C)", () => {
+  it("LAYOUT_PREVIEW 없이 띄운 앱에서는 견본 주소가 모두 404", async () => {
+    for (const path of [
+      "/layout-preview",
+      "/layout-preview/collect",
+      "/layout-preview/collect/jobs/sample",
+      "/layout-preview/faults",
+      "/layout-preview/faults/panels",
+    ]) {
+      const res = await fetch(`${srv.base}${path}`, { redirect: "manual" })
+      expect([path, res.status]).toEqual([path, 404])
+    }
+  })
+})
