@@ -23,13 +23,23 @@ const SAMPLE = {
 /** @type {string} */ let dir
 /** @type {string} */ let list
 
+// 시험이 바깥 환경을 물려받지 않게 한다: 금지어 비밀 값(CI의 GUARD_WORDS) · git 훅 안에서 돌 때의 GIT_* 값
+// (2026-12-18 첫 CI: 게이트 작업의 GUARD_WORDS가 임시 레포 훅으로 새어 시험용 목록 대신 쓰여 9건 실패)
+function cleanEnv() {
+  /** @type {Record<string, string | undefined>} */
+  const env = { ...process.env }
+  for (const k of Object.keys(env))
+    if (k === "GUARD_WORDS" || k.startsWith("GIT_")) delete env[k]
+  return env
+}
+
 /** @param {string[]} args @param {{ input?: string, env?: Record<string, string> }} [o] */
 function run(args, o = {}) {
   const r = spawnSync("git", args, {
     cwd: dir,
     encoding: "utf8",
     input: o.input,
-    env: { ...process.env, ...o.env },
+    env: { ...cleanEnv(), ...o.env },
   })
   return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") }
 }
@@ -118,7 +128,7 @@ describe("가드 — 로컬 훅", () => {
     // 훅을 건너뛴 커밋도 push에서 막힌다
     run(["commit", "-q", "--no-verify", "-m", "건너뜀"])
     const bare = mkdtempSync(join(tmpdir(), "guard-remote-"))
-    spawnSync("git", ["init", "-q", "--bare", bare])
+    spawnSync("git", ["init", "-q", "--bare", bare], { env: cleanEnv() })
     run(["remote", "add", "origin", bare])
     const p = run(["push", "-q", "origin", `feat/${LATIN}`])
     expect(p.code).not.toBe(0)
@@ -193,7 +203,7 @@ describe("가드 — push 범위(G10 · G11의 로컬 짝)", () => {
   /** @type {string} */ let bare
   beforeEach(() => {
     bare = mkdtempSync(join(tmpdir(), "guard-remote-"))
-    spawnSync("git", ["init", "-q", "--bare", bare])
+    spawnSync("git", ["init", "-q", "--bare", bare], { env: cleanEnv() })
     run(["remote", "add", "origin", bare])
     expect(run(["push", "-q", "origin", "main"]).code).toBe(0)
   })
@@ -252,7 +262,7 @@ describe("가드 — CI 모드(이벤트 파일 · GITHUB_REF_NAME)", () => {
     const r = spawnSync("node", ["scripts/guard.mjs", "ci"], {
       cwd: dir,
       encoding: "utf8",
-      env: { ...process.env, ...env },
+      env: { ...cleanEnv(), ...env },
     })
     rmSync(ev, { force: true })
     return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") }
