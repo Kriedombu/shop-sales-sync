@@ -11,10 +11,14 @@ export const SESSION_TTL_SECONDS = 12 * 60 * 60
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const TENANT = /^[a-z][a-z0-9]{0,15}$/
 
+export type Role = "admin" | "viewer"
+
 export type Session = {
   tenant: string
   operatorId: string
   operatorName: string
+  /** 담당자 행에서 매 요청 읽음(세션에 복사하지 않음 — 바꾸면 다음 요청부터) */
+  role: Role
   sessionId: string
   db: PrismaClient
 }
@@ -44,7 +48,7 @@ export function isKnownTenant(tenant: string): boolean {
   }
 }
 
-/** 새 세션을 만든다 — 로그인할 때마다 새 토큰 */
+/** 새 세션을 만든다 — 로그인할 때마다 새 토큰 · 담당자의 마지막 접속을 고침(SC-9) */
 export async function createSession(
   tenant: string,
   operatorId: string,
@@ -52,12 +56,17 @@ export async function createSession(
 ): Promise<{ value: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url")
   const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000)
-  await prismaFor(tenant).session.create({
+  const db = prismaFor(tenant)
+  await db.session.create({
     data: {
       token_hash: hashToken(token),
       operator_id: operatorId,
       expires_at: expiresAt,
     },
+  })
+  await db.operator.update({
+    where: { id: operatorId },
+    data: { last_seen_at: now },
   })
   return { value: `${tenant}.${token}`, expiresAt }
 }
@@ -75,10 +84,13 @@ export async function loadSession(
     include: { operator: true },
   })
   if (!row || row.revoked_at || row.expires_at <= now) return null
+  // 뺀 멤버는 세션을 모두 없애지만, 그 사이 경합에 대비해 여기서도 막는다
+  if (row.operator.removed_at) return null
   return {
     tenant: parsed.tenant,
     operatorId: row.operator_id,
     operatorName: row.operator.display_name,
+    role: row.operator.role,
     sessionId: row.id,
     db,
   }

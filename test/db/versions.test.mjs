@@ -1,6 +1,7 @@
 // 먼저 순서 6 판정 표 V3 · V4 · V5(DB 몫) · V7 · V8 · V14 · V15 · V17 · V18(plan a6-plan.md) — 큐만(HTTP 없음) · 실제 PostgreSQL
 // 페이지 트랜잭션(writePage)이 원본 → 판 규칙(6단계) → 집계(7단계)를 한 번에 하는지 본다. 시험마다 끝에 집계 견줌 SQL이 0줄
 // 동시성은 연결을 따로 열고 BEGIN으로 계정 행을 쥔 채 다른 연결이 막힌 것을 pg_blocking_pids로 확인한다(고정 시간 기다림 없음)
+import { orderGroups } from "../../lib/collect/sources.mjs"
 import {
   afterAll,
   afterEach,
@@ -66,6 +67,7 @@ const row = (id, o = {}) => {
     business_day: day,
     amount_won: amount,
     metrics: o.metrics ?? {},
+    groups: orderGroups(amount, false, []),
     body: { id, rev: o.rev, at: o.at, amount, day, metrics: o.metrics },
   }
 }

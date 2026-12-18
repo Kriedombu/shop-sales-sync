@@ -286,12 +286,23 @@ describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => 
     expect(new Set(items.map((x) => x.order_no)).size).toBe(items.length)
     expect(Object.keys(items[0]).sort()).toEqual([
       "amount",
+      "lines",
       "order_no",
       "ordered_at",
       "rev",
       "status",
     ])
     for (const x of items) {
+      // 상품 줄(먼저 순서 7 · C4): 칸 넷 · 금액 합 = 주문 금액
+      expect(x.lines.length).toBeGreaterThan(0)
+      for (const l of x.lines)
+        expect(Object.keys(l).sort()).toEqual(["amount", "name", "qty", "sku"])
+      expect(
+        x.lines.reduce(
+          (/** @type {number} */ a, /** @type {any} */ l) => a + l.amount,
+          0,
+        ),
+      ).toBe(x.amount)
       expect(x.ordered_at).toMatch(
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/,
       )
@@ -332,6 +343,9 @@ describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => 
     expect(Object.keys(all[0]).sort()).toEqual([
       "amount",
       "id",
+      "product_code",
+      "product_name",
+      "quantity",
       "sold_at",
       "updated_at",
     ])
@@ -341,6 +355,9 @@ describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => 
       expect(x.sold_at).toMatch(/Z$/)
       expect(x.sold_at >= since && x.sold_at < until).toBe(true)
       if (i > 0) expect(x.id).toBeGreaterThan(all[i - 1].id)
+      // 한 건에 상품 하나(먼저 순서 7 · C4)
+      expect(x.product_code).toMatch(/^[AB]\d+-\d{2}$/)
+      expect(Number.isInteger(x.quantity) && x.quantity > 0).toBe(true)
     }
   })
 
@@ -419,9 +436,13 @@ describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => 
     expect(Object.keys(b.rows[0]).sort()).toEqual([
       "campaign_id",
       "clicks",
+      "conversions_value_micros",
       "cost_micros",
       "impressions",
     ])
+    // 매체가 보고한 전환 매출(마이크로 정수 · 먼저 순서 7 · C13)
+    for (const x of b.rows)
+      expect(Number.isInteger(x.conversions_value_micros)).toBe(true)
     expect(b.rows.map((/** @type {any} */ x) => x.campaign_id)).toEqual(
       [...b.rows.map((/** @type {any} */ x) => x.campaign_id)].sort(),
     )
@@ -453,12 +474,23 @@ describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => 
     expect(all).toHaveLength(7 * 12)
     expect(Object.keys(all[0]).sort()).toEqual([
       "ad_id",
+      "campaign_id",
       "clicks",
       "date",
       "impressions",
+      "purchase_value",
       "spend",
       "version",
     ])
+    // 광고 셋이 한 캠페인 · 전환 매출은 원 정수(먼저 순서 7 · C9 · C13)
+    const ads = new Map(
+      all.map((/** @type {any} */ x) => [x.ad_id, x.campaign_id]),
+    )
+    const perCampaign = new Map()
+    for (const c of ads.values())
+      perCampaign.set(c, (perCampaign.get(c) ?? 0) + 1)
+    expect([...perCampaign.values()].every((n) => n === 3)).toBe(true)
+    for (const x of all) expect(Number.isInteger(x.purchase_value)).toBe(true)
     for (let i = 1; i < all.length; i++) {
       const p = all[i - 1]
       const x = all[i]

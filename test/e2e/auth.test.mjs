@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { VIEWER_ACTIONS } from "../roles-kit.mjs"
 import { login, startServer } from "./server.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -198,37 +199,93 @@ describe("D9 다른 출처 · Origin 없음 (T-27)", () => {
   })
 })
 
+/** 빌드의 Server Action 목록: { id, name, page } */
+function buildActions() {
+  const path = join(ROOT, ".next/server/server-reference-manifest.json")
+  const manifest = existsSync(path)
+    ? JSON.parse(readFileSync(path, "utf8"))
+    : { node: {} }
+  return Object.keys(manifest.node ?? {}).map((id) => {
+    const worker = Object.keys(manifest.node[id].workers ?? {})[0] ?? "app/page"
+    const page =
+      worker
+        .replace(/^app/, "")
+        .replace(/\/\([^)]+\)/g, "") // 경로 묶음 (app)은 주소에 없음
+        .replace(/\/page$/, "") || "/"
+    return {
+      id,
+      name: /** @type {string} */ (manifest.node[id].exportedName ?? ""),
+      page,
+    }
+  })
+}
+
+/** Server Action을 직접 부른다 @param {{ id: string, page: string }} a @param {string} [cookie] */
+async function callAction(a, cookie) {
+  const r = await fetch(`${base}${a.page}`, {
+    method: "POST",
+    headers: {
+      Origin: base,
+      "Next-Action": a.id,
+      "Content-Type": "text/plain;charset=UTF-8",
+      ...(cookie ? { Cookie: `__Host-sid=${cookie}` } : {}),
+    },
+    body: "[]",
+  })
+  return r.text()
+}
+
+/** 설정 · 수집 표의 행 수(조회자 거절 뒤 변경 0건 확인용) */
+async function writeCounts() {
+  const one = async (/** @type {string} */ url) =>
+    (
+      await q(
+        url,
+        "select (select count(*)::int from collect_job) j, (select count(*)::int from trigger_log) t, (select count(*)::int from invite) i, (select count(*)::int from operator_pref) p, (select count(*)::int from operator_action) a, (select count(*)::int from cost_rate) c, (select count(*)::int from sales_target) g, (select count(*)::int from operator where removed_at is not null) rm, (select string_agg(id || ':' || role, ',' order by id) from operator) roles",
+      )
+    )[0]
+  return { a: await one(env.DATABASE_URL_A), b: await one(env.DATABASE_URL_B) }
+}
+
 describe("D10 모든 Server Action을 세션 없이 직접 부름 (T-24)", () => {
   it("빌드의 Server Action 목록 전체가 거절 · 변경 0건", async () => {
-    const path = join(ROOT, ".next/server/server-reference-manifest.json")
-    const manifest = existsSync(path)
-      ? JSON.parse(readFileSync(path, "utf8"))
-      : { node: {} }
-    const ids = Object.keys(manifest.node ?? {})
-    console.log(`Server Action ${ids.length}개`)
+    const actions = buildActions()
+    console.log(`Server Action ${actions.length}개`)
     const before = await counts()
-    for (const id of ids) {
-      const worker =
-        Object.keys(manifest.node[id].workers ?? {})[0] ?? "app/page"
-      const page =
-        worker
-          .replace(/^app/, "")
-          .replace(/\/\([^)]+\)/g, "") // 경로 묶음 (app)은 주소에 없음
-          .replace(/\/page$/, "") || "/"
-      const r = await fetch(`${base}${page}`, {
-        method: "POST",
-        headers: {
-          Origin: base,
-          "Next-Action": id,
-          "Content-Type": "text/plain;charset=UTF-8",
-        },
-        body: "[]",
-      })
-      const body = await r.text()
-      expect(body, `액션 ${id}`).toContain("UNAUTHENTICATED")
-    }
+    for (const a of actions)
+      expect(await callAction(a), `액션 ${a.name}`).toContain("UNAUTHENTICATED")
     expect(await counts()).toEqual(before)
   })
+})
+
+describe("D12 조회자 세션으로 모든 Server Action을 직접 부름 (E26 · 결정 D-021)", () => {
+  it("허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN · 변경 0건 · 화면 읽기는 됨", async () => {
+    const actions = buildActions()
+    expect(actions.length).toBeGreaterThan(0)
+    for (const [account, prefix] of [
+      ["demo-a-viewer", "a."],
+      ["demo-b-viewer", "b."],
+    ]) {
+      const cookie = (await login(base, account)).cookie?.value
+      expect(cookie?.startsWith(prefix), account).toBe(true)
+      const before = await writeCounts()
+      let refused = 0
+      for (const a of actions) {
+        if (VIEWER_ACTIONS.includes(a.name)) continue
+        expect(
+          await callAction(a, cookie),
+          `${account} 액션 ${a.name}`,
+        ).toContain("FORBIDDEN")
+        refused++
+      }
+      expect(refused).toBeGreaterThan(0)
+      expect(await writeCounts()).toEqual(before)
+      expect((await get("/", cookie)).status).toBe(200)
+      expect((await get("/collect", cookie)).status).toBe(200)
+    }
+  })
+  // 관리자 세션으로 부르면 거절되지 않는 것은 collect-routes C25 등(관리자 collectNow 성공)이 본다 —
+  // 여기서 부르면 실제 수집이 돌아 이 파일의 다른 변경 0건 확인을 흐린다
 })
 
 describe("D11 본문의 고객사 값 (T-25)", () => {

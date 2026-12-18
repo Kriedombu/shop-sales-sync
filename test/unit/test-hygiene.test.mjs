@@ -2,9 +2,16 @@
 // ① next start를 띄우는 곳은 먼저 assertPortFree — 앞 실행이 남긴 서버가 포트를 쥐고 있으면 그 서버를 보고 지나감
 // ② 시험의 mock.change 읽기는 id 표시(changeMark) 뒤만 — 이 표는 시험 파일 사이에 비우지 않아 파일 차례가
 //    바뀌면(로컬은 앞 실행 시간으로 차례를 정함) 앞 파일의 줄까지 센다
+// ③ 로그인 버튼은 계정 값으로 고른다(loginButton) — 버튼 글(form[aria-label=…])로 고르면 글을 바꿀 때
+//    시험이 모두 깨진다(2026-12-19 「담당자로」 → 「관리자로」 체험 버튼 글 바꿈에 e2e 4파일 빨강)
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import {
+  COLLECT_TABLES,
+  SEED_TABLES,
+  SETTINGS_TABLES,
+} from "../../lib/db/tables.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -51,12 +58,62 @@ export function changeReadViolations(
   return bad
 }
 
+/** 위반: 로그인 폼을 글(aria-label)로 고름 */
+export function loginSelectorViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  return files
+    .filter(({ src }) => /form\[aria-label/.test(src))
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
 const read = (/** @type {string[]} */ dirs) =>
   dirs
     .flatMap((d) => walk(join(ROOT, d)))
     .map((file) => ({ file, src: readFileSync(file, "utf8") }))
 
+/** 위반: public 스키마의 표가 세 갈래 중 정확히 한 곳에 있지 않음 */
+export function tableViolations(
+  /** @type {string} */ schema,
+  /** @type {Record<string, readonly string[]>} */ groups,
+) {
+  const models = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
+    .filter((m) => m[2].includes('@@schema("public")'))
+    .map((m) => m[1])
+  /** @type {string[]} */
+  const bad = []
+  for (const t of models) {
+    const n = Object.values(groups).filter((g) => g.includes(t)).length
+    if (n !== 1) bad.push(`${t}: 갈래 ${n}곳`)
+  }
+  for (const [name, g] of Object.entries(groups))
+    for (const t of g)
+      if (!models.includes(t)) bad.push(`${name}의 ${t}: 스키마에 없음`)
+  return bad
+}
+
 describe("시험 위생", () => {
+  it("public 표는 모두 수집 · 시드 · 설정 중 한 갈래에(lib/db/tables.mjs)", () => {
+    const schema = readFileSync(join(ROOT, "prisma/schema.prisma"), "utf8")
+    expect(
+      tableViolations(schema, {
+        COLLECT_TABLES,
+        SEED_TABLES,
+        SETTINGS_TABLES,
+      }),
+    ).toEqual([])
+  })
+
+  it("표 갈래 검사가 위반을 잡음(견본)", () => {
+    const schema =
+      'model a {\n  x Int\n  @@schema("public")\n}\nmodel b {\n  @@schema("public")\n}\nmodel m {\n  @@schema("mock")\n}\n'
+    expect(tableViolations(schema, { X: ["a"], Y: ["a", "z"] })).toEqual([
+      "a: 갈래 2곳",
+      "b: 갈래 0곳",
+      "Y의 z: 스키마에 없음",
+    ])
+  })
+
   it("next start를 띄우는 곳은 모두 먼저 포트가 비었는지 확인", () => {
     const files = read(["scripts", "test/e2e", "test/db"])
     const spawners = files.filter((f) => /\["start",\s*"-p"/.test(f.src))
@@ -70,7 +127,20 @@ describe("시험 위생", () => {
     expect(changeReadViolations(files)).toEqual([])
   })
 
+  it("로그인 버튼은 계정 값으로 고름(loginButton)", () => {
+    expect(loginSelectorViolations(read(["scripts", "test/e2e"]))).toEqual([])
+  })
+
   it("검사가 위반을 잡음(견본)", () => {
+    expect(
+      loginSelectorViolations([
+        {
+          file: "/x/bad.mjs",
+          src: "page.click('form[aria-label=\"x\"] button')",
+        },
+        { file: "/x/ok.mjs", src: 'page.click(loginButton("demo-a"))' },
+      ]),
+    ).toEqual(["/x/bad.mjs"])
     expect(
       portViolations([
         {

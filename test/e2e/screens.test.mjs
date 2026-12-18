@@ -4,13 +4,12 @@ import axe from "axe-core"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { checkPage } from "./render.mjs"
-import { startServer } from "./server.mjs"
+import { loginButton, startServer } from "./server.mjs"
 
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
 const APP_PATHS = ["/", "/collect", "/collect/faults"]
-const TENANT_A =
-  'form[aria-label="고객사 A 담당자로 체험"] button[type="submit"]'
+const TENANT_A = loginButton("demo-a")
 const USER_MENU = 'button[aria-label^="사용자 메뉴"]'
 
 /**

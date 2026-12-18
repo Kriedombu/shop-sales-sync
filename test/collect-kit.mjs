@@ -1,4 +1,6 @@
 // 수집 시험 공용 도우미(test/db · test/e2e) — 시험용 고객사 DB에 직접 붙는다
+import { COLLECT_TABLES, SETTINGS_TABLES } from "../lib/db/tables.mjs"
+import { orderGroups } from "../lib/collect/sources.mjs"
 import { PrismaClient } from "@prisma/client"
 import pg from "pg"
 
@@ -33,11 +35,22 @@ export async function q(url, sql, params = []) {
   }
 }
 
-/** 큐 · 원본 · 지금 판 · 충돌 · 집계 · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
+/** 사람이 넣는 설정 · 기록(SETTINGS_TABLES)을 비우고 초대로 생긴 멤버를 지움 · 체험 계정은 표대로 */
+export async function resetSettings(/** @type {string} */ url) {
+  await q(
+    url,
+    `TRUNCATE ${SETTINGS_TABLES.join(", ")} CASCADE;
+     DELETE FROM session WHERE operator_id IN (SELECT id FROM operator WHERE kind = 'invited');
+     DELETE FROM operator WHERE kind = 'invited';
+     UPDATE operator SET removed_at = NULL, last_seen_at = NULL`,
+  )
+}
+
+/** 수집 표(lib/db/tables.mjs COLLECT_TABLES) · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
 export async function resetQueue(/** @type {string} */ url) {
   await q(
     url,
-    `TRUNCATE job_event, collect_job, trigger_log, raw_record, current_version, version_conflict, daily_total CASCADE;
+    `TRUNCATE ${COLLECT_TABLES.join(", ")} CASCADE;
      UPDATE source_account SET watermark = '{}';
      UPDATE source_credential SET access_token = NULL, access_expires_at = NULL;
      DELETE FROM mock.fault; DELETE FROM mock.cursor`,
@@ -93,6 +106,8 @@ export function fakeRow(id, amount = 1000) {
     business_day: "2026-12-01",
     amount_won: amount,
     metrics: {},
+    // 실제 정규화와 같은 묶음 줄(상품 정보 없음 한 줄)
+    groups: orderGroups(amount, false, []),
     body: { id, amount },
   }
 }

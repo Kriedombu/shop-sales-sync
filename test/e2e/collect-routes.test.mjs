@@ -14,7 +14,7 @@ import {
 } from "vitest"
 import puppeteer from "puppeteer"
 import { q, resetQueue, until } from "../collect-kit.mjs"
-import { login, startServer } from "./server.mjs"
+import { login, loginButton, startServer } from "./server.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 /** @type {Record<string, string>} */
@@ -335,9 +335,7 @@ describe("C28 브라우저에서 「지금 수집」 (N2 · T-42 재료)", () =>
       await page.goto(`${base}/login`, { waitUntil: "networkidle0" })
       await Promise.all([
         page.waitForNavigation({ waitUntil: "networkidle0" }),
-        page.click(
-          'form[aria-label="고객사 A 담당자로 체험"] button[type="submit"]',
-        ),
+        page.click(loginButton("demo-a")),
       ])
       await page.goto(`${base}/collect`, { waitUntil: "networkidle0" })
       await page.evaluate(() => {

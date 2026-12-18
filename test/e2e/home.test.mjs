@@ -2,7 +2,7 @@
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { checkPage } from "./render.mjs"
-import { startServer } from "./server.mjs"
+import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -27,9 +27,7 @@ describe("로그인 → 첫 화면", () => {
 
     await Promise.all([
       page.waitForNavigation({ waitUntil: "networkidle0" }),
-      page.click(
-        'form[aria-label="고객사 A 담당자로 체험"] button[type="submit"]',
-      ),
+      page.click(loginButton("demo-a")),
     ])
     expect(new URL(page.url()).pathname).toBe("/")
     expect(await page.$eval("h1", (el) => el.textContent)).toContain(

@@ -12,7 +12,12 @@ import {
 } from "./session-core"
 
 export type ActionCode =
-  "UNAUTHENTICATED" | "ORIGIN_REJECTED" | "INVALID" | "NOT_FOUND" | "CONFLICT"
+  | "UNAUTHENTICATED"
+  | "ORIGIN_REJECTED"
+  | "INVALID"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "FORBIDDEN"
 
 export type ActionResult<T> =
   | { ok: true; data: T; requestId: string }
@@ -31,10 +36,13 @@ export async function requireSession(nextPath: string): Promise<Session> {
 }
 
 /**
- * Server Action 감싸개. 감싼 함수는 세션과 요청 ID를 첫 인자로 받고, 입력에 고객사가 없다
+ * Server Action 감싸개. 감싼 함수는 세션과 요청 ID를 첫 인자로 받고, 입력에 고객사가 없다.
+ * **기본은 관리자만**(조회자는 FORBIDDEN · E26). 조회자도 되는 것은 `{ viewer: true }`로 밝힌다 —
+ * 허용 목록은 test/roles-kit.mjs · 정적 검사는 test/unit/roles.test.mjs(지금은 saveTiles 하나)
  */
 export function action<A extends unknown[], T>(
   fn: (s: Session, requestId: string, ...args: A) => Promise<ActionResult<T>>,
+  opts: { viewer?: true } = {},
 ): (...args: A) => Promise<ActionResult<T>> {
   return async (...args: A) => {
     const h = await headers()
@@ -52,6 +60,13 @@ export function action<A extends unknown[], T>(
         ok: false,
         code: "UNAUTHENTICATED",
         message: COPY.error.unauthenticated,
+        requestId,
+      }
+    if (s.role !== "admin" && !opts.viewer)
+      return {
+        ok: false,
+        code: "FORBIDDEN",
+        message: COPY.error.forbidden,
         requestId,
       }
     return fn(s, requestId, ...args)

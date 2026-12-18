@@ -62,6 +62,14 @@ export function sessionCookieOf(res) {
 }
 
 /**
+ * 로그인 화면의 체험 계정 버튼 선택자. 버튼 글(COPY.login)이 아니라 계정 값으로 고른다 —
+ * 글을 바꾸면(2026-12-19 「담당자로」 → 「관리자로」) 글로 고른 시험이 모두 깨졌다
+ * @param {string} account demo-a · demo-a-viewer · demo-b · demo-b-viewer
+ */
+export const loginButton = (account) =>
+  `form:has(input[name="account"][value="${account}"]) button[type="submit"]`
+
+/**
  * 데모 계정으로 로그인하고 쿠키 값을 돌려준다
  * @param {string} base
  * @param {string} account

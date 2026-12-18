@@ -12,7 +12,7 @@ import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
 import { checkPage } from "./render.mjs"
-import { startServer } from "./server.mjs"
+import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
 const env = inject("tenantEnv")
@@ -108,9 +108,7 @@ async function login(
   await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
   await Promise.all([
     page.waitForNavigation({ waitUntil: "networkidle0" }),
-    page.click(
-      `form[aria-label="고객사 ${who} 담당자로 체험"] button[type="submit"]`,
-    ),
+    page.click(loginButton(who === "A" ? "demo-a" : "demo-b")),
   ])
 }
 

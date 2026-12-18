@@ -196,14 +196,22 @@ describe("D13 표 · 고유 제약이 데이터 모델 문서와 같음", () => 
         .n,
       cred: (await c.query("select count(*)::int n from source_credential"))
         .rows[0].n,
-      ops: (await c.query("select id from operator order by id")).rows.map(
-        (x) => x.id,
-      ),
+      ops: (
+        await c.query("select id, role::text from operator order by id")
+      ).rows.map((x) => `${x.id}:${x.role}`),
     }))
-    expect(a).toEqual({ acc: 12, cred: 12, ops: ["demo-a"] })
+    // 고객사마다 체험 계정 둘(관리자 · 조회자 — REQ-47)
+    expect(a).toEqual({
+      acc: 12,
+      cred: 12,
+      ops: ["demo-a:admin", "demo-a-viewer:viewer"],
+    })
     const b = await q(env.DATABASE_URL_B, (c) =>
       c.query("select id from operator order by id"),
     )
-    expect(b.rows.map((/** @type {any} */ x) => x.id)).toEqual(["demo-b"])
+    expect(b.rows.map((/** @type {any} */ x) => x.id)).toEqual([
+      "demo-b",
+      "demo-b-viewer",
+    ])
   })
 })

@@ -87,9 +87,31 @@ enum conflict_rule {
 
 // ── 사람 · 세션 ──
 
+enum operator_role {
+  admin
+  viewer
+
+  @@schema("public")
+}
+
+enum operator_kind {
+  demo
+  invited
+
+  @@schema("public")
+}
+
 model operator {
-  id           String        @id
+  id           String            @id
   display_name String
+  // 역할은 담당자 행에서 매 요청 읽는다(세션에 복사하지 않음 — 바꾸면 다음 요청부터)
+  role         operator_role     @default(admin)
+  kind         operator_kind     @default(demo)
+  created_at   DateTime          @default(now()) @db.Timestamptz(6)
+  last_seen_at DateTime?         @db.Timestamptz(6)
+  removed_at   DateTime?         @db.Timestamptz(6)
+  prefs        operator_pref[]
+  actions      operator_action[]
   sessions     session[]
   triggers     trigger_log[]
 
@@ -106,6 +128,91 @@ model session {
   revoked_at  DateTime? @db.Timestamptz(6)
 
   @@index([expires_at])
+  @@schema("public")
+}
+
+// 초대(REQ-47): 토큰은 해시만 · 7일 · 한 번
+model invite {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token_hash   Bytes         @unique
+  display_name String
+  role         operator_role
+  created_by   String
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime      @db.Timestamptz(6)
+  used_at      DateTime?     @db.Timestamptz(6)
+  operator_id  String?
+
+  @@schema("public")
+}
+
+// 담당자 설정(REQ-24 — 세션이 아니라 담당자 기준)
+model operator_pref {
+  operator_id String
+  operator    operator @relation(fields: [operator_id], references: [id])
+  key         String
+  value       Json
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([operator_id, key])
+  @@schema("public")
+}
+
+// 사람 행동 기록(REQ-46 — 먼저 순서 7부터 씀 · 보이기는 순서 8 · 결정 7-4)
+model operator_action {
+  id          BigInt   @id @default(autoincrement())
+  operator_id String
+  operator    operator @relation(fields: [operator_id], references: [id])
+  occurred_at DateTime @default(now()) @db.Timestamptz(6)
+  request_id  String
+  kind        String
+  detail      Json     @default("{}")
+
+  @@index([occurred_at])
+  @@schema("public")
+}
+
+// ── 비용 · 목표(REQ-18 · REQ-31) ──
+
+enum cost_kind {
+  fee_rate
+  cogs_rate
+  shipping_won
+
+  @@schema("public")
+}
+
+enum target_metric {
+  sales
+  ad_cost
+  roas
+
+  @@schema("public")
+}
+
+// 바꾸면 새 줄(적용 시작일) — 그날 값 = effective_from <= 그날 가운데 가장 늦은 줄
+model cost_rate {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           cost_kind
+  target         String
+  value          Decimal   @db.Decimal(12, 4)
+  effective_from DateTime  @db.Date
+  created_by     String
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([kind, target, effective_from])
+  @@schema("public")
+}
+
+model sales_target {
+  brand_id   String
+  month      DateTime      @db.Date
+  metric     target_metric
+  value      Decimal       @db.Decimal(14, 2)
+  updated_by String
+  updated_at DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@id([brand_id, month, metric])
   @@schema("public")
 }
 
@@ -130,34 +237,35 @@ model source {
 }
 
 model source_account {
-  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  brand_id    String
-  brand       brand              @relation(fields: [brand_id], references: [id])
-  source_code String
-  source      source             @relation(fields: [source_code], references: [code])
-  watermark   Json               @default("{}")
-  credential  source_credential?
-  jobs        collect_job[]
-  raws        raw_record[]
-  currents    current_version[]
-  conflicts   version_conflict[]
-  totals      daily_total[]
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id     String
+  brand        brand               @relation(fields: [brand_id], references: [id])
+  source_code  String
+  source       source              @relation(fields: [source_code], references: [code])
+  watermark    Json                @default("{}")
+  credential   source_credential?
+  jobs         collect_job[]
+  raws         raw_record[]
+  currents     current_version[]
+  conflicts    version_conflict[]
+  totals       daily_total[]
+  group_totals daily_group_total[]
 
   @@unique([brand_id, source_code])
   @@schema("public")
 }
 
 model source_credential {
-  account_id        String         @id @db.Uuid
-  account           source_account @relation(fields: [account_id], references: [id])
-  client_id         String
-  secret            String
-  access_token      String?
-  access_expires_at DateTime?      @db.Timestamptz(6)
-  refresh_token     String?
+  account_id         String         @id @db.Uuid
+  account            source_account @relation(fields: [account_id], references: [id])
+  client_id          String
+  secret             String
+  access_token       String?
+  access_expires_at  DateTime?      @db.Timestamptz(6)
+  refresh_token      String?
   refresh_lock_by    String?
-  refresh_lock_until DateTime?     @db.Timestamptz(6)
-  updated_at        DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
+  refresh_lock_until DateTime?      @db.Timestamptz(6)
+  updated_at         DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
 
   @@schema("public")
 }
@@ -247,6 +355,8 @@ model raw_record {
   business_day  DateTime           @db.Date
   amount_won    BigInt
   metrics       Json               @default("{}")
+  // 정규화한 묶음 줄(상품 · 캠페인 · 상품 정보 없음 — data-model.md 「묶음 줄」 · 결정 7-3)
+  groups        Json               @default("[]")
   content_hash  Bytes
   body          Json
   received_at   DateTime           @default(now()) @db.Timestamptz(6)
@@ -307,6 +417,43 @@ model daily_total {
   updated_at   DateTime       @default(now()) @db.Timestamptz(6)
 
   @@id([account_id, business_day])
+  @@schema("public")
+}
+
+enum group_kind {
+  product
+  campaign
+  none
+
+  @@schema("public")
+}
+
+enum order_status {
+  normal
+  cancelled
+
+  @@schema("public")
+}
+
+// 묶음 집계(결정 7-3 ①): 7단계가 daily_total과 같은 날만 다시 만든다
+model daily_group_total {
+  account_id         String         @db.Uuid
+  account            source_account @relation(fields: [account_id], references: [id])
+  business_day       DateTime       @db.Date
+  group_kind         group_kind
+  group_key          String
+  group_name         String
+  status             order_status
+  amount_won         BigInt
+  orig_amount_won    BigInt         @default(0)
+  item_count         Int
+  quantity           BigInt         @default(0)
+  impressions        BigInt         @default(0)
+  clicks             BigInt         @default(0)
+  reported_value_won BigInt         @default(0)
+  updated_at         DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([account_id, business_day, group_kind, group_key, status])
   @@schema("public")
 }
 

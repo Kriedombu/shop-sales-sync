@@ -12,9 +12,12 @@ export default async function LoginPage({
 }) {
   const next = safeNextPath((await searchParams).next)
   if (await readSession()) redirect(next)
+  // 고객사마다 관리자 · 조회자(REQ-47) — 조회자는 보조 버튼
   const accounts = [
-    { id: "demo-a", label: COPY.login.tenantA },
-    { id: "demo-b", label: COPY.login.tenantB },
+    { id: "demo-a", label: COPY.login.tenantA, viewer: false },
+    { id: "demo-a-viewer", label: COPY.login.tenantAViewer, viewer: true },
+    { id: "demo-b", label: COPY.login.tenantB, viewer: false },
+    { id: "demo-b-viewer", label: COPY.login.tenantBViewer, viewer: true },
   ]
   return (
     <PlainFrame>
@@ -52,7 +55,11 @@ export default async function LoginPage({
             >
               <input type="hidden" name="account" value={a.id} />
               <input type="hidden" name="next" value={next} />
-              <Button type="submit" fullWidth>
+              <Button
+                type="submit"
+                fullWidth
+                variant={a.viewer ? "secondary" : "primary"}
+              >
                 {a.label}
               </Button>
             </form>
