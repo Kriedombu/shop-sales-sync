@@ -224,7 +224,8 @@ describe("C26 곳마다 금액 단위 · 날짜 기준 (T-46)", () => {
 })
 
 describe("C4 예산이 끝남 (T-04)", () => {
-  it("쥔 작업을 내려놓음(시도 그대로 · yielded) → 다음 실행이 그 페이지부터 · 빠짐 0", async () => {
+  // 저장 커서는 다음 쪽(3)이고, 다시 가져간 실행은 P의 재개 규칙으로 앞 쪽(2)을 겹쳐 받는다(먼저 순서 6 · T-48 — versions.test.mjs V12)
+  it("쥔 작업을 내려놓음(시도 그대로 · yielded) → 다음 실행이 그 자리에서 이어 감 · 빠짐 0", async () => {
     const id = await jobFor("mall-p")
     const out = await run({ pages: 2 })
     expect(out.yielded).toBe(1)

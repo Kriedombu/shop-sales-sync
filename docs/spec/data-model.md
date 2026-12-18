@@ -77,6 +77,8 @@
 - `content_hash` = SHA-256(정규화한 본문 JSON — 키를 정렬하고 공백을 뺀 꼴). 우리가 받은 시각 · 요청 ID는 넣지 않습니다
 - `business_day`: 한국 날짜. 모의몰 O는 정산일, 매체 G는 UTC 날짜를 그대로 씁니다(README N4)
 - `amount_won`: 원 정수 · 부가세 포함(README N3). 취소된 주문은 0
+- `daily_total.item_count`: 그날 지금 판의 줄 수(취소 0원 줄 포함 — 취소 건수는 통합 매출 화면이 `metrics.status`로 따로 셈 · REQ-26)
+- `daily_total.provisional`: 그날 지금 판에 매체 G `status: "partial"` 줄이 있으면 참. **오늘**의 잠정은 저장하지 않고 읽을 때 정합니다(오늘이 지나도 판이 바뀌지 않으면 집계를 다시 만들지 않으므로 저장하면 잠정이 풀리지 않음 — 결정 D-019)
 
 ### 모의 서버 상태(`mock` 스키마)
 
@@ -162,7 +164,7 @@ RETURNING j.id, j.lease_no, j.cursor;
 3. 임대 번호가 내 것과 다르면 던짐(`stale_lease`) · `lease_until <= clock_timestamp()`면 던짐(`lease_expired`). 번호와 만료를 따로 봅니다 — **만료된 임대의 쓰기는 번호가 같아도, 아무도 가져가지 않았어도 거절합니다**(T-09). `now()`는 트랜잭션이 시작한 시각이라 잠금을 기다린 시간이 빠지므로 `clock_timestamp()`를 씁니다
 4. `SELECT … FROM source_account WHERE id = $account FOR UPDATE` — 같은 계정에 쓰는 페이지 트랜잭션끼리 줄을 세웁니다(다른 작업이 같은 계정을 고쳐도 판 · 집계가 엇갈리지 않음). 잠금 순서는 늘 작업 → 계정
 5. 원본을 넣습니다: `INSERT … ON CONFLICT (account_id, external_id, content_hash) DO NOTHING RETURNING id`
-6. 새로 들어간 원본마다 [판 규칙](#판-규칙)으로 지금 판과 견줘 `current_version` · `version_conflict`를 고칩니다
+6. 새로 들어간 원본마다 [판 규칙](#판-규칙)으로 지금 판과 견줘 `current_version` · `version_conflict`를 고칩니다. 한 페이지에 같은 외부 ID의 판이 여럿이면 판 정보(버전 · 수정 시각 · 원본 `id`) 오름차순으로 차례로 견줍니다. 견줌은 앱에서 하고(순수 함수) 결과를 외부 ID마다 한 줄로 모아 한 문장씩 씁니다 — PostgreSQL은 한 문장에서 같은 행을 두 번 고치지 못합니다
 7. 판이 바뀐 날(옛 판의 날과 새 판의 날 모두)의 `daily_total`을 `current_version`에서 다시 계산합니다(`INSERT … SELECT … ON CONFLICT DO UPDATE` · 행이 없어진 날은 지움)
 8. 작업의 커서 · 건수 · 사건 `page_done`을 고칩니다
 9. commit

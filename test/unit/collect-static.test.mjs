@@ -128,3 +128,46 @@ describe("시험 파일이 큐를 남기지 않음", () => {
     expect(bad).toEqual([])
   })
 })
+
+// 먼저 순서 6 결정 6-1 ① · 계획 6-C 3 — 겹쳐 받기 꼴(오프셋 채널 O · 쪽 번호 채널 P)
+// 결과로 보는 시험은 test/e2e/versions.test.mjs V9 · V12(위반 주입 5 · 7이 빨강) — 여기서는 식이 바뀌면 바로 빨강
+describe("겹쳐 받기 꼴 (먼저 순서 6)", () => {
+  it("모의몰 O: 다음 오프셋은 offset + 100 − 겹침(20) · 끝 응답의 total을 첫 total과 견줌", async () => {
+    const { OFFSET_OVERLAP } = await import("../../lib/collect/config.mjs")
+    expect(OFFSET_OVERLAP).toBe(20)
+    const src = strip(readFileSync(join(DIR, "sources.mjs"), "utf8")).replace(
+      /\s+/g,
+      " ",
+    )
+    expect(src).toContain("offset: offset + 100 - OFFSET_OVERLAP")
+    expect(src).toContain("last && firstTotal - total > OFFSET_OVERLAP")
+  })
+
+  it("모의몰 P: 끊긴 작업은 k−1쪽부터 · 겹친 첫 쪽은 같은 페이지 중복(F06)으로 보지 않음 · 다른 곳은 그대로", async () => {
+    const { ADAPTERS } = await import("../../lib/collect/sources.mjs")
+    const { resumeCursor } = await import("../../lib/collect/run.mjs")
+    const saved = {
+      from: "2026-12-01",
+      to: "2026-12-05",
+      page: 3,
+      prev_sig: "s2",
+      first_sig: "s1",
+    }
+    expect(resumeCursor(ADAPTERS["mall-p"], saved)).toEqual({
+      ...saved,
+      page: 2,
+      prev_sig: null,
+      first_sig: "s1",
+    })
+    expect(resumeCursor(ADAPTERS["mall-p"], { ...saved, page: 2 })).toEqual({
+      ...saved,
+      page: 1,
+      prev_sig: null,
+      first_sig: null,
+    })
+    const one = { ...saved, page: 1 }
+    expect(resumeCursor(ADAPTERS["mall-p"], one)).toBe(one)
+    for (const s of ["mall-c", "mall-o", "mall-l", "ad-g", "ad-m"])
+      expect(resumeCursor(ADAPTERS[s], saved), s).toBe(saved)
+  })
+})

@@ -33,11 +33,11 @@ export async function q(url, sql, params = []) {
   }
 }
 
-/** 큐 · 원본 · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
+/** 큐 · 원본 · 지금 판 · 충돌 · 집계 · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
 export async function resetQueue(/** @type {string} */ url) {
   await q(
     url,
-    `TRUNCATE job_event, collect_job, trigger_log, raw_record CASCADE;
+    `TRUNCATE job_event, collect_job, trigger_log, raw_record, current_version, version_conflict, daily_total CASCADE;
      UPDATE source_account SET watermark = '{}';
      UPDATE source_credential SET access_token = NULL, access_expires_at = NULL;
      DELETE FROM mock.fault; DELETE FROM mock.cursor`,
