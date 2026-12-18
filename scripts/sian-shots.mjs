@@ -3,6 +3,8 @@
 // 먼저 `pnpm build`. 사용: `pnpm sian:shots`
 //   → docs/sian/{시안}-{화면}-{폭}.png(기본 상태 — 판정 자료라 커밋) · docs/sian/results.json · docs/sian/measure.json
 //   → .shots/sian-states/{시안}-{화면}-{상태}-{폭}.png(상태 8종 — 커밋하지 않음 · 판정 아티팩트에 씀)
+// `pnpm palette:shots`(인자 palette)는 ⑤ 팔레트 후보 /design/palette/{p1,p1-dark,…}/*를 같은 검사로 찍는다
+//   → docs/palette/{팔레트}-{화면}-{폭}.png · results.json · measure.json · .shots/palette-states/(상태 8종은 1280만 — 색은 폭으로 바뀌지 않고 배치는 ④에서 3폭으로 판정함)
 // 검사: 가로 스크롤 · 렌더 검사 위반 · 마지막 줄이 덜 찬 칸 묶음 — 하나라도 있으면 종료 1
 import { spawn } from "node:child_process"
 import { mkdir, rm, writeFile } from "node:fs/promises"
@@ -12,12 +14,19 @@ import { checkPage } from "../test/e2e/render.mjs"
 import { fullShot } from "./lib/full-shot.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const OUT = join(ROOT, "docs/sian")
-const STATES_OUT = join(ROOT, ".shots/sian-states")
+const KIND = process.argv[2] === "palette" ? "palette" : "sian"
+const OUT = join(ROOT, `docs/${KIND}`)
+const STATES_OUT = join(ROOT, `.shots/${KIND}-states`)
 const PORT = 3192
 const BASE = `http://127.0.0.1:${PORT}`
 const WIDTHS = [360, 768, 1280]
-const SIANS = ["a", "b", "c"]
+const SIANS =
+  KIND === "palette"
+    ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
+    : ["a", "b", "c"]
+const ROUTE = `/design/${KIND}`
+/** 상태 8종을 찍는 폭 — 팔레트는 색만 견주므로 1280 하나 */
+const STATE_WIDTHS = KIND === "palette" ? [1280] : WIDTHS
 const STATES = [
   "empty",
   "loading",
@@ -222,16 +231,17 @@ async function main() {
   for (const sc of SCREENS) {
     // 서랍(SC-4)은 화면에 겹치므로 첫 화면만 · 나머지는 페이지 전체
     const full = sc.id !== "sc4-job"
-    jobs.push({
-      sian: "wire",
-      screen: sc.id,
-      state: "base",
-      width: 1280,
-      url: sc.wire,
-      file: null,
-      full,
-      wantMeasure: true,
-    })
+    if (KIND === "sian")
+      jobs.push({
+        sian: "wire",
+        screen: sc.id,
+        state: "base",
+        width: 1280,
+        url: sc.wire,
+        file: null,
+        full,
+        wantMeasure: true,
+      })
     for (const s of SIANS)
       for (const width of WIDTHS) {
         jobs.push({
@@ -239,22 +249,23 @@ async function main() {
           screen: sc.id,
           state: "base",
           width,
-          url: `/design/sian/${s}${sc.path}`,
+          url: `${ROUTE}/${s}${sc.path}`,
           file: join(OUT, `${s}-${sc.id}-${width}.png`),
           full,
           wantMeasure: width === 1280,
         })
-        for (const st of STATES)
-          jobs.push({
-            sian: s,
-            screen: sc.id,
-            state: st,
-            width,
-            url: `/design/sian/${s}${sc.path}?state=${st}`,
-            file: join(STATES_OUT, `${s}-${sc.id}-${st}-${width}.png`),
-            full,
-            wantMeasure: false,
-          })
+        if (STATE_WIDTHS.includes(width))
+          for (const st of STATES)
+            jobs.push({
+              sian: s,
+              screen: sc.id,
+              state: st,
+              width,
+              url: `${ROUTE}/${s}${sc.path}?state=${st}`,
+              file: join(STATES_OUT, `${s}-${sc.id}-${st}-${width}.png`),
+              full,
+              wantMeasure: false,
+            })
       }
   }
 
@@ -327,7 +338,7 @@ async function main() {
   )
   console.log(`찍음 ${results.length}건 · 문제 ${bad.length}건`)
   if (bad.length) {
-    console.error(`문제 ${bad.length}건 — docs/sian/results.json`)
+    console.error(`문제 ${bad.length}건 — docs/${KIND}/results.json`)
     process.exitCode = 1
   }
 }

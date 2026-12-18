@@ -1,6 +1,7 @@
 "use client"
 
 // 시안 셸 — 와이어프레임과 같은 AdminFrame · 메뉴. 시안마다 Scope로 이름 테마 · 밀도 · 모서리 · 다크를 건다.
+// 팔레트 판정(⑤)도 이 셸(DesignShell)을 쓴다 — 테마 이름과 견주기 묶음만 다르다
 // 메뉴 맨 아래 「시안」 묶음은 같은 화면의 다른 시안으로 건너가 나란히 견주려고 둔다(판정용 — 실제 화면에는 없음)
 // 「상태 8종」 묶음은 같은 화면을 ?state=로 바꿔 본다(판정용). 권한 없음이면 계정 표시가 조회자로 바뀐다
 import type { ReactNode } from "react"
@@ -16,13 +17,31 @@ import {
   Users,
   Wallet,
 } from "lucide-react"
-import { AdminFrame, Scope, type Crumb, type SideNavGroup } from "kriedombu-ui"
+import {
+  AdminFrame,
+  Scope,
+  type Crumb,
+  type Density,
+  type Radius,
+  type SideNavGroup,
+  type ThemeMode,
+} from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { SIANS, SIAN_IDS, sianBase, type SianId } from "./config"
 import { VIEW_STATES, VIEW_STATE_NAME, viewStateOf } from "./states"
 
-function navOf(id: SianId, rest: string, query: string): SideNavGroup[] {
-  const B = sianBase(id)
+/** 같은 화면의 다른 시안 · 팔레트로 건너가는 메뉴 묶음(판정용 — 실제 화면에는 없음) */
+export type CompareGroup = {
+  title: string
+  items: { base: string; label: string }[]
+}
+
+function navOf(
+  B: string,
+  compare: CompareGroup,
+  rest: string,
+  query: string,
+): SideNavGroup[] {
   return [
     { items: [{ href: B, label: "통합 매출", icon: <BarChart3 /> }] },
     {
@@ -42,10 +61,10 @@ function navOf(id: SianId, rest: string, query: string): SideNavGroup[] {
       ],
     },
     {
-      title: "시안 견주기",
-      items: SIAN_IDS.filter((s) => s !== id).map((s) => ({
-        href: `${sianBase(s)}${rest}${query}`,
-        label: `${SIANS[s].name} — ${SIANS[s].ref}`,
+      title: compare.title,
+      items: compare.items.map((c) => ({
+        href: `${c.base}${rest}${query}`,
+        label: c.label,
         icon: <Palette />,
       })),
     },
@@ -76,29 +95,35 @@ function crumbsOf(B: string, rest: string): Crumb[] {
   return [{ label: "통합 매출" }]
 }
 
-export default function SianShell({
-  id,
+/** 시안 · 팔레트 판정 화면이 함께 쓰는 셸 — Scope로 이름 테마 · 밀도 · 모서리 · 다크를 건다 */
+export function DesignShell({
+  base: B,
+  theme,
+  density,
+  radius,
+  mode,
+  brand,
+  compare,
   children,
 }: {
-  id: SianId
+  base: string
+  theme: string
+  density: Density
+  radius: Radius
+  mode: ThemeMode
+  brand: string
+  compare: CompareGroup
   children: ReactNode
 }) {
-  const s = SIANS[id]
-  const B = sianBase(id)
   const rest = (usePathname() ?? B).slice(B.length)
   const state = viewStateOf(useSearchParams()?.get("state"))
   const query = state === "base" ? "" : `?state=${state}`
   return (
-    <Scope
-      theme={`sian-${id}`}
-      density={s.density}
-      radius={s.radius}
-      mode={s.mode}
-    >
+    <Scope theme={theme} density={density} radius={radius} mode={mode}>
       <NextNavLocation>
         <AdminFrame
-          brand={{ name: `매출 모음 — ${s.name}` }}
-          nav={navOf(id, rest, query)}
+          brand={{ name: brand }}
+          nav={navOf(B, compare, rest, query)}
           user={
             state === "forbidden"
               ? { name: "박조회", description: "조회자 · 고객사 A" }
@@ -110,5 +135,34 @@ export default function SianShell({
         </AdminFrame>
       </NextNavLocation>
     </Scope>
+  )
+}
+
+export default function SianShell({
+  id,
+  children,
+}: {
+  id: SianId
+  children: ReactNode
+}) {
+  const s = SIANS[id]
+  return (
+    <DesignShell
+      base={sianBase(id)}
+      theme={`sian-${id}`}
+      density={s.density}
+      radius={s.radius}
+      mode={s.mode}
+      brand={`매출 모음 — ${s.name}`}
+      compare={{
+        title: "시안 견주기",
+        items: SIAN_IDS.filter((x) => x !== id).map((x) => ({
+          base: sianBase(x),
+          label: `${SIANS[x].name} — ${SIANS[x].ref}`,
+        })),
+      }}
+    >
+      {children}
+    </DesignShell>
   )
 }
