@@ -47,13 +47,16 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
         }}
         crumbs={crumbsOf(pathname)}
       >
-        <Banner
-          variant="strip"
-          aria-label="사고 스위치"
-          text="사고 스위치가 켜져 있습니다 — 모의몰 P 인증 만료(24분 남음) · 매체 G 호출 제한(7분 남음)"
-          shortText="사고 스위치 2개가 켜져 있습니다"
-          action={{ label: "사고 스위치 보기", href: `${BASE}/faults` }}
-        />
+        {/* 「확인 필요」 상태 견본(먼저 순서 6)은 실제 화면과 견주므로 3-C 견본 띠를 두지 않는다 */}
+        {pathname.startsWith(`${BASE}/collect/checks`) ? null : (
+          <Banner
+            variant="strip"
+            aria-label="사고 스위치"
+            text="사고 스위치가 켜져 있습니다 — 모의몰 P 인증 만료(24분 남음) · 매체 G 호출 제한(7분 남음)"
+            shortText="사고 스위치 2개가 켜져 있습니다"
+            action={{ label: "사고 스위치 보기", href: `${BASE}/faults` }}
+          />
+        )}
         {children}
       </AdminFrame>
     </NextNavLocation>

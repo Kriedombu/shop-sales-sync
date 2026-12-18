@@ -1,0 +1,266 @@
+// 먼저 순서 6 판정 표 V19(plan a6-plan.md · T-20 · T-42 일부) — 수집 로그의 「확인 필요」 칸
+// 실제 수집(모의 서버 사고)으로 판 충돌 · 「빠졌을 수 있음」을 만들고 고객사 A로 보면 두 줄이 보이고 고객사 B에는 0줄.
+// 상태 견본(/layout-preview/collect/checks?state=)과 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0.
+// CHECKS_SHOTS=<폴더>를 주면 같은 화면을 그림으로 남긴다(그림 판정 — 시안 B와 나란히)
+import { createHash } from "node:crypto"
+import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
+import axe from "axe-core"
+import puppeteer from "puppeteer"
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { enqueue } from "../../lib/collect/queue.mjs"
+import { runContext, runTenant } from "../../lib/collect/run.mjs"
+import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
+import { checkPage } from "./render.mjs"
+import { startServer } from "./server.mjs"
+
+/** @type {Record<string, string>} */
+const env = inject("tenantEnv")
+const URL_A = env.DATABASE_URL_A
+const PORT = 3938
+const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
+const WIDTHS = [360, 768, 1280]
+const SCHEMES = /** @type {const} */ (["light", "dark"])
+const STATES = ["", "empty", "loading", "error", "many", "long"]
+const SHOTS = process.env.CHECKS_SHOTS
+/** 화면 판정(axe 포함)은 한 화면 약 1-2초 — 상태 견본은 36화면 · 실제 화면은 수집 셋 + 6화면이라 기본 한도(60초)를 넘는다 */
+const LONG_TEST = { timeout: 240000 }
+/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
+const KNOWN = [
+  {
+    id: "label-content-name-mismatch",
+    selector: 'button[data-slot="admin-user"]',
+  },
+  { id: "region", selector: ".kui-side-brand" },
+]
+const db = newDb(URL_A, "sss-e2e-checks")
+/** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
+/** @type {import("puppeteer").Browser} */ let browser
+let runNo = 0
+
+beforeAll(async () => {
+  await resetQueue(URL_A)
+  srv = await startServer({
+    port: PORT,
+    tenantEnv: env,
+    extraEnv: {
+      MOCK_ADMIN_KEY: ADMIN_KEY,
+      MOCK_BASE_URL: `http://127.0.0.1:${PORT}`,
+      LAYOUT_PREVIEW: "1",
+    },
+  })
+  browser = await puppeteer.launch({ headless: true })
+  if (SHOTS) await mkdir(SHOTS, { recursive: true })
+})
+
+afterAll(async () => {
+  await resetQueue(URL_A) // 다음 파일이 빈 큐를 전제로 함
+  await browser?.close()
+  srv?.stop()
+  await db.$disconnect()
+})
+
+async function fault(
+  /** @type {string} */ source,
+  /** @type {string} */ name,
+  /** @type {string | undefined} */ param = undefined,
+) {
+  const r = await fetch(`${srv.base}/mock/_admin/faults`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ADMIN_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ tenant: "a", source, fault: name, on: true, param }),
+  })
+  expect(r.status, await r.clone().text()).toBe(200)
+}
+
+/** 고객사 A · 브랜드 b1 계정 하나를 끝까지 받음 */
+async function collect(
+  /** @type {string} */ source,
+  /** @type {"manual" | "recollect"} */ kind,
+  /** @type {{ from: Date, to: Date }} */ win,
+) {
+  await enqueue(db, {
+    kind,
+    requestId: `chk-${source}-${Math.random()}`,
+    accountIds: [await accountId(URL_A, "b1", source)],
+    window: win,
+  })
+  const out = await runTenant(
+    runContext(db, "a", `chk-run-${++runNo}`, {
+      baseUrl: srv.base,
+      sleep: async () => {},
+    }),
+  )
+  expect(out.done).toBe(1)
+}
+
+async function fresh() {
+  return (await browser.createBrowserContext()).newPage()
+}
+
+async function login(
+  /** @type {import("puppeteer").Page} */ page,
+  /** @type {"A" | "B"} */ who,
+) {
+  await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "networkidle0" }),
+    page.click(
+      `form[aria-label="고객사 ${who} 담당자로 체험"] button[type="submit"]`,
+    ),
+  ])
+}
+
+async function frame(
+  /** @type {import("puppeteer").Page} */ page,
+  /** @type {number} */ width,
+  /** @type {"light" | "dark"} */ scheme,
+) {
+  await page.setViewport({ width, height: 800 })
+  await page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: scheme },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ])
+}
+
+/** 가로 스크롤 · axe · checkRender(screens.test.mjs와 같은 판정) */
+async function judge(/** @type {import("puppeteer").Page} */ page) {
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  )
+  await page.evaluate(axe.source)
+  const left = await page.evaluate(async (known) => {
+    const r = await /** @type {any} */ (window).axe.run(document)
+    /** @type {string[]} */ const out = []
+    for (const v of r.violations)
+      for (const n of v.nodes) {
+        const el = document.querySelector(n.target.join(" "))
+        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
+          out.push(`${v.id}: ${n.target.join(" ")}`)
+      }
+    return out
+  }, KNOWN)
+  const render = (await checkPage(page)).violations
+  return { overflow, axe: left, render }
+}
+
+/** 「확인 필요」 표의 줄(칸 글) */
+const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
+  page.$$eval('[aria-label="확인 필요 목록"] tbody tr', (trs) =>
+    trs.map((tr) =>
+      [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim()),
+    ),
+  )
+
+describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
+  it(
+    "실제 수집으로 생긴 판 충돌 · 빠졌을 수 있음이 고객사 A에 보이고 B에는 0줄",
+    LONG_TEST,
+    async () => {
+      const win = windowAgo(3, 1)
+      await collect("mall-p", "manual", win)
+      await fault("mall-p", "same_rev_diff")
+      await collect("mall-p", "recollect", win)
+      await fault("mall-o", "shift_remove", "many")
+      await collect("mall-o", "manual", windowAgo(10, 1))
+      const conflict = (
+        await q(
+          URL_A,
+          `SELECT vc.external_id, cr.amount_won::text AS cur, ir.amount_won::text AS inc, cr.revision
+         FROM version_conflict vc JOIN raw_record cr ON cr.id = vc.current_raw_id
+         JOIN raw_record ir ON ir.id = vc.incoming_raw_id`,
+        )
+      )[0]
+      expect(conflict).toBeTruthy()
+      const won = (/** @type {string} */ v) =>
+        `${BigInt(v).toLocaleString("ko-KR")}원`
+
+      const a = await fresh()
+      await frame(a, 1280, "light")
+      await login(a, "A")
+      await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+      expect(await a.content()).toContain(
+        "집계는 앞서 유효하던 판 그대로입니다",
+      )
+      const rows = await rowsOf(a)
+      expect(rows).toHaveLength(2)
+      const c = rows.find((r) => r[1] === conflict.external_id)
+      expect(c?.[0]).toContain("모의몰 P")
+      expect(c?.[2]).toContain(`같은 수정 버전(${conflict.revision})`)
+      expect(c?.slice(3, 5)).toEqual([won(conflict.cur), won(conflict.inc)])
+      const g = rows.find((r) => r[0]?.includes("모의몰 O"))
+      expect(g?.[2]).toContain("빠진 건이 있을 수 있습니다")
+      expect(g?.[2]).toContain("기간 다시 수집을 누르세요")
+
+      const out = []
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS) {
+          await frame(a, width, scheme)
+          await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+          out.push({ width, scheme, ...(await judge(a)) })
+          if (SHOTS)
+            await a.screenshot({
+              path: join(SHOTS, `real-${scheme}-${width}.png`),
+              fullPage: true,
+            })
+        }
+      expect(
+        out.filter((r) => r.overflow || r.axe.length || r.render.length),
+      ).toEqual([])
+
+      const b = await fresh()
+      await frame(b, 1280, "light")
+      await login(b, "B")
+      await b.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+      expect(await rowsOf(b)).toEqual([])
+      expect(await b.content()).toContain("확인할 것이 없습니다")
+    },
+  )
+
+  it(
+    "상태 견본(기본 · 빈 · 로딩 · 오류 · 많음 · 긴 문자열) × 3폭 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0",
+    LONG_TEST,
+    async () => {
+      const page = await fresh()
+      const out = []
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS)
+          for (const state of STATES) {
+            await frame(page, width, scheme)
+            await page.goto(
+              `${srv.base}/layout-preview/collect/checks${state ? `?state=${state}` : ""}`,
+              { waitUntil: "networkidle0" },
+            )
+            out.push({ state, width, scheme, ...(await judge(page)) })
+            if (SHOTS)
+              await page.screenshot({
+                path: join(
+                  SHOTS,
+                  `${state || "default"}-${scheme}-${width}.png`,
+                ),
+                fullPage: true,
+              })
+          }
+      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * STATES.length)
+      expect(
+        out.filter((r) => r.overflow || r.axe.length || r.render.length),
+      ).toEqual([])
+      // 많음: 한 쪽 20줄 · 쪽 넘김 / 긴 문자열: 말줄임
+      await frame(page, 1280, "light")
+      await page.goto(`${srv.base}/layout-preview/collect/checks?state=many`, {
+        waitUntil: "networkidle0",
+      })
+      expect(await rowsOf(page)).toHaveLength(20)
+      expect(
+        await page.$(
+          'nav[aria-label="확인 필요 쪽"] a[href="/collect?checks=2"]',
+        ),
+      ).toBeTruthy()
+    },
+  )
+})

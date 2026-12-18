@@ -1,10 +1,13 @@
 "use client"
-// SC-3 수집 로그의 머리: 「지금 수집」 · 수집 중이면 3초마다 다시 읽음(README N2). 실행 목록 · 상세 본문은 먼저 순서 8
+// SC-3 수집 로그: 머리(「지금 수집」 · 수집 중이면 3초마다 다시 읽음 — README N2) · 「확인 필요」(먼저 순서 6).
+// 실행 목록 · 상세 본문은 먼저 순서 8 — 그 자리는 「준비 중」 칸으로 둔다(시안 B 차례: 실행 → 확인 필요)
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useTransition } from "react"
-import { Alert, EmptyState, ListPage } from "kriedombu-ui"
+import { Alert, EmptyState, ListPage, SectionHead, Stack } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import type { ChecksPage } from "@/lib/data/checks"
 import { collectNow } from "./actions"
+import { ChecksBlock } from "./checks-block"
 
 const C = COPY.screens.collect
 
@@ -18,6 +21,7 @@ export type CollectViewProps = {
     failed: number
   } | null
   active: number
+  checks: ChecksPage | { error: true }
 }
 
 type Notice = {
@@ -27,7 +31,7 @@ type Notice = {
   atPress?: string | null
 }
 
-export function CollectView({ last, active }: CollectViewProps) {
+export function CollectView({ last, active, checks }: CollectViewProps) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -104,7 +108,14 @@ export function CollectView({ last, active }: CollectViewProps) {
         ) : undefined
       }
     >
-      <EmptyState title={C.preparing} level={2} />
+      <Stack gap="item">
+        <SectionHead title={C.runs} />
+        <EmptyState title={C.preparing} level={3} />
+      </Stack>
+      <ChecksBlock
+        checks={checks}
+        hrefFor={(p) => (p > 1 ? `/collect?checks=${p}` : "/collect")}
+      />
     </ListPage>
   )
 }
