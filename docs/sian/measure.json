@@ -174,8 +174,8 @@
     "row": 36,
     "numericRight": 5,
     "panelGap": null,
-    "panelPadX": null,
-    "panelRadius": null,
+    "panelPadX": 13,
+    "panelRadius": "8px",
     "sidebar": 256,
     "badge": 20,
     "badgeFont": 12,
@@ -185,7 +185,7 @@
     "bodyFont": 14,
     "titleFont": 20,
     "pageBg": "rgb(249, 248, 244)",
-    "panelBg": null,
+    "panelBg": "rgb(255, 255, 255)",
     "text": "rgb(44, 44, 44)"
   },
   {
@@ -201,8 +201,8 @@
     "row": 36,
     "numericRight": 5,
     "panelGap": null,
-    "panelPadX": null,
-    "panelRadius": null,
+    "panelPadX": 13,
+    "panelRadius": "8px",
     "sidebar": 256,
     "badge": 20,
     "badgeFont": 12,
@@ -212,7 +212,7 @@
     "bodyFont": 14,
     "titleFont": 20,
     "pageBg": "rgb(249, 248, 244)",
-    "panelBg": null,
+    "panelBg": "rgb(255, 255, 255)",
     "text": "rgb(44, 44, 44)"
   },
   {

@@ -281,7 +281,10 @@ export function ConnectionDetailScreen({
         defaultValue="7d"
         range={{ from: "2026-12-12", to: "2026-12-18" }}
       />
-      <Block flat={table === "flush"} title="최근 실행">
+      <Block
+        flat={false /* 그래프 칸은 시안마다 흰 바탕 카드(D-017) */}
+        title="최근 실행"
+      >
         {state === "error" ? (
           <RetryBlock title="최근 실행을 불러오지 못했습니다" />
         ) : empty ? (

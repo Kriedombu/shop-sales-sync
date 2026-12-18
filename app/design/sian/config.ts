@@ -30,7 +30,7 @@ export const SIANS: Record<SianId, Sian> = {
   b: {
     id: "b",
     name: "시안 B",
-    ref: "G6 — 미색 바탕 · 검정 · 평면 · 빽빽",
+    ref: "G6 — 미색 바탕 · 검정 · 평면 · 빽빽 · 그래프만 흰 카드(D-017)",
     density: "compact",
     radius: "base",
     mode: "light",

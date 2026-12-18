@@ -194,7 +194,10 @@ export default function CollectScreen({
     >
       {state === "loading" ? (
         <>
-          <Block flat={table === "flush"} title="오늘 실행">
+          <Block
+            flat={false /* 그래프 칸은 시안마다 흰 바탕 카드(D-017) */}
+            title="오늘 실행"
+          >
             <Skeleton shape="box" />
           </Block>
           <Block flat={table === "flush"} title="실행">
@@ -233,7 +236,7 @@ export default function CollectScreen({
             </Block>
           ) : null}
           <Block
-            flat={table === "flush"}
+            flat={false /* 그래프 칸은 시안마다 흰 바탕 카드(D-017) */}
             title="오늘 실행"
             description="시간대별 작업 수 · 막대 색은 그 시간의 가장 나쁜 결과"
           >

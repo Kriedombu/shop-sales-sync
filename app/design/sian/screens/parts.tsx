@@ -133,7 +133,7 @@ export function PeriodFilterBar({
 }
 
 /** 칸 하나 — 카드 꼴 시안(A · C)은 Panel, 평면 꼴 시안(B · G6 「평면 + 머리카락 선 · 카드 없음」)은 SectionHead + 내용.
- *  구조 · 순서는 같고 겉모양만 다르다 */
+ *  구조 · 순서는 같고 겉모양만 다르다. 그래프 칸은 판정(D-017)으로 시안마다 카드(flat={false}) */
 export function Block({
   flat,
   title,

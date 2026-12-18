@@ -281,7 +281,10 @@ export default function SalesScreen({
           <Skeleton shape="line" width="60%" />
           <Skeleton shape="box" />
           <Split>
-            <Block flat={table === "flush"} title="매출 추이">
+            <Block
+              flat={false /* 그래프 칸은 시안마다 흰 바탕 카드(D-017) */}
+              title="매출 추이"
+            >
               <Skeleton shape="box" />
             </Block>
             <Block flat={table === "flush"} title="수집 상태">
@@ -336,7 +339,7 @@ export default function SalesScreen({
           />
           <Split>
             <Block
-              flat={table === "flush"}
+              flat={false /* 그래프 칸은 시안마다 흰 바탕 카드(D-017) */}
               title="매출 추이"
               description={
                 many
