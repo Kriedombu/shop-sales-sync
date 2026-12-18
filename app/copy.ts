@@ -23,6 +23,10 @@ export const COPY = {
     tenantB: "고객사 B 관리자로 체험",
     tenantBViewer: "고객사 B 조회자로 체험",
     shared: "체험 계정은 여럿이 함께 씁니다. 로그아웃은 내 세션만 없앱니다.",
+    tenantNameA: "고객사 A",
+    tenantNameB: "고객사 B",
+    asAdmin: "관리자로 체험",
+    asViewer: "조회자로 체험",
   },
   home: {
     logout: "로그아웃",

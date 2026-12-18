@@ -67,7 +67,7 @@ export function sessionCookieOf(res) {
  * @param {string} account demo-a · demo-a-viewer · demo-b · demo-b-viewer
  */
 export const loginButton = (account) =>
-  `form:has(input[name="account"][value="${account}"]) button[type="submit"]`
+  `button[type="submit"][name="account"][value="${account}"]`
 
 /**
  * 데모 계정으로 로그인하고 쿠키 값을 돌려준다
