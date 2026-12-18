@@ -161,6 +161,25 @@ describe("바뀜 얹기", () => {
     expect(reviseItem("ad-m", m, NOW, r).version).toBe(2)
   })
 
+  it("금액 바뀜(F07) — 수정 정보가 없는 곳(O · G)은 금액만 바뀌고 다른 칸은 그대로", () => {
+    const [o] = baseItems("mall-o", "a", "b1", past(3), NOW)
+    const o2 = reviseItem("mall-o", o, NOW, r)
+    expect(Object.keys(o2).sort()).toEqual(Object.keys(o).sort())
+    expect([o2.settle_no, o2.settle_date]).toEqual([o.settle_no, o.settle_date])
+    expect(Number(o2.supply) + Number(o2.vat)).not.toBe(
+      Number(o.supply) + Number(o.vat),
+    )
+    const [g] = baseItems("ad-g", "a", "b1", addDays(utcDay(NOW), -3), NOW)
+    const g2 = reviseItem("ad-g", g, NOW, r)
+    expect(Object.keys(g2).sort()).toEqual(Object.keys(g).sort())
+    expect([g2.campaign_id, g2.impressions, g2.clicks]).toEqual([
+      g.campaign_id,
+      g.impressions,
+      g.clicks,
+    ])
+    expect(g2.cost_micros).not.toBe(g.cost_micros)
+  })
+
   it("같은 판 다른 내용(F11 · F12): 판 정보는 그대로 · 금액만 다름", () => {
     const p = sameRevisionDifferent("mall-p", x)
     expect([p.rev, p.amount !== x.amount]).toEqual([x.rev, true])
