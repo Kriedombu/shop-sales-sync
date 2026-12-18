@@ -12,6 +12,7 @@
   1. 메서드가 POST
   2. `Origin` 머리글이 **있고** 앱 출처(`APP_ORIGIN`)와 같음. 없거나 다르면 403 `ORIGIN_REJECTED`(T-27). Next의 Server Actions 자체 검사는 Origin이 없으면 건너뛰므로 앱이 따로 막습니다
   3. 세션 쿠키가 유효함(로그인 요청은 빼고). 없거나 만료 · 로그아웃된 세션이면 401 `UNAUTHENTICATED`(T-24 · T-26)
+  4. **역할**: 데이터 · 설정을 바꾸는 동작은 관리자만. 조회자 세션이면 403 `FORBIDDEN`(E26 · T-79). 조회자도 하는 것은 보기 · 거르기 · 내보내기 · 내 지표 칸 고르기뿐입니다([역할](screens.md#역할req-47--가정-a1을-역할-둘로-고침)). 역할은 세션이 가리키는 담당자 행에서 매 요청 읽습니다
 - 세션 쿠키 `__Host-sid`: `HttpOnly` · `Secure` · `SameSite=Lax` · `Path=/` · `Max-Age=43200`
 - 거절은 데이터 · 작업을 하나도 바꾸지 않습니다
 - 다른 고객사의 작업 ID처럼 **내 DB에 없는 것**은 「없음」(404 `NOT_FOUND`)으로 답합니다. 남의 것인지 알리지 않습니다(T-23)
@@ -21,15 +22,27 @@
 
 `POST /api/session` — 데모 계정으로 로그인(REQ-12)
 
-| 칸   | 값                                                                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 본문 | `application/x-www-form-urlencoded` · `account=demo-a` 또는 `account=demo-b` · `next=/collect`(돌아올 주소 · 앱 안 경로만)                              |
-| 처리 | 계정이 정하는 고객사의 DB에 세션 행을 만든다. 토큰은 암호용 난수 32바이트, DB에는 SHA-256 해시만 둔다. **로그인할 때마다 새 토큰**(세션 고정 공격 막기) |
-| 성공 | 303 → `next`(없으면 `/`) · `Set-Cookie: __Host-sid=<고객사 표시>.<토큰>`                                                                                |
-| 거절 | 없는 계정 400 `INVALID` · Origin 403 `ORIGIN_REJECTED`                                                                                                  |
+| 칸   | 값                                                                                                                                                                           |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 본문 | `application/x-www-form-urlencoded` · `account=` 체험 계정 넷 중 하나(`demo-a` · `demo-a-viewer` · `demo-b` · `demo-b-viewer`) · `next=/collect`(돌아올 주소 · 앱 안 경로만) |
+| 처리 | 계정이 정하는 고객사의 DB에 세션 행을 만든다. 토큰은 암호용 난수 32바이트, DB에는 SHA-256 해시만 둔다. **로그인할 때마다 새 토큰**(세션 고정 공격 막기)                      |
+| 성공 | 303 → `next`(없으면 `/`) · `Set-Cookie: __Host-sid=<고객사 표시>.<토큰>`                                                                                                     |
+| 거절 | 없는 계정 400 `INVALID` · Origin 403 `ORIGIN_REJECTED`                                                                                                                       |
 
 - 쿠키의 고객사 표시는 **어느 DB를 볼지에만** 씁니다. 그 DB에 토큰 해시가 없으면 거절합니다 — 표시를 바꿔도 남의 DB에서 통과하지 못합니다
 - 세션 수명은 로그인부터 12시간(쓸 때마다 늘리지 않음)
+- 로그인하면 담당자의 `last_seen_at`을 고칩니다(SC-9 「마지막 접속」). 뺀 멤버(`removed_at`)는 로그인하지 못합니다
+
+`POST /api/session/invite` — 초대 링크로 들어오기(REQ-47)
+
+| 칸   | 값                                                                                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 본문 | `application/x-www-form-urlencoded` · `token=<초대 토큰>`(초대 화면 `/invite/<토큰>`의 「들어가기」가 보냄)                                      |
+| 처리 | 한 트랜잭션: 초대 행 잠금 → 만료 · 사용 확인 → 담당자(`kind = 'invited'` · 초대의 이름 · 역할)를 만들고 `used_at` · `operator_id` 적음 → 새 세션 |
+| 성공 | 303 → `/` · `Set-Cookie: __Host-sid=…`                                                                                                           |
+| 거절 | 없거나 만료 · 이미 쓴 토큰 400 `INVALID`(E27) · Origin 403                                                                                       |
+
+- 초대 토큰의 고객사는 토큰 앞의 고객사 표시(`<고객사>.<토큰>`)로 DB를 고르고, 그 DB에 해시가 없으면 거절합니다(세션 쿠키와 같은 꼴)
 
 `POST /api/session/logout` — 이 세션만 없앱니다(체험 계정은 여럿이 씀)
 
@@ -39,7 +52,7 @@
 
 ## Server Actions
 
-모두 `app/collect/actions.ts`. 입력에 고객사가 없습니다. 돌려주는 꼴:
+화면마다 `app/(app)/<화면>/actions.ts`. 모두 공용 문지기 `action()`을 지나고(공통 규칙 1-4) 입력에 고객사가 없습니다. 돌려주는 꼴:
 
 ```ts
 type ActionResult<T> =
@@ -52,21 +65,44 @@ type ActionResult<T> =
         | "INVALID"
         | "NOT_FOUND"
         | "CONFLICT"
+        | "FORBIDDEN"
       message: string
       requestId: string
     }
 ```
 
-| 액션                    | 입력                                                                                        | 성공 `data`                                                                                                                    | 거절                                                     | 요구 · 시험          |
-| ----------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | -------------------- |
-| `collectNow()`          | 없음                                                                                        | `{ triggerId, jobIds: string[], alreadyRunning: boolean }` — 돌고 있는 작업이 있으면 그 실행을 돌려주고 `alreadyRunning: true` | 공통                                                     | REQ-02 · T-13 · T-39 |
-| `recollectRange(input)` | `{ from: "YYYY-MM-DD", to: "YYYY-MM-DD", sources: SourceCode[] \| "all", brand?: BrandId }` | `{ triggerId, jobIds }`                                                                                                        | `INVALID`: from > to · 31일 초과 · 미래 날짜 · 모르는 곳 | REQ-09 · T-40        |
-| `rerunJob(input)`       | `{ jobId }`                                                                                 | `{ jobId }` — 재시도 횟수 0 · 커서 그대로 · 상태 대기                                                                          | `NOT_FOUND`(내 DB에 없음) · `CONFLICT`(끝내 실패가 아님) | REQ-09 · T-42        |
-| `setFault(input)`       | `{ source: SourceCode, fault: FaultCode, on: boolean }`                                     | `{ until: string \| null }` — 켜면 30분 뒤 시각                                                                                | `INVALID`(그 곳에 없는 사고)                             | REQ-10 · T-43        |
-| `clearFaults()`         | 없음                                                                                        | `{ cleared: number }`                                                                                                          | 공통                                                     | REQ-10               |
+| 액션                    | 입력                                                                                                                               | 성공 `data`                                                                                                                    | 거절                                                        | 요구 · 시험          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | -------------------- |
+| `collectNow()`          | 없음                                                                                                                               | `{ triggerId, jobIds: string[], alreadyRunning: boolean }` — 돌고 있는 작업이 있으면 그 실행을 돌려주고 `alreadyRunning: true` | 공통                                                        | REQ-02 · T-13 · T-39 |
+| `recollectRange(input)` | `{ from: "YYYY-MM-DD", to: "YYYY-MM-DD", sources: SourceCode[] \| "all", brand?: BrandId }`                                        | `{ triggerId, jobIds }`                                                                                                        | `INVALID`: from > to · 31일 초과 · 미래 날짜 · 모르는 곳    | REQ-09 · T-40        |
+| `rerunJob(input)`       | `{ jobId }`                                                                                                                        | `{ jobId }` — 재시도 횟수 0 · 커서 그대로 · 상태 대기                                                                          | `NOT_FOUND`(내 DB에 없음) · `CONFLICT`(끝내 실패가 아님)    | REQ-09 · T-42        |
+| `setFault(input)`       | `{ source: SourceCode, fault: FaultCode, on: boolean }`                                                                            | `{ until: string \| null }` — 켜면 30분 뒤 시각                                                                                | `INVALID`(그 곳에 없는 사고)                                | REQ-10 · T-43        |
+| `clearFaults()`         | 없음                                                                                                                               | `{ cleared: number }`                                                                                                          | 공통                                                        | REQ-10               |
+| `setCost(input)`        | `{ kind: "fee_rate" \| "cogs_rate" \| "shipping_won", target: SourceCode \| BrandId, value: number, effectiveFrom: "YYYY-MM-DD" }` | `{ id }` — 같은 (종류, 대상, 적용 시작일)이면 그 줄을 고침                                                                     | `INVALID`(E30)                                              | REQ-18 · T-50        |
+| `setTarget(input)`      | `{ brand: BrandId, month: "YYYY-MM", metric: "sales" \| "ad_cost" \| "roas", value: number \| null }`                              | `{ ok: true }` — `null`이면 그 목표를 지움                                                                                     | `INVALID`(E30)                                              | REQ-31 · T-63        |
+| `inviteMember(input)`   | `{ name: string(1-40자), role: "admin" \| "viewer" }`                                                                              | `{ url }` — 초대 링크(7일 · 한 번). 화면에 보이고 메일은 보내지 않음                                                           | `INVALID`                                                   | REQ-47 · T-79        |
+| `setMemberRole(input)`  | `{ operatorId, role }`                                                                                                             | `{ ok: true }`                                                                                                                 | `NOT_FOUND` · `CONFLICT`(마지막 관리자 E28 · 체험 계정 E29) | REQ-47 · T-79        |
+| `removeMember(input)`   | `{ operatorId }`                                                                                                                   | `{ ok: true }` — `removed_at` · 그 담당자의 세션 모두 없앰                                                                     | 같음                                                        | REQ-47 · T-79        |
+| `saveTiles(input)`      | `{ tiles: { id: TileId, pinned: boolean }[] }`(고른 칸 · 순서)                                                                     | `{ ok: true }` — **조회자도 함**(내 설정 · 고객사 데이터를 바꾸지 않음)                                                        | `INVALID`(모르는 칸 · 같은 칸 두 번)                        | REQ-24 · T-56        |
 
+- `saveTiles` 말고는 모두 **관리자만**입니다(조회자는 403 `FORBIDDEN` · E26). 바꾸는 액션은 성공하면 사람 행동 기록(`operator_action`)에 한 줄 남깁니다(결정 7-4 · 수집 액션의 기록은 먼저 순서 8)
 - 「지금 수집」 · 기간 다시 수집 · 다시 돌리기는 작업을 넣고 바로 응답한 뒤, 같은 함수 실행 안에서 `after()`로 처리합니다(README N2). 처리 규칙은 예약 실행과 같습니다
 - 화면은 진행을 서버 컴포넌트로 다시 읽습니다(3초 간격). 조회도 매번 세션 확인을 거칩니다
+
+## 내보내기 주소(REQ-21 · 먼저 순서 7)
+
+`GET /api/export/<표>?format=csv|xlsx&from=YYYY-MM-DD&to=YYYY-MM-DD&brand=all|b1|b2&group=day|week|month&vat=incl|excl&campaign=…&product=…&status=normal|cancelled`
+
+| 칸   | 값                                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 표   | `channels` 채널별 · `ads` 매체별 · `daily` 일별 추이 · `products` 상품별 — 통합 매출 화면의 표와 같은 이름                                                          |
+| 확인 | 세션(없으면 401) · 고객사는 세션에서. **조회자도 됨**. 읽기만 하는 요청이라 GET(세션 쿠키 `SameSite=Lax`)                                                           |
+| 처리 | 화면과 **같은 읽기 함수**로 숫자를 만들어 파일로 씀(파일 숫자 = 화면 숫자 · T-53). CSV는 UTF-8 BOM + 쉼표 · 엑셀은 `.xlsx` 시트 하나. 사람 행동 기록 `export` 한 줄 |
+| 응답 | 200 · `Content-Disposition: attachment; filename="sales-<표>-<시작>-<끝>.<꼴>"`                                                                                     |
+| 거절 | 400(E31) · 401                                                                                                                                                      |
+
+- 화면 전체 PDF는 인쇄용 CSS + 브라우저 인쇄(「PDF로 저장」), 그림은 브라우저에서 화면을 PNG로 만듭니다(결정 7-2 ①) — 서버 주소가 없습니다
+- 수집 로그 내려받기는 먼저 순서 8입니다
 
 ## 예약 실행 주소
 
@@ -106,6 +142,8 @@ type ActionResult<T> =
 
 수정 정보 셋(버전 · 시각 · 없음)이 모두 두 곳씩 있습니다. [판 규칙](data-model.md#판-규칙)은 이 칸을 따라 갈립니다.
 
+**상품 · 전환 매출 칸**(먼저 순서 7 — 결정 D-014 C4 · C9 · C13): 모의몰 P는 주문마다 상품 줄 여럿(`lines`) · 모의몰 C는 건마다 상품 하나 · **모의몰 O · L은 상품 칸을 주지 않습니다**(정산 · 증분 API — 통합 매출의 「상품 정보 없음」). 매체 G · M은 캠페인과 매체가 보고한 전환 매출을 줍니다. 칸을 더하면서 같은 건의 내용 해시가 바뀌므로 이미 받은 원본은 처음부터 다시 받습니다(결정 7-1 ① · 사람 단계 `pnpm supabase:recollect-all`). 상품 이름 · 코드는 지어낸 값입니다(`P1-03` · 「브랜드 A1 상품 03」)
+
 ### 곳마다 재개 · 반영 기준(먼저 순서 6)
 
 | 곳       | 페이지 커서(재개 지점)                                   | 마지막 수집 시각 | 고유 식별자           | 중복을 가리는 키           | 다시 받는 범위                 | 최종 반영 기준         |
@@ -125,7 +163,7 @@ type ActionResult<T> =
 
 - 토큰: `POST /mock/mall-p/oauth/token` 본문 `grant_type=client_credentials&client_id=…&client_secret=…` → `{ access_token, expires_in: 600 }`
 - 목록: `GET /mock/mall-p/v1/orders?from=2026-12-12&to=2026-12-18&page=1&size=50` · `Authorization: Bearer …`
-- 응답: `{ page, size, total, range_end: "2026-12-18", items: [{ order_no, ordered_at, amount, status, rev }] }`
+- 응답: `{ page, size, total, range_end: "2026-12-18", items: [{ order_no, ordered_at, amount, status, rev, lines: [{ sku, name, qty, amount }] }] }` — `lines`의 금액 합은 `amount`(먼저 순서 7 · C4)
 - 끝: `items.length < size` 또는 `page * size >= total`
 - 재개 지점: (기간, 쪽 번호). **이어 받을 때 앞 페이지 하나를 겹쳐 받습니다**(k쪽에서 끊겼으면 k−1쪽부터 · T-48)
 - 취소는 목록에서 빠지지 않고 `status: "cancelled"` + `rev` 올림으로 옵니다(취소 건의 매출은 0원으로 반영)
@@ -133,7 +171,7 @@ type ActionResult<T> =
 **모의몰 C**
 
 - 목록: `GET /mock/mall-c/api/sales?since=2026-12-11T15:00:00Z&until=2026-12-18T15:00:00Z&limit=100&cursor=…` · `X-Api-Key: …`
-- 응답: `{ data: [{ id, sold_at, amount: "12000.00", updated_at }], next_cursor: "…" | null, coverage_until: "…Z" }`
+- 응답: `{ data: [{ id, sold_at, amount: "12000.00", updated_at, product_code, product_name, quantity }], next_cursor: "…" | null, coverage_until: "…Z" }` — 한 건에 상품 하나(먼저 순서 7 · C4)
 - 끝: `next_cursor: null`
 - 재개 지점: `next_cursor`. 커서가 만료되면(60분) 400 `{ error: "cursor_expired" }` → 그 기간을 처음부터(T-36)
 - 기간은 한국 날짜 경계를 UTC로 바꿔 보냅니다(한국 12-12 00:00 = UTC 12-11 15:00)
@@ -160,7 +198,7 @@ type ActionResult<T> =
 
 - 토큰: `POST /mock/ad-g/oauth/token` 본문 `grant_type=refresh_token&refresh_token=…` → `{ access_token, expires_in: 300, refresh_token }`. **새 갱신 토큰을 주고 옛 것은 바로 무효**(T-37)
 - 목록: `GET /mock/ad-g/reports/daily?date=2026-12-17`
-- 응답: `{ date, status: "final" | "partial", rows: [{ campaign_id, cost_micros, impressions, clicks }] }`
+- 응답: `{ date, status: "final" | "partial", rows: [{ campaign_id, cost_micros, impressions, clicks, conversions_value_micros }] }` — `conversions_value_micros`는 매체가 보고한 전환 매출(마이크로 · 부가세 따로 더하지 않음 · 먼저 순서 7 · C13)
 - 재개 지점: 날짜. 하루치가 한 페이지입니다
 - 금액: `cost_micros ÷ 1,000,000 × 1.1`(부가세 더함)을 줄마다 반올림(README N3)
 
@@ -168,7 +206,7 @@ type ActionResult<T> =
 
 - 토큰: `POST /mock/ad-m/v1/token` · `Authorization: Basic <클라이언트 ID:비밀>` → `{ token, expires_at }`(24시간)
 - 목록: `GET /mock/ad-m/v1/insights?start=…&end=…&page_token=…`
-- 응답: `{ rows: [{ date, ad_id, spend, impressions, clicks, version }], next_page_token: "…" | null, range_end }`
+- 응답: `{ rows: [{ date, ad_id, campaign_id, spend, impressions, clicks, purchase_value, version }], next_page_token: "…" | null, range_end }` — `purchase_value`는 매체가 보고한 전환 매출(원 정수) · `campaign_id`는 광고가 속한 캠페인(먼저 순서 7 · C9 · C13)
 - 한 페이지 50행 · 기간이 31일을 넘으면 `range_end`(시작일부터 31일째)까지만 줍니다
 - 재개 지점: `next_page_token`
 

@@ -32,10 +32,29 @@
 
 ### 사람 · 세션
 
-| 표                | 칸                                                                                   | 제약 · 인덱스                           |
-| ----------------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
-| `operator` 담당자 | `id text`(예 `demo-a`) · `display_name`                                              | 기본 키                                 |
-| `session` 세션    | `token_hash bytea` · `operator_id` · `created_at` · `expires_at` · `revoked_at null` | `token_hash` 고유 · `expires_at` 인덱스 |
+| 표                                       | 칸                                                                                                                                                                                                                                 | 제약 · 인덱스                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `operator` 담당자                        | `id text`(체험 계정은 `demo-a` · `demo-a-viewer` …) · `display_name` · `role`(`admin` 관리자 · `viewer` 조회자) · `kind`(`demo` 체험 계정 · `invited` 초대로 들어온 멤버) · `created_at` · `last_seen_at null` · `removed_at null` | 기본 키                                 |
+| `session` 세션                           | `token_hash bytea` · `operator_id` · `created_at` · `expires_at` · `revoked_at null`                                                                                                                                               | `token_hash` 고유 · `expires_at` 인덱스 |
+| `invite` 초대                            | `token_hash bytea` · `display_name` · `role` · `created_by`(담당자) · `created_at` · `expires_at`(7일) · `used_at null` · `operator_id null`(받아서 생긴 멤버)                                                                     | `token_hash` 고유                       |
+| `operator_pref` 담당자 설정              | `operator_id` · `key`(지금은 `sales.tiles` — 고른 지표 칸 · 순서 · 고정) · `value jsonb` · `updated_at`                                                                                                                            | (`operator_id`, `key`) 기본 키          |
+| `operator_action` 사람 행동 기록(REQ-46) | `id bigserial` · `operator_id` · `occurred_at` · `request_id` · `kind`(`cost.set` · `target.set` · `member.invite` · `member.role` · `member.remove` · `export`) · `detail jsonb`                                                  | (`occurred_at`) 인덱스                  |
+
+- 역할은 담당자 행에 있고 세션은 담당자를 가리킵니다 — 역할을 바꾸면 그 담당자의 다음 요청부터 새 역할입니다(세션에 역할을 복사하지 않음)
+- 체험 계정(`kind = 'demo'`)은 고객사마다 관리자 · 조회자 둘입니다. 여럿이 함께 쓰므로 역할을 바꾸거나 뺄 수 없습니다(E29). 마지막 관리자도 바꾸거나 뺄 수 없습니다(E28)
+- 멤버를 빼면 `removed_at`을 적고 그 담당자의 세션을 모두 없앱니다(`revoked_at`). 줄은 지우지 않습니다(행동 기록 · 실행 기록이 가리킴)
+- 초대 토큰은 세션 토큰과 같이 암호용 난수 32바이트이고 DB에는 SHA-256 해시만 둡니다. 한 번 쓰면 `used_at`을 적어 다시 쓰지 못합니다
+- 사람 행동 기록은 먼저 순서 7부터 씁니다(결정 7-4 ①). 화면에 보이는 것(SC-3 실행 목록의 사람 행동 줄 · 「확인함」)은 먼저 순서 8입니다
+
+### 비용 · 목표(REQ-18 · REQ-31 · REQ-32)
+
+| 표                    | 칸                                                                                                                                                                                                                                            | 제약 · 인덱스                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `cost_rate` 비용 설정 | `id` · `kind`(`fee_rate` 채널 수수료율 % · `cogs_rate` 원가율 % · `shipping_won` 주문당 배송비 원) · `target`(수수료율은 곳 코드 · 원가율 · 배송비는 브랜드 ID) · `value numeric(12,4)` · `effective_from date` · `created_by` · `created_at` | (`kind`, `target`, `effective_from`) 고유 |
+| `sales_target` 목표   | `brand_id` · `month date`(달 첫날) · `metric`(`sales` 매출 · `ad_cost` 광고비 · `roas` 광고 대비 매출) · `value numeric(14,2)` · `updated_by` · `updated_at`                                                                                  | (`brand_id`, `month`, `metric`) 기본 키   |
+
+- 그날의 비용 값 = 같은 (종류, 대상)에서 `effective_from ≤ 그날`인 줄 가운데 가장 늦은 줄. 없으면 「넣지 않음」입니다. 값을 바꾸면 **새 줄**을 넣습니다(적용 시작일과 함께) — 그 날짜 앞의 숫자는 그대로입니다(REQ-18 「지난 기간 숫자가 말없이 바뀌지 않게」). 같은 (종류, 대상, 적용 시작일)로 다시 넣으면 그 줄을 고칩니다
+- 값의 범위: 수수료율 · 원가율 0 이상 100 미만(%) · 배송비 0 이상 1,000,000 이하(원) · 목표는 0보다 큼(E30)
 
 ### 브랜드 · 곳 · 계정
 
@@ -67,18 +86,21 @@
 
 ### 원본 · 판 · 집계
 
-| 표                         | 칸                                                                                                                                                                                                                                                                                                         | 제약 · 인덱스                                                                 |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `raw_record` 원본          | `id bigserial` · `account_id` · `external_id` · `revision int null` · `revised_at null` · `settled_on date null` · `occurred_at null` · `business_day date` · `amount_won bigint` · `metrics jsonb`(노출 · 클릭 · 주문 상태) · `content_hash bytea` · `body jsonb` · `received_at` · `job_id` · `lease_no` | (`account_id`, `external_id`, `content_hash`) 고유                            |
-| `current_version` 지금 판  | `account_id` · `external_id` · `raw_id` · `business_day` · `amount_won` · `decided_by`(규칙 1 · 2 · 3) · `updated_at`                                                                                                                                                                                      | (`account_id`, `external_id`) 기본 키 · (`account_id`, `business_day`) 인덱스 |
-| `version_conflict` 판 충돌 | `account_id` · `external_id` · `current_raw_id` · `incoming_raw_id` · `rule`(`same_revision` · `same_revised_at`) · `detected_at` · `job_id`                                                                                                                                                               | (`current_raw_id`, `incoming_raw_id`) 고유                                    |
-| `daily_total` 집계         | `account_id` · `business_day` · `amount_won` · `item_count` · `impressions` · `clicks` · `provisional bool`(잠정) · `updated_at`                                                                                                                                                                           | (`account_id`, `business_day`) 기본 키                                        |
+| 표                            | 칸                                                                                                                                                                                                                                                                                                                                                                                           | 제약 · 인덱스                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `raw_record` 원본             | `id bigserial` · `account_id` · `external_id` · `revision int null` · `revised_at null` · `settled_on date null` · `occurred_at null` · `business_day date` · `amount_won bigint` · `metrics jsonb`(노출 · 클릭 · 주문 상태 · 매체 보고 전환 매출) · `groups jsonb`(정규화한 묶음 줄 — 아래) · `content_hash bytea` · `body jsonb` · `received_at` · `job_id` · `lease_no`                   | (`account_id`, `external_id`, `content_hash`) 고유                            |
+| `current_version` 지금 판     | `account_id` · `external_id` · `raw_id` · `business_day` · `amount_won` · `decided_by`(규칙 1 · 2 · 3) · `updated_at`                                                                                                                                                                                                                                                                        | (`account_id`, `external_id`) 기본 키 · (`account_id`, `business_day`) 인덱스 |
+| `version_conflict` 판 충돌    | `account_id` · `external_id` · `current_raw_id` · `incoming_raw_id` · `rule`(`same_revision` · `same_revised_at`) · `detected_at` · `job_id`                                                                                                                                                                                                                                                 | (`current_raw_id`, `incoming_raw_id`) 고유                                    |
+| `daily_total` 집계            | `account_id` · `business_day` · `amount_won` · `item_count` · `impressions` · `clicks` · `provisional bool`(잠정) · `updated_at`                                                                                                                                                                                                                                                             | (`account_id`, `business_day`) 기본 키                                        |
+| `daily_group_total` 묶음 집계 | `account_id` · `business_day` · `group_kind`(`product` 상품 · `campaign` 캠페인 · `none` 상품 정보 없음) · `group_key`(상품 코드 · 캠페인 ID · 없음은 `''`) · `group_name` · `status`(`normal` · `cancelled`) · `amount_won` · `orig_amount_won`(취소 전 금액 — 취소 줄만) · `item_count` · `quantity` · `impressions` · `clicks` · `reported_value_won`(매체 보고 전환 매출) · `updated_at` | (`account_id`, `business_day`, `group_kind`, `group_key`, `status`) 기본 키   |
 
 - `content_hash` = SHA-256(정규화한 본문 JSON — 키를 정렬하고 공백을 뺀 꼴). 우리가 받은 시각 · 요청 ID는 넣지 않습니다
 - `business_day`: 한국 날짜. 모의몰 O는 정산일, 매체 G는 UTC 날짜를 그대로 씁니다(README N4)
 - `amount_won`: 원 정수 · 부가세 포함(README N3). 취소된 주문은 0
 - `daily_total.item_count`: 그날 지금 판의 줄 수(취소 0원 줄 포함 — 취소 건수는 통합 매출 화면이 `metrics.status`로 따로 셈 · REQ-26)
 - `daily_total.provisional`: 그날 지금 판에 매체 G `status: "partial"` 줄이 있으면 참. **오늘**의 잠정은 저장하지 않고 읽을 때 정합니다(오늘이 지나도 판이 바뀌지 않으면 집계를 다시 만들지 않으므로 저장하면 잠정이 풀리지 않음 — 결정 D-019)
+- **묶음 줄**(`raw_record.groups` · 결정 7-3 ①): 수집기가 원본을 정규화할 때 한 건을 묶음 줄 여럿으로 나눕니다. 주문은 상품 줄마다 한 줄(`product`) — 상품 줄 금액의 합이 주문 금액과 다르거나 상품 칸을 주지 않는 곳(모의몰 O · L)이면 남는 금액을 `none` 한 줄로 둡니다. 그래서 **상품별 합 = 채널 합**이 늘 맞습니다(T-52). 광고 행은 캠페인 한 줄(`campaign` — 매체 M은 광고가 속한 캠페인). 취소 주문(모의몰 P `status: "cancelled"`)은 금액 0 · `orig_amount_won`에 취소 전 금액 · `status = 'cancelled'`
+- `daily_group_total`은 `daily_total`과 같은 7단계에서 같은 날만 `current_version` ⋈ `raw_record.groups`로 다시 만듭니다. 상품 · 캠페인 · 주문 상태로 거른 숫자(REQ-25)와 상품별 표(REQ-20) · 취소 건수(REQ-26) · 매체 보고 광고 대비 매출(REQ-29)은 이 표에서 읽습니다
 
 ### 모의 서버 상태(`mock` 스키마)
 
@@ -104,6 +126,9 @@
 | `current_version` 기본 키                    | 한 건에 지금 판이 둘                                                                   | T-19                                        |
 | `version_conflict` (지금 원본, 새 원본)      | 같은 충돌을 실행마다 다시 기록                                                         | F11 · F12 · T-20                            |
 | `daily_total` 기본 키                        | 같은 날 집계가 두 줄                                                                   | T-44                                        |
+| `daily_group_total` 기본 키                  | 같은 날 · 묶음 · 상태 집계가 두 줄                                                     | T-44 · T-52                                 |
+| `cost_rate` (종류, 대상, 적용 시작일)        | 같은 날부터 적용하는 비용이 두 값                                                      | E30 · T-50                                  |
+| `invite.token_hash`                          | 초대 토큰 충돌                                                                         | —                                           |
 | `trigger_log.request_id`                     | 같은 요청의 「깨웠다」 기록이 두 줄                                                    | E01                                         |
 | `session.token_hash`                         | 토큰 충돌                                                                              | —                                           |
 
@@ -165,7 +190,7 @@ RETURNING j.id, j.lease_no, j.cursor;
 4. `SELECT … FROM source_account WHERE id = $account FOR UPDATE` — 같은 계정에 쓰는 페이지 트랜잭션끼리 줄을 세웁니다(다른 작업이 같은 계정을 고쳐도 판 · 집계가 엇갈리지 않음). 잠금 순서는 늘 작업 → 계정
 5. 원본을 넣습니다: `INSERT … ON CONFLICT (account_id, external_id, content_hash) DO NOTHING RETURNING id`
 6. 새로 들어간 원본마다 [판 규칙](#판-규칙)으로 지금 판과 견줘 `current_version` · `version_conflict`를 고칩니다. 한 페이지에 같은 외부 ID의 판이 여럿이면 판 정보(버전 · 수정 시각 · 원본 `id`) 오름차순으로 차례로 견줍니다. 견줌은 앱에서 하고(순수 함수) 결과를 외부 ID마다 한 줄로 모아 한 문장씩 씁니다 — PostgreSQL은 한 문장에서 같은 행을 두 번 고치지 못합니다
-7. 판이 바뀐 날(옛 판의 날과 새 판의 날 모두)의 `daily_total`을 `current_version`에서 다시 계산합니다(`INSERT … SELECT … ON CONFLICT DO UPDATE` · 행이 없어진 날은 지움)
+7. 판이 바뀐 날(옛 판의 날과 새 판의 날 모두)의 `daily_total` · `daily_group_total`을 `current_version`에서 다시 계산합니다(`INSERT … SELECT … ON CONFLICT DO UPDATE` · 행이 없어진 날 · 묶음은 지움)
 8. 작업의 커서 · 건수 · 사건 `page_done`을 고칩니다
 9. commit
 
@@ -181,4 +206,26 @@ RETURNING j.id, j.lease_no, j.cursor;
 ## 집계와 견줌 SQL
 
 - 화면의 숫자는 `daily_total`에서 읽습니다
-- `daily_total`은 언제나 `current_version`에서 다시 만들 수 있어야 합니다. 견줌 SQL(T-44 · REQ-16)은 둘을 날짜 · 계정마다 맞대어 차이가 나는 줄을 셉니다 — 0줄이어야 합니다. 이 SQL과 실행 계획을 README에 싣습니다
+- `daily_total`은 언제나 `current_version`에서 다시 만들 수 있어야 합니다. 견줌 SQL(T-44 · REQ-16)은 `daily_total` · `daily_group_total`을 각각 날짜 · 계정마다 맞대어 차이가 나는 줄을 셉니다 — 0줄이어야 합니다. 이 SQL과 실행 계획을 README에 싣습니다
+- `daily_group_total`을 (계정, 날)로 더한 금액은 `daily_total.amount_won`과 같아야 합니다 — 견줌 SQL이 함께 봅니다
+
+## 통합 매출의 숫자(SC-2 · 먼저 순서 7)
+
+모든 숫자는 집계 표에서 직접 쓴 SQL로 읽습니다. 기간은 한국 날짜 `[시작, 끝]`(끝 포함 · 31일까지), 브랜드는 전체 · 한 브랜드입니다. 금액은 부가세 포함이 기본이고, 「부가세 제외」를 고르면 금액 칸마다 `round(값 ÷ 1.1)`로 보입니다(REQ-32 · 비율은 그대로).
+
+| 숫자                     | 정의                                                                                                                                                                         | 없을 때                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 매출                     | 채널 계정의 `daily_total.amount_won` 합(취소 0원 포함)                                                                                                                       | 0                                                           |
+| 광고비                   | 매체 계정의 `daily_total.amount_won` 합(부가세 포함)                                                                                                                         | 0                                                           |
+| 광고 대비 매출           | 매출 ÷ 광고비 · 소수 둘째 자리                                                                                                                                               | 광고비 0이면 「—」                                          |
+| 간이 손익                | 매출 − 광고비                                                                                                                                                                | —                                                           |
+| 원가 · 수수료 · 배송비   | 날마다 그날의 비용 값으로: 원가 = 브랜드 매출 × 원가율 · 수수료 = 곳 매출 × 그 곳 수수료율 · 배송비 = 취소가 아닌 주문 수 × 주문당 배송비                                    | 그 항목을 넣지 않은 날은 0으로 두고 「넣지 않음」           |
+| 공헌이익                 | 매출 − 원가 − 수수료 − 배송비(광고비 앞)                                                                                                                                     | 비용을 하나도 넣지 않았으면 칸 대신 SC-7 링크               |
+| 순이익                   | 공헌이익 − 광고비. 인건비 · 고정비는 넣지 않습니다(칸 아래 문구)                                                                                                             | 같음                                                        |
+| 손익분기 광고 대비 매출  | 매출 ÷ (매출 − 원가 − 수수료 − 배송비)                                                                                                                                       | 분모 ≤ 0이면 「—」 · 비용이 없으면 비움                     |
+| 비교 기간 증감 %         | (이번 − 비교) ÷ \|비교\| × 100 · 소수 첫째 자리. 비교 기간: 바로 앞 같은 길이 · 지난해 같은 날짜                                                                             | 비교 기간에 `daily_total` 줄이 없거나 비교 값이 0이면 「—」 |
+| 주 · 월 묶음             | 주는 월요일 시작(한국 날짜) · 월은 달. 기간 밖의 날은 넣지 않음                                                                                                              | —                                                           |
+| 목표 진도 %              | 기간 끝이 든 달의 1일부터 기간 끝까지 실적 ÷ 그 달 목표 × 100. 광고 대비 매출 목표는 실적 비율 ÷ 목표 비율. 「전체」는 두 브랜드 목표가 모두 있을 때 매출 · 광고비만 합해 봄 | 목표가 없으면 칸을 비움                                     |
+| 매체 보고 광고 대비 매출 | 매체가 준 전환 매출(`reported_value_won` 합) ÷ 우리 광고비(부가세 포함) — 우리 값(매출 ÷ 광고비)과 다른 칸 · 출처를 밝힘                                                     | 광고비 0이면 「—」                                          |
+| 「○○까지 반영됨」        | 계정 `watermark`의 마지막으로 다 받은 기간 끝(덮은 끝까지 받은 작업이 끝날 때만 고침). 그날이 잠정이면 그 앞날                                                               | 받은 적 없으면 「아직 없음」                                |
+| 취소 반영                | `daily_group_total`의 `status = 'cancelled'` 건수 · `orig_amount_won` 합 — 「취소 주문은 0원으로 반영합니다」와 함께                                                         | 0건                                                         |
