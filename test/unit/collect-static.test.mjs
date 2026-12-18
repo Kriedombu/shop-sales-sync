@@ -22,18 +22,26 @@ export function collectSources(dir = DIR) {
 
 /** `$transaction(` 호출마다 괄호가 닫힐 때까지의 본문 */
 export function transactionBodies(/** @type {string} */ src) {
+  return callBodies(src, "$transaction")
+}
+
+/** 함수 호출 `<name>(`마다 괄호가 닫힐 때까지의 본문 */
+export function callBodies(
+  /** @type {string} */ src,
+  /** @type {string} */ name,
+) {
   /** @type {string[]} */
   const out = []
-  let i = src.indexOf("$transaction(")
+  let i = src.indexOf(`${name}(`)
   while (i >= 0) {
     let depth = 0
-    let j = i + "$transaction".length
+    let j = i + name.length
     for (; j < src.length; j++) {
       if (src[j] === "(") depth++
       else if (src[j] === ")" && --depth === 0) break
     }
     out.push(src.slice(i, j + 1))
-    i = src.indexOf("$transaction(", j)
+    i = src.indexOf(`${name}(`, j)
   }
   return out
 }
@@ -98,5 +106,25 @@ describe("C29 수집 코드 정적 검사", () => {
       "c.mjs: 트랜잭션 안에서 tokenRequest",
       "d.mjs: request를 직접 가져옴",
     ])
+  })
+})
+
+describe("시험 파일이 큐를 남기지 않음", () => {
+  it("resetQueue를 쓰는 시험 파일은 afterAll에서도 큐를 비움(파일 순서는 지난 실행 기록으로 정해져 CI와 다를 수 있음)", () => {
+    const root = join(import.meta.dirname, "..")
+    /** @type {string[]} */
+    const bad = []
+    for (const dir of ["db", "e2e"])
+      for (const f of readdirSync(join(root, dir)).filter((x) =>
+        x.endsWith(".test.mjs"),
+      )) {
+        const src = readFileSync(join(root, dir, f), "utf8")
+        if (
+          src.includes("resetQueue") &&
+          !callBodies(src, "afterAll").some((b) => b.includes("resetQueue("))
+        )
+          bad.push(`${dir}/${f}`)
+      }
+    expect(bad).toEqual([])
   })
 })

@@ -246,7 +246,22 @@ beforeAll(async () => {
   base = srv.base
 }, 120000)
 
-afterAll(() => srv?.stop())
+// 매체 G 갱신 토큰은 쓸 때마다 바뀐다 — 이 파일이 돌린 새 토큰을 연결 정보에 되돌려 적어 다음 파일(수집기)이 맞는 토큰을 쓰게 한다
+// (파일 순서는 vitest가 지난 실행 기록으로 정해 CI와 로컬이 다를 수 있음)
+afterAll(async () => {
+  for (const tenant of /** @type {const} */ (["a", "b"]))
+    for (const [key, c] of Object.entries(cred[tenant])) {
+      const [brand, source] = key.split("/")
+      if (source !== "ad-g") continue
+      await q(
+        DB[tenant],
+        `update source_credential c set refresh_token = $1, access_token = null, access_expires_at = null
+         from source_account a where a.id = c.account_id and a.brand_id = $2 and a.source_code = 'ad-g'`,
+        [c.refresh_token, brand],
+      )
+    }
+  srv?.stop()
+})
 
 // 시험이 중간에 멈춰도 켠 사고가 다음 시험으로 번지지 않게 모두 끈다
 afterEach(async () => {

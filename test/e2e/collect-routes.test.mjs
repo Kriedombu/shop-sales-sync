@@ -55,7 +55,9 @@ beforeAll(async () => {
   base = srv.base
 })
 
-afterAll(() => {
+afterAll(async () => {
+  await resetQueue(DB.a) // 다음 파일이 빈 큐를 전제로 함(파일 순서는 vitest가 정함)
+  await resetQueue(DB.b) // 다음 파일이 빈 큐를 전제로 함(파일 순서는 vitest가 정함)
   srv?.stop()
 })
 
