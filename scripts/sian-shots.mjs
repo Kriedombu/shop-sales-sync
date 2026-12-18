@@ -8,6 +8,7 @@
 // `pnpm sian:w7:shots`(인자 w7)는 먼저 순서 7의 W7 시안(SC-7 · SC-9 · SC-1 — 시안 B · 팔레트 2 밝음 · 어두움)을 찍는다
 //   → docs/sian-w7/{팔레트}-{화면}-{폭}.png · results.json · .shots/sian-w7-states/(상태 8종은 밝음만 · 3폭 — 배치를 판정하므로)
 //   앞 회차에 판정받은 docs/sian · docs/palette는 건드리지 않는다
+// `pnpm sian:login:shots`(인자 login)는 SC-1 로그인 배치 여러 벌(/design/palette/login/{p2,p2-dark}/{꼴})을 찍는다 → docs/sian-login/
 // 검사: 가로 스크롤 · 렌더 검사 위반 · 마지막 줄이 덜 찬 칸 묶음 — 하나라도 있으면 종료 1
 import { spawn } from "node:child_process"
 import { mkdir, rm, writeFile } from "node:fs/promises"
@@ -18,10 +19,12 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const KIND = /** @type {"sian" | "palette" | "w7"} */ (
-  ["palette", "w7"].includes(process.argv[2] ?? "") ? process.argv[2] : "sian"
+const KIND = /** @type {"sian" | "palette" | "w7" | "login"} */ (
+  ["palette", "w7", "login"].includes(process.argv[2] ?? "")
+    ? process.argv[2]
+    : "sian"
 )
-const DIR = KIND === "w7" ? "sian-w7" : KIND
+const DIR = KIND === "w7" ? "sian-w7" : KIND === "login" ? "sian-login" : KIND
 const OUT = join(ROOT, `docs/${DIR}`)
 const STATES_OUT = join(ROOT, `.shots/${DIR}-states`)
 const PORT = 3192
@@ -30,7 +33,7 @@ const WIDTHS = [360, 768, 1280]
 const SIANS =
   KIND === "palette"
     ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
-    : KIND === "w7"
+    : KIND === "w7" || KIND === "login"
       ? ["p2", "p2-dark"]
       : ["a", "b", "c"]
 const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
@@ -74,6 +77,23 @@ const W7_SCREENS = [
   { id: "sc1-login-grouped", path: "/grouped", login: true, noStates: true },
 ]
 
+/** 로그인 배치 여러 벌(사용자 2026-12-19 「로그인 페이지 레이아웃만 좀 바꾸고 싶은데, 여러 시안 보여줘」) */
+/** @type {Screen[]} */
+const LOGIN_SCREENS = [
+  "stack",
+  "grouped",
+  "center",
+  "cards",
+  "aside",
+  "tabs",
+  "table",
+].map((v) => ({
+  id: `sc1-login-${v}`,
+  path: `/${v}`,
+  login: true,
+  noStates: true,
+}))
+
 /** @type {Screen[]} */
 const BASE_SCREENS = [
   { id: "sc2-sales", path: "", wire: "/design/wire" },
@@ -96,7 +116,8 @@ const BASE_SCREENS = [
   },
 ]
 
-const SCREENS = KIND === "w7" ? W7_SCREENS : BASE_SCREENS
+const SCREENS =
+  KIND === "w7" ? W7_SCREENS : KIND === "login" ? LOGIN_SCREENS : BASE_SCREENS
 /** @param {Screen} sc @param {string} s */
 const urlOf = (sc, s) =>
   sc.login ? `${ROUTE}/login/${s}${sc.path}` : `${ROUTE}/${s}${sc.path}`

@@ -181,7 +181,7 @@ export default function SalesPreview() {
         ]}
       />
       <StatTiles
-        label="어제 매출과 광고비"
+        label="어제 매출 · 광고비 · 간이 손익"
         tiles={[
           {
             id: "sales",
@@ -203,11 +203,7 @@ export default function SalesPreview() {
             value: "24.15배",
             hint: "매출 ÷ 광고비",
           },
-        ]}
-      />
-      <StatTiles
-        label="간이 손익"
-        tiles={[
+          // kriedombu-ui v0.10.0부터 링크 없는 칸도 1 → 2 → 4열 — 셋이면 1280에서 마지막 줄이 덜 차므로 간이 손익을 같은 묶음에(한 줄 4칸)
           {
             id: "profit",
             label: "간이 손익",
