@@ -210,7 +210,11 @@ describe("D10 모든 Server Action을 세션 없이 직접 부름 (T-24)", () =>
     for (const id of ids) {
       const worker =
         Object.keys(manifest.node[id].workers ?? {})[0] ?? "app/page"
-      const page = worker.replace(/^app/, "").replace(/\/page$/, "") || "/"
+      const page =
+        worker
+          .replace(/^app/, "")
+          .replace(/\/\([^)]+\)/g, "") // 경로 묶음 (app)은 주소에 없음
+          .replace(/\/page$/, "") || "/"
       const r = await fetch(`${base}${page}`, {
         method: "POST",
         headers: {

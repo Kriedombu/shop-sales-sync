@@ -1,0 +1,98 @@
+// 수집 시험 공용 도우미(test/db · test/e2e) — 시험용 고객사 DB에 직접 붙는다
+import { PrismaClient } from "@prisma/client"
+import pg from "pg"
+
+const DAY = 86400000
+
+/** 연결 이름(application_name)을 붙인 주소 — pg_stat_activity에서 연결을 가려낸다 */
+export function withApp(/** @type {string} */ url, /** @type {string} */ name) {
+  const u = new URL(url)
+  u.searchParams.set("application_name", name)
+  return u.toString()
+}
+
+/** @param {string} url @param {string} [name] */
+export function newDb(url, name = "sss-test") {
+  return new PrismaClient({ datasourceUrl: withApp(url, name) })
+}
+
+/** @param {string} url @param {string} [name] */
+export async function pgConnect(url, name = "sss-test-pg") {
+  const c = new pg.Client({ connectionString: withApp(url, name) })
+  await c.connect()
+  return c
+}
+
+/** 한 문장(연결을 열고 닫음) @param {string} url @param {string} sql @param {unknown[]} [params] */
+export async function q(url, sql, params = []) {
+  const c = await pgConnect(url)
+  try {
+    return (await c.query(sql, params)).rows
+  } finally {
+    await c.end()
+  }
+}
+
+/** 큐 · 원본 · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
+export async function resetQueue(/** @type {string} */ url) {
+  await q(
+    url,
+    `TRUNCATE job_event, collect_job, trigger_log, raw_record CASCADE;
+     UPDATE source_account SET watermark = '{}';
+     UPDATE source_credential SET access_token = NULL, access_expires_at = NULL;
+     DELETE FROM mock.fault; DELETE FROM mock.cursor`,
+  )
+}
+
+/** 계정 ID @param {string} url @param {string} brand @param {string} source */
+export async function accountId(url, brand, source) {
+  const r = await q(
+    url,
+    "SELECT id::text FROM source_account WHERE brand_id = $1 AND source_code = $2",
+    [brand, source],
+  )
+  if (!r[0]) throw new Error(`계정 없음 ${brand}/${source}`)
+  return /** @type {string} */ (r[0].id)
+}
+
+const kstDayOf = (/** @type {number} */ ms) =>
+  new Date(ms + 9 * 3600000).toISOString().slice(0, 10)
+const kstStartOf = (/** @type {string} */ d) =>
+  Date.parse(`${d}T00:00:00Z`) - 9 * 3600000
+
+/** 한국 날짜로 a일 전 00:00 ~ b일 전 00:00(b일 전 날은 넣지 않음) — 오늘은 데이터가 시각에 따라 늘 수 있어 빼고 쓴다 */
+export function windowAgo(/** @type {number} */ a, /** @type {number} */ b) {
+  const today = kstDayOf(Date.now())
+  const at = (/** @type {number} */ n) => new Date(kstStartOf(today) - n * DAY)
+  return { from: at(a), to: at(b) }
+}
+
+/** 시험 상태가 맞을 때까지 조회(고정 시간 기다림 없음) */
+export async function until(
+  /** @type {() => Promise<unknown>} */ check,
+  { timeoutMs = 30000, everyMs = 50, what = "조건" } = {},
+) {
+  const end = Date.now() + timeoutMs
+  for (;;) {
+    const v = await check()
+    if (v) return v
+    if (Date.now() > end)
+      throw new Error(`${timeoutMs}ms 안에 ${what}이 되지 않음`)
+    await new Promise((r) => setTimeout(r, everyMs))
+  }
+}
+
+/** 가짜 원본 줄 @param {string} id */
+export function fakeRow(id, amount = 1000) {
+  return {
+    external_id: id,
+    revision: 1,
+    revised_at: null,
+    settled_on: null,
+    occurred_at: "2026-12-01T01:00:00.000Z",
+    business_day: "2026-12-01",
+    amount_won: amount,
+    metrics: {},
+    body: { id, amount },
+  }
+}

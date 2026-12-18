@@ -22,7 +22,7 @@
 
 - 고객사 목록: `TENANTS=a,b`. 고객사마다 `DATABASE_URL_<X>` · `DIRECT_URL_<X>`. 시작할 때 하나라도 비면 멈춥니다
 - `PrismaClient`는 요청마다 만들지 않습니다. 고객사마다 하나를 모듈 범위 `Map`(개발 중 다시 불러오기에 대비해 `globalThis`)에 두고, 함수 인스턴스가 사는 동안 다시 씁니다
-- 인터랙티브 트랜잭션은 `timeout: 15000` · `maxWait: 5000`을 적고, 잠금 기다림은 `SET LOCAL lock_timeout = '5s'`로 끊습니다
+- 인터랙티브 트랜잭션은 `timeout: 15000` · `maxWait: 5000`을 적고, 잠금 기다림은 `SET LOCAL lock_timeout = '5s'`로 끊습니다. `timeout`은 클라이언트 쪽 한도라 작업자 프로세스가 멈추면(무한 대기 · `SIGSTOP`) 아무도 트랜잭션을 끝내지 못합니다 — 그래서 DB 쪽 한도도 겁니다: `SET LOCAL idle_in_transaction_session_timeout = '15s'` · PostgreSQL 17 이상이면 `SET LOCAL transaction_timeout = '20s'`. 넘기면 PostgreSQL이 그 세션을 끊어 잠금을 풉니다(25P03 · 25P04 · T-06)
 - **세션 단위 권고 잠금은 쓰지 않습니다**(트랜잭션 풀러에서 지켜지지 않음). 큐 잠금은 행 잠금만 씁니다
 - 마이그레이션은 고객사 DB마다 따로 적용하고, 결과에 「어느 고객사의 어느 프로젝트」인지 적습니다
 
@@ -39,15 +39,15 @@
 
 ### 브랜드 · 곳 · 계정
 
-| 표                            | 칸                                                                                                                                                | 제약 · 인덱스                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `brand`                       | `id text`(`b1` · `b2`) · `name`                                                                                                                   | 기본 키                          |
-| `source` 곳                   | `code text`(`mall-p` …) · `kind`(`sales` · `ad`) · `revision_mode`(`version` · `time` · `none`) · `display_name`                                  | 기본 키                          |
-| `source_account` 계정         | `brand_id` · `source_code` · `watermark jsonb`(마지막 성공 정보: 마지막 성공 시각 · 마지막으로 받은 기간 끝 · 수정 시각 증분 채널의 `updated_ms`) | (`brand_id`, `source_code`) 고유 |
-| `source_credential` 연결 정보 | `account_id` · `client_id` · `secret` · `access_token null` · `access_expires_at null` · `refresh_token null` · `updated_at`                      | `account_id` 기본 키             |
+| 표                            | 칸                                                                                                                                                                                | 제약 · 인덱스                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `brand`                       | `id text`(`b1` · `b2`) · `name`                                                                                                                                                   | 기본 키                          |
+| `source` 곳                   | `code text`(`mall-p` …) · `kind`(`sales` · `ad`) · `revision_mode`(`version` · `time` · `none`) · `display_name`                                                                  | 기본 키                          |
+| `source_account` 계정         | `brand_id` · `source_code` · `watermark jsonb`(마지막 성공 정보: 마지막 성공 시각 · 마지막으로 받은 기간 끝 · 수정 시각 증분 채널의 `updated_ms`)                                 | (`brand_id`, `source_code`) 고유 |
+| `source_credential` 연결 정보 | `account_id` · `client_id` · `secret` · `access_token null` · `access_expires_at null` · `refresh_token null` · `refresh_lock_by null` · `refresh_lock_until null` · `updated_at` | `account_id` 기본 키             |
 
 - 연결 정보는 모의 서버용으로 시드가 무작위로 만듭니다. 실제 연동이라면 값을 암호화해 둬야 합니다 — 이 데모의 범위 밖이라 README에 적습니다
-- 갱신 토큰이 쓸 때마다 바뀌는 곳(매체 G)은 갱신을 `source_credential` 행 잠금 안에서 합니다. 두 실행이 동시에 갱신하려 하면 뒤 실행은 잠금을 기다린 뒤 **앞 실행이 받아 둔 새 토큰을 그대로 씁니다**(T-37)
+- 갱신 토큰이 쓸 때마다 바뀌는 곳(매체 G)은 짧은 트랜잭션(`source_credential` 행 잠금)에서 **갱신 임대**(`refresh_lock_by` · `refresh_lock_until` 90초)를 잡고, 갱신 HTTP는 **트랜잭션 밖에서** 부르며, 저장은 「쓴 갱신 토큰이 그대로일 때만」 바꾸는 조건 쓰기로 합니다. 두 실행이 동시에 갱신하려 하면 뒤 실행은 임대를 보고 기다린 뒤 **앞 실행이 받아 둔 새 토큰을 그대로 씁니다**(T-37). 트랜잭션 안에서 HTTP를 부르지 않는 까닭: 고객사마다 연결이 하나라(`connection_limit=1`) 연결을 쥔 채 네트워크를 기다리면 같은 인스턴스의 다른 DB 일이 모두 막힙니다(결정 D-013 · 정적 검사)
 
 ### 큐 · 실행 기록
 
@@ -157,7 +157,7 @@ RETURNING j.id, j.lease_no, j.cursor;
 
 ### 페이지 하나(한 트랜잭션)
 
-1. `SET LOCAL lock_timeout = '5s'`
+1. `SET LOCAL lock_timeout = '5s'` · `SET LOCAL idle_in_transaction_session_timeout = '15s'` · (PostgreSQL 17 이상) `SET LOCAL transaction_timeout = '20s'` — 멈춘 작업자가 행 잠금을 쥔 채 서 있지 못하게 DB가 끊습니다(그냥 `SET`은 트랜잭션 풀러에서 다음 손님에게 새므로 늘 `SET LOCAL`)
 2. `SELECT lease_no, lease_until, clock_timestamp() FROM collect_job WHERE id = $job FOR UPDATE` — **기다림**(건너뛰지 않음)
 3. 임대 번호가 내 것과 다르면 던짐(`stale_lease`) · `lease_until <= clock_timestamp()`면 던짐(`lease_expired`). 번호와 만료를 따로 봅니다 — **만료된 임대의 쓰기는 번호가 같아도, 아무도 가져가지 않았어도 거절합니다**(T-09). `now()`는 트랜잭션이 시작한 시각이라 잠금을 기다린 시간이 빠지므로 `clock_timestamp()`를 씁니다
 4. `SELECT … FROM source_account WHERE id = $account FOR UPDATE` — 같은 계정에 쓰는 페이지 트랜잭션끼리 줄을 세웁니다(다른 작업이 같은 계정을 고쳐도 판 · 집계가 엇갈리지 않음). 잠금 순서는 늘 작업 → 계정

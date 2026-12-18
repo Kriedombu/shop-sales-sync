@@ -8,3 +8,47 @@ export async function getJob(s: Pick<Session, "db">, id: string) {
   if (!UUID.test(id)) return null
   return s.db.collect_job.findUnique({ where: { id } })
 }
+
+export type RunSummary = {
+  kind: "cron" | "manual" | "recollect" | "rerun"
+  receivedAt: string
+  jobs: number
+  done: number
+  waiting: number
+  failed: number
+}
+
+/**
+ * 수집 화면 머리: 작업을 넣은 마지막 「깨웠다」 기록과 그 작업들의 상태 · 아직 끝나지 않은 작업 수.
+ * 겹친 예약 · 「이미 수집 중」 누름은 작업 0개 기록을 남기므로 그것을 마지막 실행으로 읽지 않는다(돌고 있는 실행을 가림)
+ */
+export async function latestRun(
+  s: Pick<Session, "db">,
+): Promise<{ last: RunSummary | null; active: number }> {
+  const t = await s.db.trigger_log.findFirst({
+    where: { enqueued: { gt: 0 } },
+    orderBy: { received_at: "desc" },
+    select: {
+      kind: true,
+      received_at: true,
+      jobs: { select: { status: true } },
+    },
+  })
+  const active = await s.db.collect_job.count({
+    where: { status: { in: ["queued", "running", "retry_wait"] } },
+  })
+  if (!t) return { last: null, active }
+  const by = (st: string[]) =>
+    t.jobs.filter((j) => st.includes(j.status)).length
+  return {
+    last: {
+      kind: t.kind,
+      receivedAt: t.received_at.toISOString(),
+      jobs: t.jobs.length,
+      done: by(["done"]),
+      waiting: by(["queued", "running", "retry_wait"]),
+      failed: by(["failed_final"]),
+    },
+    active,
+  }
+}

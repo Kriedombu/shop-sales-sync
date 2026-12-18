@@ -36,6 +36,25 @@ export const COPY = {
     collect: {
       title: "수집 로그",
       preparing: "수집 로그 화면을 준비하고 있습니다.",
+      collectNow: "지금 수집",
+      started: "수집을 시작했습니다",
+      alreadyRunning: "이미 수집 중입니다",
+      running: (done: number, jobs: number) =>
+        `수집 중 · 작업 ${jobs}개 중 ${done}개 끝`,
+      finished: (done: number, jobs: number, failed: number) =>
+        failed > 0
+          ? `작업 ${jobs}개 중 ${done}개 끝 · ${failed}개 끝내 실패`
+          : `작업 ${jobs}개 중 ${done}개 끝`,
+      waiting: (n: number) =>
+        `끝나지 않은 작업 ${n}개는 다음 실행에서 이어 받습니다.`,
+      trigger: {
+        cron: "예약",
+        manual: "지금 수집",
+        recollect: "기간 다시 수집",
+        rerun: "다시 돌리기",
+      },
+      last: (trigger: string, at: string) => `마지막 실행: ${trigger} · ${at}`,
+      none: "아직 수집한 적이 없습니다.",
     },
     job: { title: "작업 상세" },
     faults: {

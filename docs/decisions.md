@@ -125,3 +125,22 @@
 - 견준 안: 모의 서버를 따로 띄움(배포 둘 · 비용 둘 — N1에서 뺌) · 상태를 메모리에(서버리스에서 요청마다 다른 인스턴스라 사고 횟수 · 커서가 맞지 않음) · 데이터를 표에 미리 쌓음(고객사 둘 × 12계정 × 60일 · 지울 때 비용)
 - 대가: 모의 서버 요청이 고객사 DB 연결을 함께 쓴다(무료 플랜 연결 수 — 먼저 순서 5에서 잼). 옛 판 사고가 켜져 있으면 목록을 두 번 만든다(그 사고가 켜진 동안만)
 - 확인 방법: `plan/a4-plan.md` M1-M17 · e2e `test/e2e/mock.test.mjs`(25건 · 10번 되풀이 모두 초록) · 단위 `test/unit/mock-data.test.mjs` · `mock-boundary.test.mjs` · `spec-check.test.mjs`. 위반 주입: 비밀 확인 건너뜀(M3) · 쓴 갱신 토큰을 무효로 하지 않음(M5) · 씨앗에서 고객사 뺌(M7) · 끼어듦 4건(M11) · 키 없는 관리 요청 허용(M13) · 페이지 크기 50 → 60(M2) · 경계 밖에서 `mock_token`(M15) → 모두 빨강
+
+## D-013 수집 흐름 · 작업 큐: DB 쪽 트랜잭션 한도 · 시험은 시간 값을 인자로 · 사고는 자식 프로세스로 · 갱신 HTTP는 트랜잭션 밖 (2026-12-18)
+
+- 결정(`plan/a5-plan.md` — 사용자 「진행」: 결정 5-1 ① · 5-2 ① · DB 쪽 트랜잭션 한도 · 원문 6 · 7 · 8번으로 가는 것 · README N2 · N3 · N4 · N6)
+  - DB 쪽 한도: 페이지 트랜잭션 첫머리에 `SET LOCAL idle_in_transaction_session_timeout = '15s'` · PostgreSQL 17 이상이면 `SET LOCAL transaction_timeout = '20s'`. 문서의 `timeout: 15000`은 Prisma(클라이언트) 쪽 한도라 작업자 프로세스가 멈추면(`SIGSTOP` · 무한 대기) 아무도 트랜잭션을 끝내지 못해 행 잠금이 남는다. 넘기면 PostgreSQL이 세션을 끊어 잠금을 푼다(로컬 17.7에서 25P03 · 25P04 잼). 그냥 `SET`은 트랜잭션 풀러에서 다음 손님에게 새므로 늘 `SET LOCAL`. 판은 `server_version_num`을 한 번 읽어 고객사 DB마다 기억
+  - 5-1 ①: 한 실행 함수가 시간 값(예산 · 타임아웃 · 기다림)을 인자로 받고, 예약 주소 · Server Action은 문서 값으로 고정해 부른다. 운영 경로에 시험용 뒷문(환경 변수)이 없다. DB의 시각(`lease_until` · `next_run_at` · 모의 커서 발급 시각)은 시험이 SQL로 앞당긴다
+  - 5-2 ①: 죽음 · 연결 끊김 · 멈춤은 실행을 자식 프로세스(`scripts/collect-once.mjs`)로 띄워 바깥에서 진짜로 일으킨다(`SIGKILL` · `pg_terminate_backend` · `SIGSTOP`). 시점은 DB 관찰로 맞춘다 — commit 뒤는 `page_done` 사건, commit 전은 시험이 계정 행을 잡아 자식을 페이지 트랜잭션 안에 세운 뒤 `pg_blocking_pids`로 확인
+- 구현하며 찾아 고친 것(시험이 빨강으로 찾음 · 같은 꼴을 레포 전체에서 찾아 한 번에)
+  - 🔴 **매체 G 갱신이 DB 트랜잭션(행 잠금)을 쥔 채 HTTP를 불렀다.** 운영 설정(고객사마다 연결 하나 · `connection_limit=1`)으로 띄운 예약 주소 시험에서, 하나뿐인 연결을 트랜잭션이 쥔 동안 같은 앱의 모의 서버가 그 토큰 요청을 처리하려고 연결을 기다리다(P2024) 트랜잭션도 끝남(P2028) — 고객사 둘 모두 `internal_error`. 실제 외부 API였어도 연결을 쥔 채 네트워크를 기다리면 같은 인스턴스의 다른 DB 일이 막힌다. 고친 꼴(레퍼런스: WorkOS 「OAuth refresh token race condition」 · Prismatic 「How do I request OAuth tokens at scale」): ① 짧은 트랜잭션에서 갱신 임대(`source_credential.refresh_lock_by` · `refresh_lock_until` 90초 — 마이그레이션 `20261218200000_refresh_lease`)를 잡고 ② 갱신 HTTP는 트랜잭션 밖 ③ 저장은 「쓴 갱신 토큰이 그대로일 때만」 바꾸는 조건 쓰기 — 맞음은 이 조건이 지키고 임대는 겹친 요청을 줄일 뿐. 남이 갱신 중이면 0.1초마다 다시 보고 새 토큰을 그대로 씀(T-37). 같은 꼴은 이 한 곳뿐(트랜잭션 자리: 넣기 · 가져가기 · 임대 확인 쓰기 · 이 갱신). 다시 생기지 않게 정적 검사(`test/unit/collect-static.test.mjs` — `$transaction(…)` 안에 `fetch` · `send` · `tokenRequest` · `request` · `sleep` · `setTimeout` 없음)
+  - 토큰 · 로그인 주소의 429를 「응답 꼴 틀림」으로 처리해 시도 횟수를 올렸다(모의 서버는 토큰 주소에도 호출 제한을 건다). → `tokenRequest`로 데이터 요청과 같은 429 · 401 규칙을 거침 · 수집기가 `request`를 직접 가져오면 정적 검사 빨강
+  - 갱신 · 호출 제한 표시(note)를 `send`가 돌려주기만 하고 페이지 기록에 싣지 않았다 → 한 페이지 동안 실행 문맥에 모아 그 페이지의 `page_done`에 합침
+  - `make_interval(mins => …)`에 Prisma가 bigint를 넘겨 함수를 못 찾음(42883) → 세 곳 모두 형을 밝힘(`::int` · `::float8`)
+  - 수집 화면 요약이 겹친 예약 · 「이미 수집 중」 누름이 남긴 작업 0개 기록을 마지막 실행으로 읽어 「작업 0개 중 0개 끝」을 보였다 → 작업을 넣은 마지막 기록을 읽음
+  - 요구 문서 F06 알아채는 법: 「바로 앞 페이지」만 보면 모의 서버가 첫 페이지를 다시 주는 꼴을 놓친다 → 「바로 앞 페이지 또는 그 기간의 첫 페이지」
+  - 시험 도우미: D10(세션 없이 모든 Server Action)이 경로 묶음 `(app)`을 주소에 남겨 404를 받았다(액션이 처음 생겨 드러남) → 묶음 괄호를 뺌
+- 연결 수(C30 · D-012 대가): 운영 설정으로 띄운 앱 하나에 예약 두 번을 동시에 보내고(고객사 둘 · 모의 서버도 같은 앱) 고객사 DB의 클라이언트 연결(`backend_type = 'client backend'` · 고객사 역할)을 25ms마다 셈 → **고객사마다 최대 1개**(15회). Supabase 무료(Nano)는 풀러 클라이언트 200 · 직접 연결 60 · 기본 풀 크기 15(공식 문서 Compute and Disk · Connection pooling and limits) → 함수 인스턴스 하나가 고객사마다 클라이언트 1개를 쓰므로 동시에 뜬 인스턴스 수만큼만 는다. 처음 잰 식은 `autovacuum` 작업자까지 세어 10회 중 6회 2로 나왔다(측정 식의 결함 — 원인 행을 찍어 확인)
+- 값: 갱신 임대 90초(갱신 요청 타임아웃 10초 × 3 + 호출 제한 기다림보다 길게) · 기다릴 때 0.1초마다
+- 확인 방법: `plan/a5-plan.md` C1-C32 · 큐 시험 `test/db/queue.test.mjs`(13) · 수집기 `test/e2e/collect.test.mjs`(32) · 주소 · 액션 · 화면 `test/e2e/collect-routes.test.mjs`(6) · 자식 프로세스 사고 `test/e2e/collect-crash.test.mjs`(4) · 정적 검사 `test/unit/collect-static.test.mjs`(2). 새 시험 10번 되풀이(같은 DB라 차례로). 위반 주입 14가지 모두 빨강: `ON CONFLICT` 뺌(C1) · 예산 무시(C4) · DB 쪽 한도 뺌(C6 — 30초 안에 세션이 안 끊김) · 번호 확인 뺌(C8 · C14) · 만료에 `now()`(C9) · 재시도 시각 무시(C11) · `SKIP LOCKED` 뺌(C15) · 중복 페이지에 커서 넘김(C21 — 따라잡기에서 50건 새로) · 갱신 임대 뺌(C23 — `auth_invalid`) · 비밀 비교 뺌(C12) · 고객사 실패를 `Promise.all`로(C10 — 500) · 토큰 429 규칙 뺌 · 표시 합치기 뺌 · 화면 요약이 0개 기록을 읽음. 사람 확인: `pnpm demo:lock-race` · `pnpm demo:crash-after-commit` · `pnpm check:supabase`(판 · DB 쪽 한도 판정을 더함)
+- 대가 · 확인 필요: Supavisor 트랜잭션 모드에서 DB 쪽 한도로 세션이 끊길 때 풀러가 그 클라이언트를 어떻게 다루는지는 로컬에서 잴 수 없다 → `pnpm check:supabase`의 「판 · DB 쪽 한도」 판정이 끊김과 「다시 됨」을 함께 본다. Supabase 두 프로젝트의 PostgreSQL 판도 그 판정이 찍는다(17 미만이면 idle 한도만)

@@ -11,6 +11,8 @@
 //   격리      X의 사용자 · 비밀번호로 Y의 호스트 · DB에 붙으면 거절되거나 X의 데이터만 보임 · Y의 사용자 이름에 X의 비밀번호는 거절
 //   한 연결   트랜잭션 풀러를 거친 인터랙티브 트랜잭션이 끝까지 한 물리 연결(pg_backend_pid 같음 · SET LOCAL 값이 이어짐)
 //   잠금 끊기  풀러를 거쳐 SET LOCAL lock_timeout이 걸림(잠긴 줄을 기다리다 55P03으로 끊김)
+//   DB 쪽 한도  PostgreSQL 판 · 풀러를 거쳐 SET LOCAL idle_in_transaction_session_timeout(17 이상이면 transaction_timeout도)이
+//              걸려 멈춘 트랜잭션의 세션이 끊기고, 끊긴 뒤 새 질의가 다시 됨(먼저 순서 5 · 결정 D-013 · C31)
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -210,6 +212,7 @@ export async function checkSupabase(tenants, { expectPooler = true } = {}) {
   for (const t of tenants) {
     out.push(await sameBackend(t))
     out.push(await lockTimeout(t))
+    out.push(await dbLimits(t))
   }
   return out
 }
@@ -260,6 +263,82 @@ async function sameBackend(/** @type {TenantConfig} */ t) {
     return { name, ok: false, detail: `오류 ${codeOf(e)}` }
   } finally {
     await Promise.all(clients.map((c) => c.$disconnect()))
+  }
+}
+
+/**
+ * DB 쪽 트랜잭션 한도(결정 D-013): 클라이언트가 멈춘 트랜잭션을 DB가 끊는가 · 끊긴 뒤 다시 되는가.
+ * 멈춤은 트랜잭션 안에서 클라이언트가 질의를 보내지 않고 기다리는 것으로 흉내 낸다
+ * @param {TenantConfig} t
+ * @returns {Promise<Verdict>}
+ */
+export async function dbLimits(t) {
+  const name = `판 · DB 쪽 한도 · 고객사 ${t.id}`
+  const c = new PrismaClient({ datasourceUrl: t.databaseUrl })
+  /** 멈춘 트랜잭션 하나: 한도를 걸고 → 클라이언트가 2.5초 놂 → 다음 질의 */
+  const stall = async (/** @type {string} */ setting) => {
+    const started = Date.now()
+    try {
+      await c.$transaction(
+        async (tx) => {
+          await tx.$executeRawUnsafe(`set local ${setting} = '1s'`)
+          await new Promise((r) => setTimeout(r, 2500))
+          await tx.$queryRawUnsafe("select 1")
+        },
+        { timeout: 15000, maxWait: 5000 },
+      )
+      return { cut: false, code: "끊기지 않음", ms: Date.now() - started }
+    } catch (e) {
+      return { cut: true, code: codeOf(e), ms: Date.now() - started }
+    }
+  }
+  /** 끊긴 뒤 다시 되는가(몇 번째 질의에서) */
+  const again = async () => {
+    for (let i = 1; i <= 3; i++) {
+      try {
+        await c.$queryRawUnsafe("select 1")
+        return i
+      } catch {
+        // 끊긴 연결을 버리고 새로 붙음
+      }
+    }
+    return 0
+  }
+  try {
+    /** @type {{ v: number, s: string }[]} */
+    const v = await c.$queryRawUnsafe(
+      "select current_setting('server_version_num')::int as v, current_setting('server_version') as s",
+    )
+    const pg17 = v[0].v >= 170000
+    const idle = await stall("idle_in_transaction_session_timeout")
+    const idleAgain = await again()
+    const tx = pg17 ? await stall("transaction_timeout") : null
+    const txAgain = pg17 ? await again() : null
+    const ok =
+      idle.cut &&
+      idleAgain > 0 &&
+      (!pg17 || (tx?.cut === true && (txAgain ?? 0) > 0))
+    const part = (
+      /** @type {string} */ label,
+      /** @type {any} */ r,
+      /** @type {number | null} */ n,
+    ) =>
+      `${label} ${r.cut ? `끊김(${r.code} · ${(r.ms / 1000).toFixed(1)}초)` : "끊기지 않음"} · 다시 ${n ? `${n}번째 질의에 됨` : "안 됨"}`
+    return {
+      name,
+      ok,
+      detail: [
+        `PostgreSQL ${v[0].s.split(" ")[0]}`,
+        part("idle_in_transaction_session_timeout", idle, idleAgain),
+        tx
+          ? part("transaction_timeout", tx, txAgain)
+          : "transaction_timeout 없음(17 미만 — idle 한도만 씀)",
+      ].join(" · "),
+    }
+  } catch (e) {
+    return { name, ok: false, detail: `오류 ${codeOf(e)}` }
+  } finally {
+    await c.$disconnect()
   }
 }
 

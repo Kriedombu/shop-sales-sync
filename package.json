@@ -32,6 +32,8 @@
     "supabase:setup": "bash scripts/supabase-setup.sh",
     "db:migrate:supabase": "bash scripts/supabase-run.sh migrate",
     "check:supabase": "bash scripts/supabase-run.sh check",
+    "demo:lock-race": "bash scripts/demo-run.sh lock-race",
+    "demo:crash-after-commit": "bash scripts/demo-run.sh crash-after-commit",
     "db:generate": "prisma generate",
     "layout:shots": "node scripts/layout-shots.mjs",
     "theme:build": "node scripts/theme.mjs build",
