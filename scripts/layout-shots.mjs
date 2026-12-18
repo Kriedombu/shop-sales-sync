@@ -4,6 +4,7 @@ import { spawn } from "node:child_process"
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import puppeteer from "puppeteer"
+import { fullShot } from "./lib/full-shot.mjs"
 import { createTheme, themeToCss } from "kriedombu-ui/theme"
 import { checkPage } from "../test/e2e/render.mjs"
 import { appTheme, RADIUS as APP_RADIUS, SEED as BRAND } from "./theme.mjs"
@@ -176,15 +177,10 @@ async function main() {
                 ),
             )
             const check = await checkPage(page, { maxPrimary: 2 })
-            // 셸의 화면 높이 요소(사이드바)가 끝까지 칠해지도록 창 높이를 문서 높이로
-            const height = await page.evaluate(
-              () => document.documentElement.scrollHeight,
-            )
-            await page.setViewport({ width, height })
+            // 셸의 화면 높이 요소(사이드바)가 끝까지 칠해지도록 창 높이를 문서 높이로 — 공용 도우미(scripts/lib/full-shot.mjs)
             const file = `${theme.id}-${screen.id}-${width}${rail ? "-rail" : ""}.webp`
-            await page.screenshot({
+            await fullShot(page, {
               path: join(OUT, file),
-              fullPage: true,
               type: "webp",
               quality: 80,
             })

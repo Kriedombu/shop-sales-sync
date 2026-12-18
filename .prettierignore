@@ -9,3 +9,5 @@ docs/screens-layout/
 # pnpm theme:build가 만드는 것(pnpm theme:check가 원본과 견줌)
 app/theme.css
 app/theme.gen.ts
+# pnpm sian:build가 만드는 것(pnpm sian:check가 원본과 견줌)
+app/design/sian/themes.css

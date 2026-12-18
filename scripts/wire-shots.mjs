@@ -5,6 +5,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import puppeteer from "puppeteer"
 import { checkPage } from "../test/e2e/render.mjs"
+import { fullShot } from "./lib/full-shot.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
 const OUT = join(ROOT, "docs/wire")
@@ -107,7 +108,12 @@ async function main() {
           // 서랍(SC-4)은 화면에 겹치므로 첫 화면만 · 나머지는 페이지 전체
           const full = screen.id !== "sc4-job"
           const file = `${kind}-${screen.id}-${width}.png`
-          await page.screenshot({ path: join(OUT, file), fullPage: full })
+          await (full
+            ? fullShot(page, { path: join(OUT, file) })
+            : page.screenshot({
+                path: join(OUT, file),
+                captureBeyondViewport: false,
+              }))
           results.push({
             screen: screen.id,
             kind,
