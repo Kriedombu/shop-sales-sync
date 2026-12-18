@@ -91,6 +91,10 @@ export const COPY = {
     origin: "다른 곳에서 보낸 요청이라 처리하지 않았습니다.",
     unauthenticated: "로그인이 필요합니다.",
     forbidden: "관리자만 할 수 있습니다.",
+    lastAdmin: "마지막 관리자는 바꾸거나 뺄 수 없습니다.",
+    demoAccount: "체험 계정은 바꾸거나 뺄 수 없습니다.",
+    inviteUnusable:
+      "이 초대 링크는 쓸 수 없습니다. 관리자에게 새 링크를 받으세요.",
     invalid: "입력을 확인하세요.",
     notFound: "찾을 수 없습니다.",
   },

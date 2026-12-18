@@ -85,6 +85,8 @@ type ActionResult<T> =
 | `removeMember(input)`   | `{ operatorId }`                                                                                                                   | `{ ok: true }` — `removed_at` · 그 담당자의 세션 모두 없앰                                                                     | 같음                                                        | REQ-47 · T-79        |
 | `saveTiles(input)`      | `{ tiles: { id: TileId, pinned: boolean }[] }`(고른 칸 · 순서)                                                                     | `{ ok: true }` — **조회자도 함**(내 설정 · 고객사 데이터를 바꾸지 않음)                                                        | `INVALID`(모르는 칸 · 같은 칸 두 번)                        | REQ-24 · T-56        |
 
+- `TileId`(SC-2 지표 칸 · `lib/settings/rules.ts` `TILE_IDS`): `sales` 매출 · `ad_cost` 광고비 · `roas` 광고 대비 매출 · `simple_profit` 간이 손익 · `net_profit` 순이익 · `contribution` 공헌이익 · `breakeven_roas` 손익분기 광고 대비 매출 · `reported_roas` 매체 보고 광고 대비 매출. 고른 적 없으면 앞 여섯(원문 지표 넷 + 순이익 · 공헌이익)
+- 거절(`INVALID`) 응답에는 칸마다 까닭 `errors: { field, code: "required" | "format" | "range" | "unknown" | "duplicate" }[]`이 붙습니다(화면이 칸 아래 문구를 고름 · E30)
 - `saveTiles` 말고는 모두 **관리자만**입니다(조회자는 403 `FORBIDDEN` · E26). 바꾸는 액션은 성공하면 사람 행동 기록(`operator_action`)에 한 줄 남깁니다(결정 7-4 · 수집 액션의 기록은 먼저 순서 8)
 - 「지금 수집」 · 기간 다시 수집 · 다시 돌리기는 작업을 넣고 바로 응답한 뒤, 같은 함수 실행 안에서 `after()`로 처리합니다(README N2). 처리 규칙은 예약 실행과 같습니다
 - 화면은 진행을 서버 컴포넌트로 다시 읽습니다(3초 간격). 조회도 매번 세션 확인을 거칩니다

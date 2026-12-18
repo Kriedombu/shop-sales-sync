@@ -288,6 +288,74 @@ describe("D12 조회자 세션으로 모든 Server Action을 직접 부름 (E26 
   // 여기서 부르면 실제 수집이 돌아 이 파일의 다른 변경 0건 확인을 흐린다
 })
 
+describe("D13 초대 링크로 들어오기 (E27 · T-79)", () => {
+  /** 시험용 초대 한 줄(토큰은 이 실행에서만 쓰는 난수) @param {string} url @param {string} [expires] */
+  async function invite(url, expires = "now() + interval '7 days'") {
+    const token = Buffer.from(
+      crypto.getRandomValues(new Uint8Array(32)),
+    ).toString("base64url")
+    await q(
+      url,
+      `insert into invite (token_hash, display_name, role, created_by, expires_at)
+       values ($1, '초대 받은 사람', 'viewer', 'demo-a', ${expires})`,
+      [createHash("sha256").update(token).digest()],
+    )
+    return token
+  }
+  /** @param {string} token @param {Record<string, string>} [h] */
+  const accept = (token, h = { Origin: base }) =>
+    fetch(`${base}/api/session/invite`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { ...h, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+    })
+  const members = async (/** @type {string} */ url) =>
+    (
+      await q(
+        url,
+        "select count(*)::int n from operator where kind = 'invited'",
+      )
+    )[0].n
+
+  it("받으면 303 → / · 쿠키 · 조회자 멤버 · 같은 링크 두 번째는 400 · 멤버 늘지 않음", async () => {
+    const token = await invite(env.DATABASE_URL_A)
+    const before = await members(env.DATABASE_URL_A)
+    const r = await accept(`a.${token}`)
+    expect(r.status).toBe(303)
+    expect(r.headers.get("location")).toBe("/")
+    const cookie = (
+      r.headers.getSetCookie().find((c) => c.startsWith("__Host-sid=")) ?? ""
+    )
+      .split(";")[0]
+      .slice("__Host-sid=".length)
+    expect(cookie.startsWith("a.")).toBe(true)
+    expect((await get("/", cookie)).status).toBe(200)
+    expect(await members(env.DATABASE_URL_A)).toBe(before + 1)
+    const again = await accept(`a.${token}`)
+    expect(again.status).toBe(400)
+    expect(await members(env.DATABASE_URL_A)).toBe(before + 1)
+  })
+
+  it("만료 · 고객사 표시만 바꿈 · Origin 없음 → 거절 · 멤버 · 세션 0건", async () => {
+    const old = await invite(env.DATABASE_URL_A, "now() - interval '1 second'")
+    const fresh = await invite(env.DATABASE_URL_A)
+    const before = await counts()
+    const m = {
+      a: await members(env.DATABASE_URL_A),
+      b: await members(env.DATABASE_URL_B),
+    }
+    expect((await accept(`a.${old}`)).status).toBe(400)
+    expect((await accept(`b.${fresh}`)).status).toBe(400)
+    expect((await accept(`a.${fresh}`, {})).status).toBe(403)
+    expect(await counts()).toEqual(before)
+    expect({
+      a: await members(env.DATABASE_URL_A),
+      b: await members(env.DATABASE_URL_B),
+    }).toEqual(m)
+  })
+})
+
 describe("D11 본문의 고객사 값 (T-25)", () => {
   it("demo-a로 로그인하며 tenant=b를 넣어도 세션은 A DB에", async () => {
     const before = await counts()
