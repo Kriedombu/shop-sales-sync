@@ -406,15 +406,17 @@ model version_conflict {
 }
 
 model daily_total {
-  account_id   String         @db.Uuid
-  account      source_account @relation(fields: [account_id], references: [id])
-  business_day DateTime       @db.Date
-  amount_won   BigInt
-  item_count   Int
-  impressions  BigInt         @default(0)
-  clicks       BigInt         @default(0)
-  provisional  Boolean        @default(false)
-  updated_at   DateTime       @default(now()) @db.Timestamptz(6)
+  account_id      String         @db.Uuid
+  account         source_account @relation(fields: [account_id], references: [id])
+  business_day    DateTime       @db.Date
+  amount_won      BigInt
+  item_count      Int
+  // 취소 주문 수(주문의 묶음 줄은 모두 같은 상태 — 첫 줄의 status로 셈 · REQ-26)
+  cancelled_count Int            @default(0)
+  impressions     BigInt         @default(0)
+  clicks          BigInt         @default(0)
+  provisional     Boolean        @default(false)
+  updated_at      DateTime       @default(now()) @db.Timestamptz(6)
 
   @@id([account_id, business_day])
   @@schema("public")

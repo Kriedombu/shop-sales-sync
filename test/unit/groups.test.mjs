@@ -96,4 +96,15 @@ describe("모의몰 P 상품 줄", () => {
       }
     }
   })
+  it("같은 상품 두 줄은 한 줄로 합침(상품별 주문 수 = 주문 단위)", () => {
+    const g = orderGroups(5000, false, [
+      { key: "A1-01", name: "가", amount: 1000, qty: 1 },
+      { key: "A1-01", name: "가", amount: 2000, qty: 2 },
+      { key: "A1-02", name: "나", amount: 2000, qty: 1 },
+    ])
+    expect(g.map((x) => [x.kind, x.key, x.amount_won, x.qty])).toEqual([
+      ["product", "A1-01", 3000, 3],
+      ["product", "A1-02", 2000, 1],
+    ])
+  })
 })

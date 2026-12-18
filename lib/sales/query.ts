@@ -1,0 +1,185 @@
+// SC-2 통합 매출 · 내보내기의 조건(주소 쿼리 → 조건 · DB 없음). docs/spec/screens.md SC-2 · api.md 「내보내기 주소」 · E31
+// 기간은 한국 날짜 [시작, 끝](끝 포함 · 31일까지). 기본은 어제 · 추이는 한 날이면 그날까지 7일
+import { isStrictDay } from "../settings/rules"
+
+export const MAX_DAYS = 31
+export const COMPARES = ["prev", "yoy", "none"] as const
+export const GROUPS = ["day", "week", "month"] as const
+export const VATS = ["incl", "excl"] as const
+export const STATUSES = ["normal", "cancelled"] as const
+
+export type SalesQuery = {
+  from: string
+  to: string
+  brand: string
+  compare: (typeof COMPARES)[number]
+  group: (typeof GROUPS)[number]
+  vat: (typeof VATS)[number]
+  campaign: string | null
+  /** 상품 코드 · 「상품 정보 없음」은 none */
+  product: string | null
+  status: (typeof STATUSES)[number] | null
+}
+
+export type Params = Record<string, string | string[] | undefined>
+
+const DAY = 86_400_000
+export const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+export const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY,
+  ) + 1
+/** 시각 → 한국 날짜 */
+export const kstToday = (now = Date.now()) =>
+  new Date(now + 9 * 3600_000).toISOString().slice(0, 10)
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+const pick = <T extends string>(
+  v: string | undefined,
+  list: readonly T[],
+  fallback: T,
+): T | null =>
+  v === undefined || v === ""
+    ? fallback
+    : list.includes(v as T)
+      ? (v as T)
+      : null
+/** 거르기 값: 영문 · 숫자 · 하이픈 · 밑줄 40자까지(코드만 — 이름이 아님) */
+const key = (v: string | undefined) =>
+  v === undefined || v === ""
+    ? undefined
+    : /^[A-Za-z0-9_-]{1,40}$/.test(v)
+      ? v
+      : null
+
+export type ParseError = "range" | "order" | "too_long" | "future" | "value"
+
+/**
+ * 주소 쿼리 → 조건. 틀리면 까닭 하나(내보내기는 400 · 화면은 기본으로 돌아가며 알림).
+ * 브랜드는 all · 브랜드 ID(있는지는 읽기 층이 봄 — 모르는 브랜드는 0원)
+ */
+export function parseSalesQuery(
+  params: Params,
+  today = kstToday(),
+): { ok: true; value: SalesQuery } | { ok: false; error: ParseError } {
+  const yesterday = addDays(today, -1)
+  const fromRaw = one(params.from)
+  const toRaw = one(params.to)
+  const to = toRaw === undefined || toRaw === "" ? yesterday : toRaw
+  const from = fromRaw === undefined || fromRaw === "" ? to : fromRaw
+  if (!isStrictDay(from) || !isStrictDay(to))
+    return { ok: false, error: "range" }
+  if (from > to) return { ok: false, error: "order" }
+  if (to > today) return { ok: false, error: "future" }
+  if (daysBetween(from, to) > MAX_DAYS) return { ok: false, error: "too_long" }
+  const brand = one(params.brand) ?? "all"
+  const compare = pick(one(params.compare), COMPARES, "prev")
+  const group = pick(one(params.group), GROUPS, "day")
+  const vat = pick(one(params.vat), VATS, "incl")
+  const status = one(params.status)
+  const campaign = key(one(params.campaign))
+  const product = key(one(params.product))
+  if (
+    !/^(all|[a-z0-9]{1,16})$/.test(brand) ||
+    !compare ||
+    !group ||
+    !vat ||
+    campaign === null ||
+    product === null ||
+    (status !== undefined &&
+      status !== "" &&
+      !STATUSES.includes(status as never))
+  )
+    return { ok: false, error: "value" }
+  return {
+    ok: true,
+    value: {
+      from,
+      to,
+      brand,
+      compare,
+      group,
+      vat,
+      campaign: campaign ?? null,
+      product: product ?? null,
+      status: status ? (status as SalesQuery["status"]) : null,
+    },
+  }
+}
+
+/** 비교 기간: 바로 앞 같은 길이 · 지난해 같은 날짜(2월 29일은 28일) · 없음 */
+export function comparePeriod(
+  q: Pick<SalesQuery, "from" | "to" | "compare">,
+): { from: string; to: string } | null {
+  if (q.compare === "none") return null
+  if (q.compare === "prev") {
+    const n = daysBetween(q.from, q.to)
+    return { from: addDays(q.from, -n), to: addDays(q.from, -1) }
+  }
+  const back = (d: string) => {
+    const y = Number(d.slice(0, 4)) - 1
+    const md = d.slice(5)
+    return md === "02-29" ? `${y}-02-28` : `${y}-${md}`
+  }
+  return { from: back(q.from), to: back(q.to) }
+}
+
+/** 추이 기간: 한 날을 고르면 그날까지 7일 · 여러 날이면 그 기간 */
+export function trendPeriod(q: Pick<SalesQuery, "from" | "to">) {
+  return q.from === q.to
+    ? { from: addDays(q.to, -6), to: q.to }
+    : { from: q.from, to: q.to }
+}
+
+/** 주소 쿼리로 되돌림(링크 · 내보내기 주소) — 기본값은 뺌 */
+export function toSearch(q: SalesQuery, today = kstToday()): string {
+  const p = new URLSearchParams()
+  const yesterday = addDays(today, -1)
+  if (q.to !== yesterday || q.from !== q.to) {
+    p.set("from", q.from)
+    p.set("to", q.to)
+  }
+  if (q.brand !== "all") p.set("brand", q.brand)
+  if (q.compare !== "prev") p.set("compare", q.compare)
+  if (q.group !== "day") p.set("group", q.group)
+  if (q.vat !== "incl") p.set("vat", q.vat)
+  if (q.campaign) p.set("campaign", q.campaign)
+  if (q.product) p.set("product", q.product)
+  if (q.status) p.set("status", q.status)
+  const s = p.toString()
+  return s ? `?${s}` : ""
+}
+
+// ── 숫자 도우미(정수 원 · 반올림은 0.5를 0에서 먼 쪽으로 — PostgreSQL numeric round와 같음) ──
+
+/** 나눗셈 반올림(BigInt) */
+export function divRound(n: bigint, d: bigint): bigint {
+  if (d === 0n) throw new Error("0으로 나눔")
+  const neg = n < 0n !== d < 0n
+  const a = n < 0n ? -n : n
+  const b = d < 0n ? -d : d
+  const q = (a * 2n + b) / (b * 2n)
+  return neg ? -q : q
+}
+
+/** 부가세 제외(REQ-32): round(값 ÷ 1.1) = round(값 × 10 ÷ 11) */
+export const vatExcl = (won: bigint) => divRound(won * 10n, 11n)
+
+/** 비율 소수 둘째 자리(문자열 「3.25」) · 분모 0 이하면 null */
+export function ratio2(n: bigint, d: bigint): string | null {
+  if (d <= 0n) return null
+  const x = divRound(n * 100n, d)
+  const sign = x < 0n ? "-" : ""
+  const a = x < 0n ? -x : x
+  return `${sign}${a / 100n}.${String(a % 100n).padStart(2, "0")}`
+}
+
+/** 증감 %(소수 첫째 자리 · 문자열 「12.5」) · 비교 값이 0이거나 없으면 null */
+export function changePct(cur: bigint, prev: bigint | null): string | null {
+  if (prev === null || prev === 0n) return null
+  const x = divRound((cur - prev) * 1000n, prev < 0n ? -prev : prev)
+  const sign = x < 0n ? "-" : ""
+  const a = x < 0n ? -x : x
+  return `${sign}${a / 10n}.${a % 10n}`
+}
