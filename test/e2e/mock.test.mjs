@@ -1,0 +1,1005 @@
+// 먼저 순서 4 판정 표 M1-M14 — 빌드한 앱의 /mock/*에 HTTP로(plan a4-plan.md · docs/spec/api.md 「모의 채널 · 매체 계약」 · 「사고 손잡이」)
+// 사고가 남긴 바뀜(금액 바뀜 · 끼어듦 · 빠짐)이 다른 시험에 섞이지 않게 시험마다 다른 날짜 구간을 쓴다:
+// F07은 2-5일 전에 걸림 → 결정성 · 계약은 14-20일 전 · 경계 밀림은 25일 전 이후
+import { createHash, createHmac } from "node:crypto"
+import pg from "pg"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  inject,
+  it,
+} from "vitest"
+import { startServer } from "./server.mjs"
+
+const env = inject("tenantEnv")
+const PORT = 3931
+const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
+/** @type {Awaited<ReturnType<typeof startServer>>} */
+let srv
+/** @type {string} */
+let base
+
+const DB = { a: env.DATABASE_URL_A, b: env.DATABASE_URL_B }
+
+/** @param {string} url @param {string} sql @param {unknown[]} [params] */
+async function q(url, sql, params = []) {
+  const c = new pg.Client({ connectionString: url })
+  await c.connect()
+  try {
+    return (await c.query(sql, params)).rows
+  } finally {
+    await c.end()
+  }
+}
+
+/** @typedef {{ client_id: string, secret: string, refresh_token: string | null }} Cred */
+/** @type {Record<string, Record<string, Cred>>} 고객사 → "<브랜드>/<곳>" → 자격 */
+const cred = { a: {}, b: {} }
+
+const DAY = 86400000
+const kst = (/** @type {number} */ ms) =>
+  new Date(ms + 9 * 3600000).toISOString().slice(0, 10)
+const utc = (/** @type {number} */ ms) =>
+  new Date(ms).toISOString().slice(0, 10)
+/** n일 전 한국 날짜 */
+const ago = (/** @type {number} */ n) => kst(Date.now() - n * DAY)
+const kstStart = (/** @type {string} */ d) =>
+  Date.parse(`${d}T00:00:00Z`) - 9 * 3600000
+const hashOf = (/** @type {unknown} */ x) =>
+  createHash("sha256").update(JSON.stringify(x)).digest("hex")
+
+/** @param {string} path @param {RequestInit} [init] */
+const call = (path, init) => fetch(`${base}${path}`, init)
+
+/** 사고 손잡이 */
+async function fault(
+  /** @type {string} */ tenant,
+  /** @type {string} */ source,
+  /** @type {string} */ name,
+  on = true,
+  /** @type {string | undefined} */ param = undefined,
+) {
+  const r = await call("/mock/_admin/faults", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ADMIN_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ tenant, source, fault: name, on, param }),
+  })
+  expect(r.status, await r.clone().text()).toBe(200)
+  return r.json()
+}
+
+/** 사고 스위치 목록 */
+async function faults(/** @type {string} */ tenant) {
+  const r = await call(`/mock/_admin/faults?tenant=${tenant}`, {
+    headers: { Authorization: `Bearer ${ADMIN_KEY}` },
+  })
+  return /** @type {{ faults: any[] }} */ (await r.json()).faults
+}
+
+// ── 곳마다 부르는 법(단순 클라이언트 — 겹쳐 받지 않음 · 재시도 없음 · 판 규칙 없음) ──
+
+async function tokenP(tenant = "a", brand = "b1") {
+  const c = cred[tenant][`${brand}/mall-p`]
+  const r = await call("/mock/mall-p/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: c.client_id,
+      client_secret: c.secret,
+    }),
+  })
+  expect(r.status).toBe(200)
+  return /** @type {any} */ (await r.json()).access_token
+}
+
+async function ordersP(
+  /** @type {string} */ tok,
+  /** @type {string} */ from,
+  /** @type {string} */ to,
+  page = 1,
+) {
+  return call(
+    `/mock/mall-p/v1/orders?from=${from}&to=${to}&page=${page}&size=50`,
+    {
+      headers: { Authorization: `Bearer ${tok}` },
+    },
+  )
+}
+
+const apiKeyC = (tenant = "a", brand = "b1") => {
+  const c = cred[tenant][`${brand}/mall-c`]
+  return `${c.client_id}.${c.secret}`
+}
+
+async function salesC(/** @type {string} */ query, key = apiKeyC()) {
+  return call(`/mock/mall-c/api/sales?${query}`, {
+    headers: { "X-Api-Key": key },
+  })
+}
+
+/** 모의몰 O 서명 요청 */
+async function settleO(
+  /** @type {string} */ query,
+  {
+    tenant = "a",
+    brand = "b1",
+    ts = Math.floor(Date.now() / 1000),
+    badSig = false,
+  } = {},
+) {
+  const c = cred[tenant][`${brand}/mall-o`]
+  const path = "/mock/mall-o/settlements"
+  const sig = createHmac("sha256", c.secret)
+    .update(`${ts}\nGET\n${path}\n${query}`)
+    .digest("hex")
+  return call(`${path}?${query}`, {
+    headers: {
+      "X-Mo-Key": c.client_id,
+      "X-Mo-Timestamp": String(ts),
+      "X-Mo-Signature": badSig
+        ? sig.replace(/^./, sig[0] === "0" ? "1" : "0")
+        : sig,
+    },
+  })
+}
+
+async function tokenL(tenant = "a", brand = "b1") {
+  const c = cred[tenant][`${brand}/mall-l`]
+  const r = await call("/mock/mall-l/v2/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ login: c.client_id, password: c.secret }),
+  })
+  expect(r.status).toBe(200)
+  return /** @type {any} */ (await r.json()).token
+}
+
+/** 매체 G: 갱신 토큰을 쓰고 새 갱신 토큰을 기억 */
+async function tokenG(tenant = "a", brand = "b1") {
+  const c = cred[tenant][`${brand}/ad-g`]
+  const r = await call("/mock/ad-g/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: /** @type {string} */ (c.refresh_token),
+    }),
+  })
+  expect(r.status).toBe(200)
+  const b = /** @type {any} */ (await r.json())
+  c.refresh_token = b.refresh_token
+  return b.access_token
+}
+
+async function tokenM(tenant = "a", brand = "b1") {
+  const c = cred[tenant][`${brand}/ad-m`]
+  const r = await call("/mock/ad-m/v1/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${c.client_id}:${c.secret}`).toString("base64")}`,
+    },
+  })
+  expect(r.status).toBe(200)
+  return /** @type {any} */ (await r.json()).token
+}
+
+/** 쪽 번호로 끝까지(겹치지 않음) */
+async function allP(
+  /** @type {string} */ tok,
+  /** @type {string} */ from,
+  /** @type {string} */ to,
+) {
+  /** @type {any[]} */
+  const out = []
+  for (let page = 1; ; page++) {
+    const r = await ordersP(tok, from, to, page)
+    expect(r.status).toBe(200)
+    const b = /** @type {any} */ (await r.json())
+    out.push(...b.items)
+    if (b.items.length < b.size || page * b.size >= b.total)
+      return { items: out, last: b }
+  }
+}
+
+/** 오프셋으로 끝까지. step = limit − 겹침 */
+async function allO(/** @type {string} */ query, step = 100, opts = {}) {
+  /** @type {any[]} */
+  const out = []
+  /** @type {number[]} */
+  const totals = []
+  for (let offset = 0; ; offset += step) {
+    const r = await settleO(`${query}&offset=${offset}&limit=100`, opts)
+    expect(r.status).toBe(200)
+    const b = /** @type {any} */ (await r.json())
+    totals.push(b.total)
+    out.push(...b.rows)
+    if (offset + 100 >= b.total) return { rows: out, totals }
+  }
+}
+
+beforeAll(async () => {
+  for (const tenant of /** @type {const} */ (["a", "b"])) {
+    const rows = await q(
+      DB[tenant],
+      `select c.client_id, c.secret, c.refresh_token, a.brand_id, a.source_code
+       from source_credential c join source_account a on a.id = c.account_id`,
+    )
+    for (const r of rows)
+      cred[tenant][`${r.brand_id}/${r.source_code}`] = {
+        client_id: r.client_id,
+        secret: r.secret,
+        refresh_token: r.refresh_token,
+      }
+  }
+  srv = await startServer({
+    port: PORT,
+    tenantEnv: env,
+    extraEnv: { MOCK_ADMIN_KEY: ADMIN_KEY },
+  })
+  base = srv.base
+}, 120000)
+
+afterAll(() => srv?.stop())
+
+// 시험이 중간에 멈춰도 켠 사고가 다음 시험으로 번지지 않게 모두 끈다
+afterEach(async () => {
+  for (const tenant of ["a", "b"])
+    for (const f of await faults(tenant))
+      if (f.on) await fault(tenant, f.source, f.fault, false)
+})
+
+describe("M1 · M8 · M9 계약 꼴 · 정렬 · 덮은 끝(곳 여섯)", () => {
+  it("모의몰 P: 칸 · 한국 시각 · 기간 · 쪽 번호 끝 · 주문 시각 내림차순 · range_end = to", async () => {
+    const tok = await tokenP()
+    const from = ago(20)
+    const to = ago(14)
+    const { items, last } = await allP(tok, from, to)
+    expect(items.length).toBe(last.total)
+    expect(new Set(items.map((x) => x.order_no)).size).toBe(items.length)
+    expect(Object.keys(items[0]).sort()).toEqual([
+      "amount",
+      "order_no",
+      "ordered_at",
+      "rev",
+      "status",
+    ])
+    for (const x of items) {
+      expect(x.ordered_at).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/,
+      )
+      expect(
+        x.ordered_at.slice(0, 10) >= from && x.ordered_at.slice(0, 10) <= to,
+      ).toBe(true)
+      expect(Number.isInteger(x.amount)).toBe(true)
+      expect(["paid", "cancelled"]).toContain(x.status)
+      expect(x.rev).toBe(1)
+    }
+    for (let i = 1; i < items.length; i++) {
+      const a = items[i - 1]
+      const b = items[i]
+      expect(
+        a.ordered_at > b.ordered_at ||
+          (a.ordered_at === b.ordered_at && a.order_no > b.order_no),
+      ).toBe(true)
+    }
+    expect(last.range_end).toBe(to)
+  })
+
+  it("모의몰 C: 칸 · 소수 문자열 · UTC · [since, until) · 커서 끝 null · id 오름차순 · coverage_until = until", async () => {
+    const since = new Date(kstStart(ago(16))).toISOString()
+    const until = new Date(kstStart(ago(14))).toISOString()
+    /** @type {any[]} */
+    const all = []
+    let query = `since=${since}&until=${until}&limit=100`
+    for (;;) {
+      const r = await salesC(query)
+      expect(r.status).toBe(200)
+      const b = /** @type {any} */ (await r.json())
+      expect(b.coverage_until).toBe(until)
+      all.push(...b.data)
+      if (b.next_cursor === null) break
+      query = `cursor=${encodeURIComponent(b.next_cursor)}&limit=100`
+    }
+    expect(all.length).toBeGreaterThan(150)
+    expect(Object.keys(all[0]).sort()).toEqual([
+      "amount",
+      "id",
+      "sold_at",
+      "updated_at",
+    ])
+    for (let i = 0; i < all.length; i++) {
+      const x = all[i]
+      expect(x.amount).toMatch(/^\d+\.\d{2}$/)
+      expect(x.sold_at).toMatch(/Z$/)
+      expect(x.sold_at >= since && x.sold_at < until).toBe(true)
+      if (i > 0) expect(x.id).toBeGreaterThan(all[i - 1].id)
+    }
+  })
+
+  it("모의몰 O: 칸 · 정산일 · 공급가 + 부가세 · 오프셋 끝 · 정산일 · 번호 오름차순", async () => {
+    const from = ago(20)
+    const to = ago(18)
+    const { rows, totals } = await allO(`date_from=${from}&date_to=${to}`)
+    expect(rows.length).toBe(totals[0])
+    expect(Object.keys(rows[0]).sort()).toEqual([
+      "settle_date",
+      "settle_no",
+      "supply",
+      "vat",
+    ])
+    for (let i = 0; i < rows.length; i++) {
+      const x = rows[i]
+      expect(x.settle_date >= from && x.settle_date <= to).toBe(true)
+      expect(Number.isInteger(x.supply) && Number.isInteger(x.vat)).toBe(true)
+      if (i > 0) {
+        const p = rows[i - 1]
+        expect(
+          p.settle_date < x.settle_date ||
+            (p.settle_date === x.settle_date && p.settle_no < x.settle_no),
+        ).toBe(true)
+      }
+    }
+  })
+
+  it("모의몰 L: 배열 · Unix 밀리초 · updated_since 이상 · Link 끝 · 수정 시각 오름차순", async () => {
+    const tok = await tokenL()
+    const since = kstStart(ago(16))
+    /** @type {any[]} */
+    const all = []
+    let url = `/mock/mall-l/v2/orders?updated_since=${since}&per_page=100`
+    for (let n = 0; n < 200; n++) {
+      const r = await call(url, { headers: { Authorization: `Bearer ${tok}` } })
+      expect(r.status).toBe(200)
+      all.push(.../** @type {any[]} */ (await r.json()))
+      const link = r.headers.get("link")
+      if (!link) break
+      const m = /<([^>]+)>; rel="next"/.exec(link)
+      expect(m).not.toBeNull()
+      const u = new URL(/** @type {RegExpExecArray} */ (m)[1])
+      url = `${u.pathname}${u.search}`
+    }
+    expect(Object.keys(all[0]).sort()).toEqual([
+      "created_ms",
+      "discount",
+      "id",
+      "total_price",
+      "updated_ms",
+    ])
+    expect(new Set(all.map((x) => x.id)).size).toBe(all.length)
+    for (let i = 0; i < all.length; i++) {
+      expect(all[i].updated_ms).toBeGreaterThanOrEqual(since)
+      if (i > 0)
+        expect(
+          all[i - 1].updated_ms < all[i].updated_ms ||
+            (all[i - 1].updated_ms === all[i].updated_ms &&
+              all[i - 1].id < all[i].id),
+        ).toBe(true)
+    }
+  })
+
+  it("매체 G: 하루치 한 번 · 마이크로 · UTC 날짜 · 캠페인 순 · 어제 final · 오늘 partial", async () => {
+    const tok = await tokenG()
+    const y = utc(Date.now() - 15 * DAY)
+    const r = await call(`/mock/ad-g/reports/daily?date=${y}`, {
+      headers: { Authorization: `Bearer ${tok}` },
+    })
+    expect(r.status).toBe(200)
+    const b = /** @type {any} */ (await r.json())
+    expect(b.date).toBe(y)
+    expect(b.status).toBe("final")
+    expect(b.rows).toHaveLength(6)
+    expect(Object.keys(b.rows[0]).sort()).toEqual([
+      "campaign_id",
+      "clicks",
+      "cost_micros",
+      "impressions",
+    ])
+    expect(b.rows.map((/** @type {any} */ x) => x.campaign_id)).toEqual(
+      [...b.rows.map((/** @type {any} */ x) => x.campaign_id)].sort(),
+    )
+    for (const x of b.rows) expect(x.cost_micros).toBeGreaterThan(1_000_000)
+    const t = await call(`/mock/ad-g/reports/daily?date=${utc(Date.now())}`, {
+      headers: { Authorization: `Bearer ${tok}` },
+    })
+    expect(/** @type {any} */ (await t.json()).status).toBe("partial")
+  })
+
+  it("매체 M: 칸 · 한국 날짜 · (날짜, 광고) 순 · 페이지 토큰 끝 · 31일 넘으면 range_end까지", async () => {
+    const tok = await tokenM()
+    const start = ago(20)
+    const end = ago(14)
+    /** @type {any[]} */
+    const all = []
+    let query = `start=${start}&end=${end}`
+    for (;;) {
+      const r = await call(`/mock/ad-m/v1/insights?${query}`, {
+        headers: { Authorization: `Bearer ${tok}` },
+      })
+      expect(r.status).toBe(200)
+      const b = /** @type {any} */ (await r.json())
+      expect(b.range_end).toBe(end)
+      all.push(...b.rows)
+      if (!b.next_page_token) break
+      query = `start=${start}&end=${end}&page_token=${b.next_page_token}`
+    }
+    expect(all).toHaveLength(7 * 12)
+    expect(Object.keys(all[0]).sort()).toEqual([
+      "ad_id",
+      "clicks",
+      "date",
+      "impressions",
+      "spend",
+      "version",
+    ])
+    for (let i = 1; i < all.length; i++) {
+      const p = all[i - 1]
+      const x = all[i]
+      expect(p.date < x.date || (p.date === x.date && p.ad_id < x.ad_id)).toBe(
+        true,
+      )
+    }
+    const long = await call(
+      `/mock/ad-m/v1/insights?start=${ago(50)}&end=${ago(2)}`,
+      {
+        headers: { Authorization: `Bearer ${tok}` },
+      },
+    )
+    const lb = /** @type {any} */ (await long.json())
+    expect(lb.range_end).toBe(ago(20))
+  })
+})
+
+describe("M3 · M4 · M5 인증", () => {
+  it("틀린 자격은 곳마다 401", async () => {
+    const pc = cred.a["b1/mall-p"]
+    const p = await call("/mock/mall-p/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: pc.client_id,
+        client_secret: "x",
+      }),
+    })
+    expect([p.status, /** @type {any} */ (await p.json()).error]).toEqual([
+      401,
+      "invalid_client",
+    ])
+    const c = await salesC(
+      "since=2026-01-01T00:00:00Z&until=2026-01-02T00:00:00Z",
+      `${cred.a["b1/mall-c"].client_id}.x`,
+    )
+    expect([c.status, /** @type {any} */ (await c.json()).error]).toEqual([
+      401,
+      "invalid_api_key",
+    ])
+    const lc = cred.a["b1/mall-l"]
+    const l = await call("/mock/mall-l/v2/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: lc.client_id, password: "x" }),
+    })
+    expect(l.status).toBe(401)
+    const mc = cred.a["b1/ad-m"]
+    const m = await call("/mock/ad-m/v1/token", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${mc.client_id}:x`).toString("base64")}`,
+      },
+    })
+    expect(m.status).toBe(401)
+    const g = await call("/mock/ad-g/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: `${cred.a["b1/ad-g"].client_id}.nope`,
+      }),
+    })
+    expect([g.status, /** @type {any} */ (await g.json()).error]).toEqual([
+      401,
+      "invalid_grant",
+    ])
+    const none = await ordersP("", ago(3), ago(2))
+    expect([none.status, /** @type {any} */ (await none.json()).error]).toEqual(
+      [401, "invalid_token"],
+    )
+  })
+
+  it("만료된 토큰: P · G · M은 token_expired · L은 WWW-Authenticate invalid_token(만료 시각을 DB에서 앞당김 — 결정 4-2 ①)", async () => {
+    const tp = await tokenP()
+    const tl = await tokenL()
+    const tg = await tokenG()
+    const tm = await tokenM()
+    await q(
+      DB.a,
+      "update mock.token set expires_at = now() - interval '1 second' where kind = 'access'",
+    )
+    const p = await ordersP(tp, ago(3), ago(2))
+    expect([p.status, /** @type {any} */ (await p.json()).error]).toEqual([
+      401,
+      "token_expired",
+    ])
+    const l = await call(
+      `/mock/mall-l/v2/orders?updated_since=${Date.now() - DAY}`,
+      { headers: { Authorization: `Bearer ${tl}` } },
+    )
+    expect(l.status).toBe(401)
+    expect(l.headers.get("www-authenticate")).toBe(
+      'Bearer error="invalid_token"',
+    )
+    const g = await call(
+      `/mock/ad-g/reports/daily?date=${utc(Date.now() - 2 * DAY)}`,
+      { headers: { Authorization: `Bearer ${tg}` } },
+    )
+    expect(/** @type {any} */ (await g.json()).error).toBe("token_expired")
+    const m = await call(
+      `/mock/ad-m/v1/insights?start=${ago(3)}&end=${ago(2)}`,
+      { headers: { Authorization: `Bearer ${tm}` } },
+    )
+    expect(/** @type {any} */ (await m.json()).error).toBe("token_expired")
+  })
+
+  it("M4 모의몰 O 서명: ±300초 밖 · 서명 틀림 · 맞음", async () => {
+    const query = `date_from=${ago(20)}&date_to=${ago(20)}&offset=0&limit=100`
+    const old = await settleO(query, {
+      ts: Math.floor(Date.now() / 1000) - 301,
+    })
+    expect([old.status, /** @type {any} */ (await old.json()).error]).toEqual([
+      401,
+      "stale_timestamp",
+    ])
+    const bad = await settleO(query, { badSig: true })
+    expect([bad.status, /** @type {any} */ (await bad.json()).error]).toEqual([
+      401,
+      "bad_signature",
+    ])
+    expect((await settleO(query)).status).toBe(200)
+  })
+
+  it("M5 매체 G 갱신 토큰: 한 번 쓴 것은 바로 무효 · 같은 것으로 동시에 두 번 → 하나만 성공", async () => {
+    const c = cred.a["b1/ad-g"]
+    const used = /** @type {string} */ (c.refresh_token)
+    await tokenG()
+    const again = await call("/mock/ad-g/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: used,
+      }),
+    })
+    expect([
+      again.status,
+      /** @type {any} */ (await again.json()).error,
+    ]).toEqual([401, "invalid_grant"])
+    const same = /** @type {string} */ (c.refresh_token)
+    const both = await Promise.all(
+      [0, 1].map(() =>
+        call("/mock/ad-g/oauth/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "refresh_token",
+            refresh_token: same,
+          }),
+        }),
+      ),
+    )
+    const ok = both.filter((r) => r.status === 200)
+    expect(both.map((r) => r.status).sort()).toEqual([200, 401])
+    c.refresh_token = /** @type {any} */ (await ok[0].json()).refresh_token
+  })
+})
+
+describe("M6 · M7 결정성 · 고객사 경계", () => {
+  it("같은 기간은 몇 번 받아도 · 앱을 다시 띄워도 같음 · 고객사가 다르면 다름", async () => {
+    const from = ago(19)
+    const to = ago(17)
+    const one = hashOf((await allP(await tokenP(), from, to)).items)
+    const two = hashOf((await allP(await tokenP(), from, to)).items)
+    expect(two).toBe(one)
+    srv.stop()
+    await new Promise((r) => srv.proc.once("exit", r))
+    srv = await startServer({
+      port: PORT,
+      tenantEnv: env,
+      extraEnv: { MOCK_ADMIN_KEY: ADMIN_KEY },
+    })
+    base = srv.base
+    expect(hashOf((await allP(await tokenP(), from, to)).items)).toBe(one)
+    expect(hashOf((await allP(await tokenP("b"), from, to)).items)).not.toBe(
+      one,
+    )
+  }, 120000)
+
+  it("고객사 표시만 바꾼 자격 · 토큰은 401 · A에 켠 사고는 B와 A의 다른 곳에 안 남", async () => {
+    const pc = cred.a["b1/mall-p"]
+    const swapped = await call("/mock/mall-p/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: pc.client_id.replace(/^a-/, "b-"),
+        client_secret: pc.secret,
+      }),
+    })
+    expect(swapped.status).toBe(401)
+    const tok = await tokenP()
+    const forged = await ordersP(tok.replace(/^a-/, "b-"), ago(3), ago(2))
+    expect(forged.status).toBe(401)
+    await fault("a", "mall-p", "rate_limit")
+    expect((await ordersP(await tokenP("b"), ago(3), ago(2))).status).toBe(200)
+    expect(
+      (
+        await salesC(
+          `since=${new Date(kstStart(ago(3))).toISOString()}&until=${new Date(kstStart(ago(2))).toISOString()}`,
+        )
+      ).status,
+    ).toBe(200)
+    expect((await ordersP(tok, ago(3), ago(2))).status).toBe(429)
+    await fault("a", "mall-p", "rate_limit", false)
+  })
+})
+
+describe("M10 · M13 · M14 커서 · 관리 주소 · 저절로 꺼짐", () => {
+  it("M10 모의몰 C 커서가 60분을 넘으면 400 cursor_expired", async () => {
+    const r = await salesC(
+      `since=${new Date(kstStart(ago(21))).toISOString()}&until=${new Date(kstStart(ago(19))).toISOString()}&limit=50`,
+    )
+    const b = /** @type {any} */ (await r.json())
+    expect(b.next_cursor).toBeTruthy()
+    await q(
+      DB.a,
+      "update mock.cursor set issued_at = now() - interval '61 minutes' where id = $1",
+      [b.next_cursor],
+    )
+    const e = await salesC(`cursor=${encodeURIComponent(b.next_cursor)}`)
+    expect([e.status, /** @type {any} */ (await e.json()).error]).toEqual([
+      400,
+      "cursor_expired",
+    ])
+  })
+
+  it("M13 관리 주소: 키 없음 · 틀림 401 · 다른 출처 사전 요청에 허용 머리글 없음 · 모르는 값 400 · 지원하지 않는 사고 400", async () => {
+    const body = JSON.stringify({
+      tenant: "a",
+      source: "mall-p",
+      fault: "rate_limit",
+      on: true,
+    })
+    const post = (/** @type {Record<string, string>} */ h, b = body) =>
+      call("/mock/_admin/faults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...h },
+        body: b,
+      })
+    expect((await post({})).status).toBe(401)
+    expect(
+      (await post({ Authorization: "Bearer wrong-key-wrong-key" })).status,
+    ).toBe(401)
+    const pre = await call("/mock/_admin/faults", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://evil.example",
+        "Access-Control-Request-Method": "POST",
+      },
+    })
+    expect(pre.headers.get("access-control-allow-origin")).toBeNull()
+    const auth = { Authorization: `Bearer ${ADMIN_KEY}` }
+    for (const b of [
+      { tenant: "z", source: "mall-p", fault: "rate_limit", on: true },
+      { tenant: "a", source: "mall-x", fault: "rate_limit", on: true },
+      { tenant: "a", source: "mall-p", fault: "nope", on: true },
+      { tenant: "a", source: "mall-p", fault: "rate_limit", on: "yes" },
+      {
+        tenant: "a",
+        source: "mall-p",
+        fault: "rate_limit",
+        on: true,
+        param: "many",
+      },
+    ])
+      expect((await post(auth, JSON.stringify(b))).status).toBe(400)
+    const un = await post(
+      auth,
+      JSON.stringify({
+        tenant: "a",
+        source: "mall-c",
+        fault: "shift_insert",
+        on: true,
+      }),
+    )
+    expect([un.status, /** @type {any} */ (await un.json()).error]).toEqual([
+      400,
+      "unsupported_fault",
+    ])
+  })
+
+  it("M14 켠 뒤 30분이 지나면 꺼짐(꺼지는 시각을 앞당김)", async () => {
+    await fault("a", "mall-c", "rate_limit")
+    await q(
+      DB.a,
+      "update mock.fault set expires_at = now() - interval '1 second' where source_code = 'mall-c'",
+    )
+    expect(
+      (
+        await salesC(
+          `since=${new Date(kstStart(ago(3))).toISOString()}&until=${new Date(kstStart(ago(2))).toISOString()}`,
+        )
+      ).status,
+    ).toBe(200)
+    expect(
+      (await faults("a")).find(
+        (f) => f.source === "mall-c" && f.fault === "rate_limit",
+      )?.on,
+    ).toBe(false)
+  })
+})
+
+describe("M11 · M12 사고 F01-F12", () => {
+  it("F01 인증 만료: 다음 요청 401 · 한 번 뒤 꺼짐 · 새 토큰은 됨", async () => {
+    const tok = await tokenP()
+    await fault("a", "mall-p", "expire_token")
+    const r = await ordersP(tok, ago(3), ago(2))
+    expect([r.status, /** @type {any} */ (await r.json()).error]).toEqual([
+      401,
+      "token_expired",
+    ])
+    expect(
+      (await faults("a")).find((f) => f.fault === "expire_token")?.on,
+    ).toBe(false)
+    expect((await ordersP(await tokenP(), ago(3), ago(2))).status).toBe(200)
+  })
+
+  it("F02 호출 제한: 3번 429 · Retry-After 2 · 넷째는 200 · long이면 600", async () => {
+    await fault("a", "mall-c", "rate_limit")
+    const query = `since=${new Date(kstStart(ago(3))).toISOString()}&until=${new Date(kstStart(ago(2))).toISOString()}`
+    for (let i = 0; i < 3; i++) {
+      const r = await salesC(query)
+      expect([r.status, r.headers.get("retry-after")]).toEqual([429, "2"])
+    }
+    expect((await salesC(query)).status).toBe(200)
+    await fault("a", "mall-c", "rate_limit", true, "long")
+    const l = await salesC(query)
+    expect([l.status, l.headers.get("retry-after")]).toEqual([429, "600"])
+    await fault("a", "mall-c", "rate_limit", false)
+  })
+
+  it("F03 페이지 중간 실패: 첫 페이지는 그대로 · 두 번째 페이지에 500 한 번(sticky는 세 번) · 매체 G는 두 번째 요청", async () => {
+    const query = `date_from=${ago(22)}&date_to=${ago(20)}&limit=100`
+    await fault("a", "mall-o", "fail_page")
+    expect((await settleO(`${query}&offset=0`)).status).toBe(200)
+    expect((await settleO(`${query}&offset=100`)).status).toBe(500)
+    expect((await settleO(`${query}&offset=100`)).status).toBe(200)
+    await fault("a", "mall-o", "fail_page", true, "sticky")
+    const s = []
+    for (let i = 0; i < 4; i++)
+      s.push((await settleO(`${query}&offset=100`)).status)
+    expect(s).toEqual([500, 500, 500, 200])
+    const tok = await tokenG()
+    await fault("a", "ad-g", "fail_page")
+    const g1 = await call(
+      `/mock/ad-g/reports/daily?date=${utc(Date.now() - 20 * DAY)}`,
+      { headers: { Authorization: `Bearer ${tok}` } },
+    )
+    const g2 = await call(
+      `/mock/ad-g/reports/daily?date=${utc(Date.now() - 19 * DAY)}`,
+      { headers: { Authorization: `Bearer ${tok}` } },
+    )
+    expect([g1.status, g2.status]).toEqual([200, 500])
+  })
+
+  it("F04 일부 구간만 응답: 그 기간의 모든 페이지가 가운데 날까지 · 다른 기간은 끝까지", async () => {
+    const tok = await tokenP()
+    await fault("a", "mall-p", "partial_range")
+    const from = ago(24)
+    const to = ago(18)
+    const p1 = /** @type {any} */ (
+      await (await ordersP(tok, from, to, 1)).json()
+    )
+    const p2 = /** @type {any} */ (
+      await (await ordersP(tok, from, to, 2)).json()
+    )
+    expect([p1.range_end, p2.range_end]).toEqual([ago(21), ago(21)])
+    for (const x of [...p1.items, ...p2.items])
+      expect(x.ordered_at.slice(0, 10) <= ago(21)).toBe(true)
+    const other = /** @type {any} */ (
+      await (await ordersP(tok, ago(13), ago(12), 1)).json()
+    )
+    expect(other.range_end).toBe(ago(12))
+  })
+
+  it("F05 타임아웃: 다음 요청 하나가 15초 늦음 · sticky는 세 번", async () => {
+    const tok = await tokenM()
+    await fault("a", "ad-m", "slow")
+    const t0 = Date.now()
+    const r = await call(
+      `/mock/ad-m/v1/insights?start=${ago(10)}&end=${ago(9)}`,
+      { headers: { Authorization: `Bearer ${tok}` } },
+    )
+    expect(r.status).toBe(200)
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(15000)
+    await fault("a", "ad-m", "slow", true, "sticky")
+    expect(
+      (await faults("a")).find((f) => f.source === "ad-m" && f.fault === "slow")
+        ?.remaining,
+    ).toBe(3)
+    await fault("a", "ad-m", "slow", false)
+  }, 60000)
+
+  it("F06 같은 페이지 중복 응답: 두 번째 페이지 요청에 첫 페이지 내용 · 다시 부르면 진짜 두 번째 페이지", async () => {
+    const tok = await tokenP()
+    const from = ago(13)
+    const to = ago(11)
+    const p1 = /** @type {any} */ (
+      await (await ordersP(tok, from, to, 1)).json()
+    )
+    await fault("a", "mall-p", "repeat_page")
+    const dup = /** @type {any} */ (
+      await (await ordersP(tok, from, to, 2)).json()
+    )
+    expect(dup.items.map((/** @type {any} */ x) => x.order_no)).toEqual(
+      p1.items.map((/** @type {any} */ x) => x.order_no),
+    )
+    const real = /** @type {any} */ (
+      await (await ordersP(tok, from, to, 2)).json()
+    )
+    expect(real.items[0].order_no).not.toBe(p1.items[0].order_no)
+  })
+
+  it("F07 며칠 뒤 바뀌는 정산 · F08 옛 응답: 판이 오르고 금액이 바뀜 → 옛 판 사고는 바뀌기 전 판을 한 번 줌", async () => {
+    const tok = await tokenP()
+    await fault("a", "mall-p", "revise_amounts")
+    const after = (await allP(tok, ago(5), ago(2))).items
+    const changed = await q(
+      DB.a,
+      "select client_id, external_id, item, prev from mock.change where kind = 'revise' and client_id like '%mall-p'",
+    )
+    expect(changed).toHaveLength(6)
+    const mine = changed.filter(
+      (c) => c.client_id === cred.a["b1/mall-p"].client_id,
+    )
+    for (const c of mine) {
+      const got = after.find((x) => x.order_no === c.external_id)
+      expect(got?.rev).toBe(2)
+      expect(got?.amount).toBe(c.item.amount)
+      expect(c.item.amount).not.toBe(c.prev.amount)
+    }
+    // F08은 응답 한 번: 바뀐 건이 처음 들어 있는 페이지만 옛 판 · 그 뒤 페이지 · 다음 받기는 새 판
+    await fault("a", "mall-p", "stale_read")
+    const pages = []
+    for (let page = 1; ; page++) {
+      const b = /** @type {any} */ (
+        await (await ordersP(tok, ago(5), ago(2), page)).json()
+      )
+      pages.push(b.items)
+      if (page * b.size >= b.total) break
+    }
+    const ids = new Set(mine.map((c) => c.external_id))
+    const hit = pages.map((items) =>
+      items.filter((/** @type {any} */ x) => ids.has(x.order_no)),
+    )
+    const first = hit.findIndex((h) => h.length > 0)
+    expect(first).toBeGreaterThanOrEqual(0)
+    for (const x of hit[first]) expect(x.rev).toBe(1)
+    for (const h of hit.slice(first + 1))
+      for (const x of h) expect(x.rev).toBe(2)
+    expect(
+      (await faults("a")).find(
+        (f) => f.source === "mall-p" && f.fault === "stale_read",
+      )?.on,
+    ).toBe(false)
+    const fresh = (await allP(tok, ago(5), ago(2))).items
+    for (const c of mine)
+      expect(fresh.find((x) => x.order_no === c.external_id)?.rev).toBe(2)
+    // L: 고쳐진 건은 끝으로 옮겨 감(M8)
+    const tl = await tokenL()
+    await fault("a", "mall-l", "revise_amounts")
+    const since = Date.now() - 2 * 60000
+    const r = await call(
+      `/mock/mall-l/v2/orders?updated_since=${kstStart(ago(1))}&per_page=100`,
+      { headers: { Authorization: `Bearer ${tl}` } },
+    )
+    expect(r.status).toBe(200)
+    const lr = await q(
+      DB.a,
+      "select external_id from mock.change where kind = 'revise' and client_id = $1",
+      [cred.a["b1/mall-l"].client_id],
+    )
+    expect(lr).toHaveLength(3)
+    /** @type {any[]} */
+    const tail = []
+    let url = `/mock/mall-l/v2/orders?updated_since=${since}&per_page=100`
+    for (let n = 0; n < 50; n++) {
+      const x = await call(url, { headers: { Authorization: `Bearer ${tl}` } })
+      tail.push(.../** @type {any[]} */ (await x.json()))
+      const m = /<([^>]+)>; rel="next"/.exec(x.headers.get("link") ?? "")
+      if (!m) break
+      const u = new URL(m[1])
+      url = `${u.pathname}${u.search}`
+    }
+    for (const c of lr)
+      expect(tail.map((x) => String(x.id))).toContain(c.external_id)
+  })
+
+  it("F09 경계 밀림 — 끼어듦: 겹치지 않고 넘기면 중복 5건", async () => {
+    const tok = await tokenP()
+    const from = ago(30)
+    const to = ago(26)
+    await fault("a", "mall-p", "shift_insert")
+    const { items } = await allP(tok, from, to)
+    const seen = new Map()
+    for (const x of items) seen.set(x.order_no, (seen.get(x.order_no) ?? 0) + 1)
+    expect([...seen.values()].filter((n) => n > 1)).toHaveLength(5)
+    expect(
+      (await faults("a")).find((f) => f.fault === "shift_insert")?.on,
+    ).toBe(false)
+  })
+
+  it("F10 경계 밀림 — 빠짐: 겹치지 않으면 누락 5 · 겹침 20이면 누락 0 · many(30)면 겹침 20으로도 누락 · total이 20보다 많이 줆", async () => {
+    const missing = async (
+      /** @type {string} */ from,
+      /** @type {string} */ to,
+      /** @type {number} */ step,
+      /** @type {string | undefined} */ param,
+    ) => {
+      await fault("a", "mall-o", "shift_remove", true, param)
+      const got = await allO(`date_from=${from}&date_to=${to}`, step)
+      const final = await allO(`date_from=${from}&date_to=${to}`, 100)
+      const keys = new Set(got.rows.map((x) => x.settle_no))
+      return {
+        missing: final.rows.filter((x) => !keys.has(x.settle_no)).length,
+        drop: got.totals[0] - got.totals[got.totals.length - 1],
+      }
+    }
+    expect(await missing(ago(42), ago(40), 100, undefined)).toEqual({
+      missing: 5,
+      drop: 5,
+    })
+    expect(await missing(ago(46), ago(44), 80, undefined)).toEqual({
+      missing: 0,
+      drop: 5,
+    })
+    const many = await missing(ago(50), ago(48), 80, "many")
+    expect(many.missing).toBeGreaterThan(0)
+    expect(many.drop).toBe(30)
+  })
+
+  it("F11 · F12 판 정보는 같은데 내용이 다름(M · C)", async () => {
+    const tok = await tokenM()
+    const query = `start=${ago(12)}&end=${ago(12)}`
+    const before = /** @type {any} */ (
+      await (
+        await call(`/mock/ad-m/v1/insights?${query}`, {
+          headers: { Authorization: `Bearer ${tok}` },
+        })
+      ).json()
+    ).rows[0]
+    await fault("a", "ad-m", "same_rev_diff")
+    const odd = /** @type {any} */ (
+      await (
+        await call(`/mock/ad-m/v1/insights?${query}`, {
+          headers: { Authorization: `Bearer ${tok}` },
+        })
+      ).json()
+    ).rows[0]
+    expect([odd.ad_id, odd.version]).toEqual([before.ad_id, before.version])
+    expect(odd.spend).not.toBe(before.spend)
+    const cq = `since=${new Date(kstStart(ago(12))).toISOString()}&until=${new Date(kstStart(ago(11))).toISOString()}&limit=10`
+    const c0 = /** @type {any} */ (await (await salesC(cq)).json()).data[0]
+    await fault("a", "mall-c", "same_time_diff")
+    const c1 = /** @type {any} */ (await (await salesC(cq)).json()).data[0]
+    expect([c1.id, c1.updated_at]).toEqual([c0.id, c0.updated_at])
+    expect(c1.amount).not.toBe(c0.amount)
+    const c2 = /** @type {any} */ (await (await salesC(cq)).json()).data[0]
+    expect(c2.amount).toBe(c0.amount)
+  })
+})

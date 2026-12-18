@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { checkSpec, INCIDENTS } from "../../scripts/spec-check.mjs"
+import { MOCK_FAULTS, MOCK_SOURCES } from "../../lib/mock/sources.mjs"
+import { checkMock, checkSpec, INCIDENTS } from "../../scripts/spec-check.mjs"
 
 // 작은 견본 문서 한 벌. 시험마다 한 곳을 어긋나게 바꾼다
 function sample() {
@@ -98,5 +101,67 @@ describe("문서 검사", () => {
     const d = sample()
     d["README.md"] = d["README.md"].replace("## 시험 목록", "## 시험")
     expect(checkSpec(d)).toContain("README: 「## 시험 목록」 절이 없음")
+  })
+})
+
+// M2 계약 문서(api.md 「한눈에」 · 「사고 손잡이」) ↔ 모의 서버의 정한 값(lib/mock/sources.mjs)
+describe("모의 서버 계약 대조", () => {
+  const api = readFileSync(
+    join(import.meta.dirname, "../../docs/spec/api.md"),
+    "utf8",
+  ).normalize("NFC")
+  const copy = () => ({
+    sources: MOCK_SOURCES.map((s) => ({ ...s })),
+    faults: MOCK_FAULTS.map((f) => ({ ...f })),
+  })
+
+  it("지금 문서와 코드는 같다", () => {
+    expect(checkMock(api)).toEqual([])
+  })
+
+  it("코드의 페이지 크기를 바꾸면(50 → 60) 걸림", () => {
+    const g = copy()
+    const p = /** @type {any} */ (g.sources.find((s) => s.code === "mall-p"))
+    p.pageSize = 60
+    expect(checkMock(api, g)).toContain(
+      "api.md 한눈에 mall-p: 페이지 크기 50 ≠ 60",
+    )
+  })
+
+  it("토큰 수명 · 수정 정보 · 겹침이 어긋나면 걸림", () => {
+    const g = copy()
+    const l = /** @type {any} */ (g.sources.find((s) => s.code === "mall-l"))
+    l.tokenTtlSec = 900
+    const c = /** @type {any} */ (g.sources.find((s) => s.code === "mall-c"))
+    c.revisionField = "modified_at"
+    const o = /** @type {any} */ (g.sources.find((s) => s.code === "mall-o"))
+    o.overlap = 10
+    const p = checkMock(api, g)
+    expect(p).toContain("api.md 한눈에 mall-l: 토큰 수명이 15분가 아님")
+    expect(p).toContain("api.md 한눈에 mall-c: 수정 정보가 modified_at와 다름")
+    expect(p).toContain("api.md: mall-o 겹침이 10건이 아님")
+  })
+
+  it("사고의 곳 · 횟수 · 매개변수가 어긋나면 걸림", () => {
+    const g = copy()
+    const f2 = /** @type {any} */ (g.faults.find((f) => f.id === "F02"))
+    f2.count = () => 2
+    const f9 = /** @type {any} */ (g.faults.find((f) => f.id === "F09"))
+    f9.sources = ["P", "C"]
+    const f10 = /** @type {any} */ (g.faults.find((f) => f.id === "F10"))
+    f10.params = []
+    const p = checkMock(api, g)
+    expect(p).toContain("api.md 사고 손잡이 F02: 횟수 「3번」 ≠ 「2번」")
+    expect(p).toContain("api.md 사고 손잡이 F09: 곳 P ≠ P·C")
+    expect(p).toContain("api.md 사고 손잡이 F10: 매개변수 many ≠ 없음")
+  })
+
+  it("문서에서 곳 · 사고 줄이 빠지면 걸림", () => {
+    const d = api
+      .replace(/^\| 매체 G `ad-g`.*\n/m, "")
+      .replace(/^\| F12 .*\n/m, "")
+    const p = checkMock(d)
+    expect(p).toContain("api.md 한눈에 ad-g: 줄이 없음")
+    expect(p).toContain("api.md 사고 손잡이 F12: 줄이 없음")
   })
 })

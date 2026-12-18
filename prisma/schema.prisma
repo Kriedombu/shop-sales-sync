@@ -9,17 +9,23 @@ datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+  // public: 우리 앱 · mock: 모의 채널 · 매체 서버의 상태(README N1 — 우리 수집기는 읽지 않음)
+  schemas   = ["public", "mock"]
 }
 
 enum source_kind {
   sales
   ad
+
+  @@schema("public")
 }
 
 enum revision_mode {
   version
   time
   none
+
+  @@schema("public")
 }
 
 enum trigger_kind {
@@ -27,17 +33,23 @@ enum trigger_kind {
   manual
   recollect
   rerun
+
+  @@schema("public")
 }
 
 enum trigger_outcome {
   ok
   error
+
+  @@schema("public")
 }
 
 enum job_kind {
   cron
   manual
   recollect
+
+  @@schema("public")
 }
 
 enum job_status {
@@ -46,6 +58,8 @@ enum job_status {
   retry_wait
   done
   failed_final
+
+  @@schema("public")
 }
 
 enum job_event_type {
@@ -60,11 +74,15 @@ enum job_event_type {
   recovered
   conflict
   possible_gap
+
+  @@schema("public")
 }
 
 enum conflict_rule {
   same_revision
   same_revised_at
+
+  @@schema("public")
 }
 
 // ── 사람 · 세션 ──
@@ -74,6 +92,8 @@ model operator {
   display_name String
   sessions     session[]
   triggers     trigger_log[]
+
+  @@schema("public")
 }
 
 model session {
@@ -86,6 +106,7 @@ model session {
   revoked_at  DateTime? @db.Timestamptz(6)
 
   @@index([expires_at])
+  @@schema("public")
 }
 
 // ── 브랜드 · 곳 · 계정 ──
@@ -94,6 +115,8 @@ model brand {
   id       String           @id
   name     String
   accounts source_account[]
+
+  @@schema("public")
 }
 
 model source {
@@ -102,6 +125,8 @@ model source {
   revision_mode revision_mode
   display_name  String
   accounts      source_account[]
+
+  @@schema("public")
 }
 
 model source_account {
@@ -119,6 +144,7 @@ model source_account {
   totals      daily_total[]
 
   @@unique([brand_id, source_code])
+  @@schema("public")
 }
 
 model source_credential {
@@ -130,6 +156,8 @@ model source_credential {
   access_expires_at DateTime?      @db.Timestamptz(6)
   refresh_token     String?
   updated_at        DateTime       @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@schema("public")
 }
 
 // ── 큐 · 실행 기록 ──
@@ -146,6 +174,8 @@ model trigger_log {
   outcome         trigger_outcome @default(ok)
   error_type      String?
   jobs            collect_job[]
+
+  @@schema("public")
 }
 
 model collect_job {
@@ -180,6 +210,7 @@ model collect_job {
   conflict_rows   version_conflict[]
 
   @@index([status, next_run_at])
+  @@schema("public")
 }
 
 model job_event {
@@ -197,33 +228,35 @@ model job_event {
   recovered_at DateTime?      @db.Timestamptz(6)
 
   @@index([job_id, occurred_at])
+  @@schema("public")
 }
 
 // ── 원본 · 판 · 집계 ──
 
 model raw_record {
-  id             BigInt             @id @default(autoincrement())
-  account_id     String             @db.Uuid
-  account        source_account     @relation(fields: [account_id], references: [id])
-  external_id    String
-  revision       Int?
-  revised_at     DateTime?          @db.Timestamptz(6)
-  settled_on     DateTime?          @db.Date
-  occurred_at    DateTime?          @db.Timestamptz(6)
-  business_day   DateTime           @db.Date
-  amount_won     BigInt
-  metrics        Json               @default("{}")
-  content_hash   Bytes
-  body           Json
-  received_at    DateTime           @default(now()) @db.Timestamptz(6)
-  job_id         String?            @db.Uuid
-  job            collect_job?       @relation(fields: [job_id], references: [id])
-  lease_no       Int?
-  current_of     current_version[]
-  conflicts_cur  version_conflict[] @relation("conflict_current")
-  conflicts_new  version_conflict[] @relation("conflict_incoming")
+  id            BigInt             @id @default(autoincrement())
+  account_id    String             @db.Uuid
+  account       source_account     @relation(fields: [account_id], references: [id])
+  external_id   String
+  revision      Int?
+  revised_at    DateTime?          @db.Timestamptz(6)
+  settled_on    DateTime?          @db.Date
+  occurred_at   DateTime?          @db.Timestamptz(6)
+  business_day  DateTime           @db.Date
+  amount_won    BigInt
+  metrics       Json               @default("{}")
+  content_hash  Bytes
+  body          Json
+  received_at   DateTime           @default(now()) @db.Timestamptz(6)
+  job_id        String?            @db.Uuid
+  job           collect_job?       @relation(fields: [job_id], references: [id])
+  lease_no      Int?
+  current_of    current_version[]
+  conflicts_cur version_conflict[] @relation("conflict_current")
+  conflicts_new version_conflict[] @relation("conflict_incoming")
 
   @@unique([account_id, external_id, content_hash])
+  @@schema("public")
 }
 
 model current_version {
@@ -239,6 +272,7 @@ model current_version {
 
   @@id([account_id, external_id])
   @@index([account_id, business_day])
+  @@schema("public")
 }
 
 model version_conflict {
@@ -256,6 +290,7 @@ model version_conflict {
   job             collect_job?   @relation(fields: [job_id], references: [id])
 
   @@unique([current_raw_id, incoming_raw_id])
+  @@schema("public")
 }
 
 model daily_total {
@@ -270,4 +305,97 @@ model daily_total {
   updated_at   DateTime       @default(now()) @db.Timestamptz(6)
 
   @@id([account_id, business_day])
+  @@schema("public")
+}
+
+// ── 모의 채널 · 매체 서버(mock 스키마 · docs/spec/data-model.md 「모의 서버 상태」) ──
+// 자격 증명 client_id = "<고객사>-<브랜드>-<곳>"(결정 4-1 ① — 앞머리의 고객사 표시로 DB를 고르고 이 표의 해시로 확인)
+
+enum mock_token_kind {
+  access
+  refresh
+
+  @@map("token_kind")
+  @@schema("mock")
+}
+
+enum mock_change_kind {
+  insert
+  remove
+  revise
+
+  @@map("change_kind")
+  @@schema("mock")
+}
+
+model mock_account {
+  client_id   String  @id
+  brand_id    String
+  source_code String
+  secret_hash Bytes
+  // 모의몰 O만: HMAC 서명을 확인하려면 비밀 자체가 필요하다
+  hmac_secret String?
+
+  @@unique([brand_id, source_code])
+  @@map("account")
+  @@schema("mock")
+}
+
+model mock_token {
+  token_hash Bytes           @id
+  client_id  String
+  kind       mock_token_kind
+  expires_at DateTime?       @db.Timestamptz(6)
+  revoked_at DateTime?       @db.Timestamptz(6)
+  created_at DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@index([client_id, kind])
+  @@map("token")
+  @@schema("mock")
+}
+
+// 모의몰 C의 불투명 커서(수명 60분 — 시험은 issued_at을 앞당긴다 · 결정 4-2 ①)
+model mock_cursor {
+  id        String   @id
+  client_id String
+  since     DateTime @db.Timestamptz(6)
+  until     DateTime @db.Timestamptz(6)
+  cover_end DateTime @db.Timestamptz(6)
+  after_id  BigInt
+  issued_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("cursor")
+  @@schema("mock")
+}
+
+// 사고 스위치 — (고객사, 곳) 단위. 고객사는 DB가 정하므로 곳 · 사고가 키
+model mock_fault {
+  source_code String
+  fault       String
+  param       String?
+  remaining   Int
+  fired       Int      @default(0)
+  state       Json     @default("{}")
+  expires_at  DateTime @db.Timestamptz(6)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([source_code, fault])
+  @@map("fault")
+  @@schema("mock")
+}
+
+// 기본 데이터 위에 얹는 바뀜(끼어든 건 · 빠진 건 · 금액 바뀜). day = 기본 데이터의 날짜(G는 UTC 날짜 · 나머지 한국 날짜)
+model mock_change {
+  id          BigInt           @id @default(autoincrement())
+  client_id   String
+  day         String
+  external_id String
+  kind        mock_change_kind
+  item        Json?
+  prev        Json?
+  created_at  DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([client_id])
+  @@map("change")
+  @@schema("mock")
 }

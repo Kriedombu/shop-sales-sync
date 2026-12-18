@@ -5,6 +5,7 @@ import { join } from "node:path"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { LOCAL_ADMIN_URL } from "../../scripts/db/local.mjs"
+import { repoMigrations } from "../../scripts/db/supabase.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 /** @type {Record<string, string>} */
@@ -90,7 +91,8 @@ describe("D2 마이그레이션은 고객사마다 따로", () => {
     )
     expect(r.status).toBe(0)
     expect(r.stdout).toContain("고객사 a: 적용 0건")
-    expect(r.stdout).toContain("고객사 b: 적용 1건")
+    // 비어 있는 DB에는 레포의 마이그레이션이 모두 들어간다(수를 박지 않음 — 마이그레이션이 늘어도 그대로)
+    expect(r.stdout).toContain(`고객사 b: 적용 ${repoMigrations().length}건`)
     // 주소 · 비밀번호는 찍지 않는다
     expect(r.stdout + r.stderr).not.toContain("postgresql://")
   })
