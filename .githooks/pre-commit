@@ -1,3 +1,5 @@
 #!/bin/sh
+# 디자인 단계 게이트(로컬 기계에만) — ~/.claude/hooks/design-gate.py
+if [ -f "$HOME/.claude/hooks/design-gate.py" ]; then python3 "$HOME/.claude/hooks/design-gate.py" --pre-commit || exit 1; fi
 # 공개 레포 가드: 스테이징한 내용 · 경로 · 브랜치 이름
 exec node scripts/guard.mjs staged
