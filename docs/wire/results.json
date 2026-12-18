@@ -5,6 +5,7 @@
     "width": 360,
     "file": "wire-sc2-sales-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -14,6 +15,7 @@
     "width": 1280,
     "file": "wire-sc2-sales-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -23,6 +25,7 @@
     "width": 360,
     "file": "now-sc2-sales-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -32,6 +35,7 @@
     "width": 1280,
     "file": "now-sc2-sales-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -41,6 +45,7 @@
     "width": 360,
     "file": "wire-sc3-collect-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -50,6 +55,7 @@
     "width": 1280,
     "file": "wire-sc3-collect-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -59,6 +65,7 @@
     "width": 360,
     "file": "now-sc3-collect-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -68,6 +75,7 @@
     "width": 1280,
     "file": "now-sc3-collect-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -77,6 +85,7 @@
     "width": 360,
     "file": "wire-sc4-job-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -86,6 +95,7 @@
     "width": 1280,
     "file": "wire-sc4-job-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -95,6 +105,7 @@
     "width": 360,
     "file": "now-sc4-job-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -104,6 +115,7 @@
     "width": 1280,
     "file": "now-sc4-job-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -113,6 +125,7 @@
     "width": 360,
     "file": "wire-sc6-connections-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -122,6 +135,7 @@
     "width": 1280,
     "file": "wire-sc6-connections-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -131,6 +145,7 @@
     "width": 360,
     "file": "wire-sc6-connection-360.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   },
@@ -140,6 +155,7 @@
     "width": 1280,
     "file": "wire-sc6-connection-1280.png",
     "horizontalScroll": false,
+    "orphans": [],
     "violations": 0,
     "rules": []
   }

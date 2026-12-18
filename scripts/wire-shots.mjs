@@ -1,5 +1,5 @@
 // 디자인 게이트 ② 와이어프레임 — /design/wire/*(LAYOUT_PREVIEW=1)를 360 · 1280으로 찍고, 지금 배치(/layout-preview/*)도 같은 폭으로 나란히 찍는다
-// 먼저 `pnpm build`. 사용: `pnpm wire:shots` → docs/wire/*.png + docs/wire/results.json(가로 스크롤 · 렌더 검사 위반 수)
+// 먼저 `pnpm build`. 사용: `pnpm wire:shots` → docs/wire/*.png + docs/wire/results.json(가로 스크롤 · 렌더 검사 위반 수 · 마지막 줄이 덜 찬 칸 묶음)
 import { spawn } from "node:child_process"
 import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -90,6 +90,20 @@ async function main() {
             height: document.documentElement.scrollHeight,
           }))
           const check = await checkPage(page, { maxPrimary: 2 })
+          // 격자 마지막 줄이 덜 찬 칸 묶음(예: 4칸이 한 줄 3칸 격자에 놓여 3 + 1) — 칸 수가 열 수로 나누어떨어지지 않음
+          const orphans = await page.evaluate(() =>
+            [...document.querySelectorAll("ul")]
+              .filter((ul) => getComputedStyle(ul).display === "grid")
+              .map((ul) => {
+                const cols = getComputedStyle(ul)
+                  .gridTemplateColumns.split(" ")
+                  .filter(Boolean).length
+                const n = ul.children.length
+                return { label: ul.getAttribute("aria-label") ?? "", cols, n }
+              })
+              .filter((g) => g.cols > 1 && g.n > 1 && g.n % g.cols !== 0)
+              .map((g) => `${g.label.slice(0, 40)} ${g.n}칸 / ${g.cols}열`),
+          )
           // 서랍(SC-4)은 화면에 겹치므로 첫 화면만 · 나머지는 페이지 전체
           const full = screen.id !== "sc4-job"
           const file = `${kind}-${screen.id}-${width}.png`
@@ -100,6 +114,7 @@ async function main() {
             width,
             file,
             horizontalScroll: scroll.scrollWidth > scroll.clientWidth,
+            orphans,
             violations: check.violations.length,
             rules: [
               ...new Set(
@@ -108,7 +123,7 @@ async function main() {
             ],
           })
           console.log(
-            `${file} 가로 스크롤 ${scroll.scrollWidth > scroll.clientWidth ? "있음" : "0"} · 검사 ${check.violations.length}`,
+            `${file} 가로 스크롤 ${scroll.scrollWidth > scroll.clientWidth ? "있음" : "0"} · 검사 ${check.violations.length} · 덜 찬 줄 ${orphans.length ? orphans.join(", ") : 0}`,
           )
           await page.close()
         }
@@ -121,7 +136,9 @@ async function main() {
     join(OUT, "results.json"),
     JSON.stringify(results, null, 2) + "\n",
   )
-  const bad = results.filter((r) => r.horizontalScroll || r.violations)
+  const bad = results.filter(
+    (r) => r.horizontalScroll || r.violations || r.orphans.length,
+  )
   if (bad.length) {
     console.error(`문제 ${bad.length}건 — results.json`)
     process.exitCode = 1
