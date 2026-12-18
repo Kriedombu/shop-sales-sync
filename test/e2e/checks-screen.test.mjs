@@ -149,6 +149,34 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
   return { overflow, axe: left, render }
 }
 
+/**
+ * 그 화면이 실제로 그려졌는지 — 오류 쪽(500)도 가로 스크롤 · axe · 렌더 판정은 통과하므로 따로 본다
+ * (먼저 순서 6: 로딩 견본이 500이었는데 판정 셋이 통과한 일)
+ * @param {import("puppeteer").Page} page
+ * @param {string} state
+ */
+async function shown(page, state) {
+  const h = await page.$$eval("h1, h2", (els) =>
+    els.map((e) => e.textContent?.trim()),
+  )
+  const text = await page.evaluate(() => document.body.innerText)
+  const rows = (await rowsOf(page)).length
+  const expectOf = /** @type {Record<string, () => boolean>} */ ({
+    "": () => rows === 4,
+    empty: () => text.includes("확인할 것이 없습니다"),
+    loading: () => h.includes("확인 필요") && rows === 0,
+    error: () => text.includes("확인 필요 목록을 불러오지 못했습니다"),
+    many: () => rows === 20,
+    long: () => rows === 4 && text.includes("브랜드 A1(고객사 A"),
+    real: () => rows === 2,
+  })
+  return {
+    title: h[0] === "수집 로그",
+    notError: !text.includes("잠시 문제가 생겼습니다"),
+    state: expectOf[state](),
+  }
+}
+
 /** 「확인 필요」 표의 줄(칸 글) */
 const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
   page.$$eval('[aria-label="확인 필요 목록"] tbody tr', (trs) =>
@@ -202,6 +230,10 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
         for (const width of WIDTHS) {
           await frame(a, width, scheme)
           await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+          expect(await shown(a, "real"), `${width} ${scheme}`).toMatchObject({
+            title: true,
+            notError: true,
+          })
           out.push({ width, scheme, ...(await judge(a)) })
           if (SHOTS)
             await a.screenshot({
@@ -236,6 +268,14 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
               `${srv.base}/layout-preview/collect/checks${state ? `?state=${state}` : ""}`,
               { waitUntil: "networkidle0" },
             )
+            expect(
+              await shown(page, state),
+              `${state} ${width} ${scheme}`,
+            ).toEqual({
+              title: true,
+              notError: true,
+              state: true,
+            })
             out.push({ state, width, scheme, ...(await judge(page)) })
             if (SHOTS)
               await page.screenshot({

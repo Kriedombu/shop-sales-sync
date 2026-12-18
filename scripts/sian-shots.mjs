@@ -12,6 +12,7 @@ import { join } from "node:path"
 import puppeteer from "puppeteer"
 import { checkPage } from "../test/e2e/render.mjs"
 import { fullShot } from "./lib/full-shot.mjs"
+import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
 const KIND = process.argv[2] === "palette" ? "palette" : "sian"
@@ -57,6 +58,7 @@ const SCREENS = [
 ]
 
 async function startServer() {
+  await assertPortFree(PORT)
   const proc = spawn(
     join(ROOT, "node_modules/.bin/next"),
     ["start", "-p", String(PORT), "-H", "127.0.0.1"],

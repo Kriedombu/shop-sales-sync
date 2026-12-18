@@ -1,6 +1,7 @@
 // 빌드된 앱(next build 뒤)을 시험 안에서 띄운다. 고객사 연결은 시험 준비가 넘긴 값(inject("tenantEnv"))
 import { spawn } from "node:child_process"
 import { join } from "node:path"
+import { assertPortFree } from "../../scripts/lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -9,6 +10,7 @@ const ROOT = join(import.meta.dirname, "../..")
  */
 export async function startServer({ port, tenantEnv, extraEnv = {} }) {
   const base = `http://127.0.0.1:${port}`
+  await assertPortFree(port)
   const proc = spawn(
     join(ROOT, "node_modules/.bin/next"),
     ["start", "-p", String(port), "-H", "127.0.0.1"],

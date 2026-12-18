@@ -8,6 +8,7 @@ import { join } from "node:path"
 import pg from "pg"
 import { prepareLocal } from "../db/local.mjs"
 import { DEMO_TARGETS } from "./targets.mjs"
+import { assertPortFree } from "../lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 const PORT = 3990
@@ -64,6 +65,7 @@ function child(extra = {}) {
   }
 }
 
+await assertPortFree(PORT)
 const server = spawn(
   join(ROOT, "node_modules/.bin/next"),
   ["start", "-p", String(PORT), "-H", "127.0.0.1"],

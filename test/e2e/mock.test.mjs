@@ -35,6 +35,12 @@ async function q(url, sql, params = []) {
   }
 }
 
+/** 지금까지 쌓인 mock.change의 마지막 id — 이 뒤의 줄만 읽는다 */
+const changeMark = async () =>
+  Number(
+    (await q(DB.a, "select coalesce(max(id), 0) as n from mock.change"))[0].n,
+  )
+
 /** @typedef {{ client_id: string, secret: string, refresh_token: string | null }} Cred */
 /** @type {Record<string, Record<string, Cred>>} 고객사 → "<브랜드>/<곳>" → 자격 */
 const cred = { a: {}, b: {} }
@@ -872,23 +878,37 @@ describe("M11 · M12 사고 F01-F12", () => {
 
   it("F07 며칠 뒤 바뀌는 정산 · F08 옛 응답: 판이 오르고 금액이 바뀜 → 옛 판 사고는 바뀌기 전 판을 한 번 줌", async () => {
     const tok = await tokenP()
+    // mock.change는 시험 파일 사이에 비우지 않는다 — 이 시험이 일으킨 줄만(앞 파일의 고침을 세지 않음)
+    const mark = await changeMark()
     await fault("a", "mall-p", "revise_amounts")
     const after = (await allP(tok, ago(5), ago(2))).items
     const changed = await q(
       DB.a,
-      "select client_id, external_id, item, prev from mock.change where kind = 'revise' and client_id like '%mall-p'",
+      "select client_id, external_id, item, prev from mock.change where kind = 'revise' and client_id like '%mall-p' and id > $1",
+      [mark],
     )
     expect(changed).toHaveLength(6)
     const mine = changed.filter(
       (c) => c.client_id === cred.a["b1/mall-p"].client_id,
     )
+    // 고르는 건은 앞서 고친 건일 수도 있다(판 2 → 3) — 판은 「고치기 전 + 1」로 견준다
     for (const c of mine) {
       const got = after.find((x) => x.order_no === c.external_id)
-      expect(got?.rev).toBe(2)
+      expect(c.item.rev).toBe(Number(c.prev.rev) + 1)
+      expect(got?.rev).toBe(c.item.rev)
       expect(got?.amount).toBe(c.item.amount)
       expect(c.item.amount).not.toBe(c.prev.amount)
     }
-    // F08은 응답 한 번: 바뀐 건이 처음 들어 있는 페이지만 옛 판 · 그 뒤 페이지 · 다음 받기는 새 판
+    // F08은 응답 한 번: 바뀐 건이 처음 들어 있는 페이지만 옛 판 · 그 뒤 페이지 · 다음 받기는 새 판.
+    // 「바뀐 건」은 이 시험이 고친 것만이 아니라 지금까지 고친 건 모두(앞 시험 파일이 고친 것 포함 —
+    // 모의 서버는 모두 옛 판을 안다) → 지금 판이 2 이상인 건 전체로 옛 판 페이지를 찾는다
+    const cur = new Map(
+      after.map((/** @type {any} */ x) => [x.order_no, Number(x.rev)]),
+    )
+    const ids = new Set(
+      [...cur].filter(([, rev]) => rev >= 2).map(([id]) => id),
+    )
+    for (const c of mine) expect(ids.has(c.external_id)).toBe(true)
     await fault("a", "mall-p", "stale_read")
     const pages = []
     for (let page = 1; ; page++) {
@@ -898,15 +918,15 @@ describe("M11 · M12 사고 F01-F12", () => {
       pages.push(b.items)
       if (page * b.size >= b.total) break
     }
-    const ids = new Set(mine.map((c) => c.external_id))
     const hit = pages.map((items) =>
       items.filter((/** @type {any} */ x) => ids.has(x.order_no)),
     )
     const first = hit.findIndex((h) => h.length > 0)
     expect(first).toBeGreaterThanOrEqual(0)
-    for (const x of hit[first]) expect(x.rev).toBe(1)
+    for (const x of hit[first])
+      expect(x.rev).toBe(Number(cur.get(x.order_no)) - 1)
     for (const h of hit.slice(first + 1))
-      for (const x of h) expect(x.rev).toBe(2)
+      for (const x of h) expect(x.rev).toBe(cur.get(x.order_no))
     expect(
       (await faults("a")).find(
         (f) => f.source === "mall-p" && f.fault === "stale_read",
@@ -914,9 +934,12 @@ describe("M11 · M12 사고 F01-F12", () => {
     ).toBe(false)
     const fresh = (await allP(tok, ago(5), ago(2))).items
     for (const c of mine)
-      expect(fresh.find((x) => x.order_no === c.external_id)?.rev).toBe(2)
+      expect(fresh.find((x) => x.order_no === c.external_id)?.rev).toBe(
+        c.item.rev,
+      )
     // L: 고쳐진 건은 끝으로 옮겨 감(M8)
     const tl = await tokenL()
+    const markL = await changeMark()
     await fault("a", "mall-l", "revise_amounts")
     const since = Date.now() - 2 * 60000
     const r = await call(
@@ -926,8 +949,8 @@ describe("M11 · M12 사고 F01-F12", () => {
     expect(r.status).toBe(200)
     const lr = await q(
       DB.a,
-      "select external_id from mock.change where kind = 'revise' and client_id = $1",
-      [cred.a["b1/mall-l"].client_id],
+      "select external_id from mock.change where kind = 'revise' and client_id = $1 and id > $2",
+      [cred.a["b1/mall-l"].client_id, markL],
     )
     expect(lr).toHaveLength(3)
     /** @type {any[]} */

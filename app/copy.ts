@@ -56,12 +56,12 @@ export const COPY = {
       last: (trigger: string, at: string) => `마지막 실행: ${trigger} · ${at}`,
       none: "아직 수집한 적이 없습니다.",
       runs: "실행",
-      loading: "수집 로그를 불러오는 중",
       checks: {
         title: "확인 필요",
         label: "확인 필요 목록",
         pages: "확인 필요 쪽",
         kept: "집계는 앞서 유효하던 판 그대로입니다. 어느 판이 맞는지 가릴 수 없거나 빠진 건이 있을 수 있는 줄입니다.",
+        loading: "확인 필요 목록을 불러오는 중",
         empty: "확인할 것이 없습니다",
         emptyHelp:
           "판이 같은데 금액이 다른 줄이나 빠졌을 수 있는 기간이 생기면 여기에 보입니다.",

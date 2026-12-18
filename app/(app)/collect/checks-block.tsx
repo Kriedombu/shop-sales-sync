@@ -10,6 +10,8 @@ import {
   ErrorState,
   Pagination,
   SectionHead,
+  Skeleton,
+  SkeletonGroup,
   Stack,
   type Column,
 } from "kriedombu-ui"
@@ -18,7 +20,7 @@ import type { CheckRow, ChecksPage } from "@/lib/data/checks"
 
 const C = COPY.screens.collect.checks
 
-export const CHECK_COLS: Column<CheckRow>[] = [
+const CHECK_COLS: Column<CheckRow>[] = [
   {
     id: "where",
     label: C.cols.where,
@@ -58,7 +60,7 @@ export const CHECK_COLS: Column<CheckRow>[] = [
   { id: "at", label: C.cols.at, cell: (r) => r.at, isNowrap: true },
 ]
 
-export const CHECKS_MIN_WIDTH = 760
+const CHECKS_MIN_WIDTH = 760
 
 export function ChecksBlock({
   checks,
@@ -111,6 +113,22 @@ export function ChecksBlock({
         hrefFor={hrefFor}
         label={C.pages}
       />
+    </Stack>
+  )
+}
+
+/**
+ * 로딩(loading.tsx) — 줄 모양 뼈대(SkeletonGroup: 읽는 글 하나 · 조각은 장식).
+ * kui 표의 로딩(isLoading)은 쓰지 않는다: 뼈대 줄의 행 머리 칸이 비어 axe empty-table-header
+ * (kriedombu-ui 결함 후보 · docs/시안.md 「kriedombu-ui 제약」 9)
+ */
+export function ChecksLoading() {
+  return (
+    <Stack gap="item">
+      <SectionHead title={C.title} />
+      <SkeletonGroup label={C.loading}>
+        <Skeleton lines={5} />
+      </SkeletonGroup>
     </Stack>
   )
 }

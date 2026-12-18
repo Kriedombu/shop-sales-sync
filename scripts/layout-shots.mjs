@@ -8,6 +8,7 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { createTheme, themeToCss } from "kriedombu-ui/theme"
 import { checkPage } from "../test/e2e/render.mjs"
 import { appTheme, RADIUS as APP_RADIUS, SEED as BRAND } from "./theme.mjs"
+import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
 const OUT = join(ROOT, "docs/screens-layout")
@@ -78,6 +79,7 @@ if (ONLY.length && PICKED.length === 0)
 const WIDTHS = Object.fromEntries(THEMES.map((t) => [t.id, [360, 768, 1280]]))
 
 async function startServer() {
+  await assertPortFree(PORT)
   const proc = spawn(
     join(ROOT, "node_modules/.bin/next"),
     ["start", "-p", String(PORT), "-H", "127.0.0.1"],

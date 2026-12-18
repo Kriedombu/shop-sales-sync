@@ -61,22 +61,25 @@ try {
     }),
   })
   const tok = /** @type {any} */ (await t.json()).access_token
-  const mark = Number(
-    (await d.sql("SELECT coalesce(max(id), 0) AS n FROM mock.change"))[0].n,
-  )
+  // 끼어든 새 주문은 모의 서버 표를 읽지 않고 HTTP 목록을 사고 앞뒤로 견줘 찾는다(M15 — 모의 서버는 HTTP로만)
+  const page = (/** @type {number} */ n) =>
+    fetch(
+      `${d.base}/mock/mall-p/v1/orders?from=${cur.from}&to=${cur.to}&page=${n}&size=50`,
+      { headers: { Authorization: `Bearer ${tok}` } },
+    ).then((r) => /** @type {Promise<any>} */ (r.json()))
+  const allOrders = async () => {
+    /** @type {Set<string>} */
+    const ids = new Set()
+    for (let n = 1; ; n++) {
+      const b = await page(n)
+      for (const x of b.items) ids.add(String(x.order_no))
+      if (n * b.size >= b.total) return ids
+    }
+  }
+  const beforeIds = await allOrders()
   await d.fault("mall-p", "shift_insert")
-  await fetch(
-    `${d.base}/mock/mall-p/v1/orders?from=${cur.from}&to=${cur.to}&page=1&size=50`,
-    {
-      headers: { Authorization: `Bearer ${tok}` },
-    },
-  )
-  const added = (
-    await d.sql(
-      "SELECT external_id FROM mock.change WHERE kind = 'insert' AND id > $1 ORDER BY 1",
-      [mark],
-    )
-  ).map((r) => r.external_id)
+  await page(1)
+  const added = [...(await allOrders())].filter((x) => !beforeIds.has(x)).sort()
   await d.run()
   const evSql = `SELECT type, detail->'before'->>'page' AS page, detail->>'inserted' AS inserted, detail->>'deduped' AS deduped FROM job_event WHERE job_id = '${job}' AND type IN ('claimed', 'page_done', 'yielded') ORDER BY occurred_at, id`
   const ev = await d.sql(evSql)

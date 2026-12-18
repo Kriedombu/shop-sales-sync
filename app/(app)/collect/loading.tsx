@@ -1,29 +1,15 @@
-// SC-3 수집 로그 로딩 — 머리는 ListPage의 로딩 · 「확인 필요」 표는 빈 줄 뼈대(시안 B의 로딩 상태)
-import { DataTable, ListPage, SectionHead, Stack } from "kriedombu-ui"
+// SC-3 수집 로그 로딩 — 「확인 필요」 칸의 줄 모양 뼈대(ChecksLoading)
+// ListPage의 loading은 쓰지 않는다: 본문을 aria-hidden으로만 감싸 안의 초점 받는 요소(예: react-aria 표 tabindex 0)를 막지 못함
+// (axe aria-hidden-focus — kriedombu-ui 결함 후보 · docs/시안.md 「kriedombu-ui 제약」 8)
+// 서버 컴포넌트는 "use client" 파일에서 컴포넌트만 가져온다(값은 클라이언트 참조가 됨 — test/unit/client-boundary.test.mjs)
+import { ListPage } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { CHECK_COLS, CHECKS_MIN_WIDTH } from "./checks-block"
-
-const C = COPY.screens.collect
+import { ChecksLoading } from "./checks-block"
 
 export default function Loading() {
   return (
-    <ListPage
-      width="full"
-      header={{ title: C.title }}
-      loading={{ label: C.loading }}
-    >
-      <Stack gap="item">
-        <SectionHead title={C.checks.title} />
-        <DataTable
-          label={C.checks.label}
-          variant="flush"
-          columns={CHECK_COLS}
-          rows={[]}
-          isLoading
-          skeletonRows={5}
-          minWidth={CHECKS_MIN_WIDTH}
-        />
-      </Stack>
+    <ListPage width="full" header={{ title: COPY.screens.collect.title }}>
+      <ChecksLoading />
     </ListPage>
   )
 }

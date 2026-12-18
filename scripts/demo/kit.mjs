@@ -9,6 +9,7 @@ import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { prepareLocal } from "../db/local.mjs"
 import { DEMO_TARGETS } from "./targets.mjs"
+import { assertPortFree } from "../lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 const DAY = 86400000
@@ -35,6 +36,7 @@ export async function startDemo(port) {
   const URL_A = env.DATABASE_URL_A
   const adminKey = randomBytes(24).toString("hex")
   const base = `http://127.0.0.1:${port}`
+  await assertPortFree(port)
   const server = spawn(
     join(ROOT, "node_modules/.bin/next"),
     ["start", "-p", String(port), "-H", "127.0.0.1"],
