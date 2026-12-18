@@ -34,6 +34,24 @@ describe("check:supabase 판정(로컬)", () => {
     ])
   })
 
+  it("A의 비밀번호가 틀려도 죽지 않고 A의 판정을 빨강으로 남긴다(08:40 P1000에서 check가 죽은 일)", async () => {
+    const bad = (/** @type {string} */ url) => {
+      const u = new URL(url)
+      u.password = "wrong-password"
+      return u.toString()
+    }
+    const wrong = {
+      ...env,
+      DATABASE_URL_A: bad(env.DATABASE_URL_A),
+      DIRECT_URL_A: bad(env.DIRECT_URL_A),
+    }
+    const v = await checkSupabase(readTenants(wrong), { expectPooler: false })
+    const lock = v.find((x) => x.name === "잠금 끊기 · 고객사 a")
+    expect(lock?.ok).toBe(false)
+    expect(lock?.detail).toMatch(/^오류 /)
+    expect(v.find((x) => x.name === "잠금 끊기 · 고객사 b")?.ok).toBe(true)
+  })
+
   it("풀러 꼴: 6543 · pgbouncer=true · connection_limit=1 · 5432가 아니면 빨강", async () => {
     const t = readTenants(env)
     const v = await checkSupabase(t, { expectPooler: true })

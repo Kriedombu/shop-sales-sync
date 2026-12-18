@@ -221,7 +221,9 @@ async function sameBackend(/** @type {TenantConfig} */ t) {
     () => new PrismaClient({ datasourceUrl: t.databaseUrl }),
   )
   try {
-    const rounds = await Promise.all(
+    // allSettled: 하나가 먼저 실패해도 셋이 모두 끝난 뒤에 끊는다 — 연결을 시작하는 중인 클라이언트의 $disconnect()는
+    // 그 시작의 오류(로그인 실패 등)를 다시 던져 check 전체가 죽는다(2026-12-18 08:44)
+    const settled = await Promise.allSettled(
       clients.map((p) =>
         p.$transaction(
           async (tx) => {
@@ -238,6 +240,13 @@ async function sameBackend(/** @type {TenantConfig} */ t) {
           { timeout: 15000, maxWait: 5000 },
         ),
       ),
+    )
+    const failed = settled.find((r) => r.status === "rejected")
+    if (failed) throw failed.reason
+    const rounds = settled.map(
+      (r) =>
+        /** @type {PromiseFulfilledResult<{ same: boolean, lt: string }>} */ (r)
+          .value,
     )
     const ok = rounds.every((r) => r.same && r.lt === "1s")
     return {
@@ -274,7 +283,8 @@ async function lockTimeout(/** @type {TenantConfig} */ t) {
       },
       { timeout: 15000, maxWait: 5000 },
     )
-    await isLocked
+    // hold가 잠그기 전에 실패하면(로그인 실패 등) 그 거절을 여기서 받는다 — isLocked만 기다리면 아무도 받지 않은 거절로 프로세스가 죽는다
+    await Promise.race([isLocked, hold])
     const started = Date.now()
     /** @type {string} */ let result
     try {

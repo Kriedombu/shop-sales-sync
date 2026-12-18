@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // 사람이 돌리는 명령(pnpm supabase:setup의 첫 단계): 레포 밖 비밀 파일(SSS_SUPABASE_ENV · 기본 ~/.config/shop-sales-sync/supabase.env)을
-// 터미널에서 묻고 답해 채운다. 고객사마다 Supabase 「Connect」의 풀러 문자열 하나와 DB 비밀번호만 받고,
+// 터미널에서 묻고 답해 채운다. 고객사마다 Supabase 「Connect」의 풀러 문자열 하나를 [YOUR-PASSWORD] 자리에 비밀번호를 넣어 받고,
 // 트랜잭션 풀러(DATABASE_URL · 6543 · pgbouncer=true · connection_limit=1)와 세션 풀러(DIRECT_URL · 5432)를 스스로 만든다 —
 // 두 문자열을 바꿔 넣거나 옵션을 빠뜨리는 일(2026-12-18 05:26 check 「설정 꼴」 실패 2건)이 생기지 않게.
-// 비밀번호는 화면에 찍지 않고, 결과 파일에는 판정만 남긴다(연결 문자열 · 비밀번호 · 프로젝트 ref 없음).
-// 종료 코드: 0 채움 · 1 입력이 틀림 · 2 터미널이 아님 · 사람이 그만둠
+// 받은 문자열로 그 자리에서 로그인해 보고, 되는 것만 파일에 쓴다(2026-12-18 08:40 migrate P1000 — 끝까지 가서야 알게 된 일).
+// 비밀번호 칸은 URL 해석기에 맡기지 않고 그대로 잘라 쓴다(% # / ? 가 든 비밀번호가 바뀌거나 잘리지 않게).
+// 입력은 화면에 찍지 않고, 결과 파일에는 판정만 남긴다(연결 문자열 · 비밀번호 · 프로젝트 ref 없음).
+// 종료 코드: 0 채움 · 1 입력이 틀림 · 로그인 실패 · 2 터미널이 아님 · 사람이 그만둠
 import { createInterface } from "node:readline/promises"
 import { Writable } from "node:stream"
 import {
@@ -17,10 +19,12 @@ import {
 import { dirname, join } from "node:path"
 import { homedir } from "node:os"
 import { pathToFileURL } from "node:url"
+import pg from "pg"
 
 const PLACEHOLDER = "[YOUR-PASSWORD]"
 const POOLER_HOST = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/
 const TENANTS = ["a", "b"]
+const TRIES = 3
 
 export class FillError extends Error {
   /** @param {string} message 값이 들어가지 않은 설명 */
@@ -31,47 +35,88 @@ export class FillError extends Error {
 }
 
 /**
- * Supabase 「Connect」의 풀러 문자열(트랜잭션 · 세션 어느 쪽이든)에서 두 연결 문자열을 만든다.
- * @param {string} pasted 붙여 넣은 문자열(비밀번호 자리는 [YOUR-PASSWORD]여도 되고 실제 값이어도 됨)
- * @param {string | undefined} password 비밀번호(붙여 넣은 문자열에 이미 있으면 undefined)
- * @returns {{ databaseUrl: string, directUrl: string, ref: string, hasPassword: boolean }}
+ * 붙여 넣은 풀러 문자열을 나눈다. 비밀번호는 첫 「:」 뒤부터 마지막 「@」 앞까지를 그대로 쓴다.
+ * @param {string} pasted
+ * @returns {{ user: string, ref: string, host: string, password: string }}
  */
-export function deriveUrls(pasted, password) {
-  /** @type {URL} */
-  let u
-  try {
-    u = new URL(pasted.trim())
-  } catch {
-    throw new FillError("연결 문자열 꼴이 아님(postgresql://로 시작하는 한 줄)")
-  }
-  if (u.protocol !== "postgresql:" && u.protocol !== "postgres:")
-    throw new FillError("postgresql://로 시작하지 않음")
-  if (!POOLER_HOST.test(u.hostname))
-    throw new FillError(
-      "풀러 문자열이 아님 — 「Connect」에서 Transaction pooler나 Session pooler를 고르세요(Direct connection 아님)",
+export function parsePasted(pasted) {
+  const m =
+    /^postgres(?:ql)?:\/\/([^:@/]+):(.*)@([^@/:?#]+)(?::\d+)?(?:\/[^?#]*)?(?:\?[^#]*)?$/s.exec(
+      pasted.trim(),
     )
-  const m = /^postgres\.([a-z0-9]{20})$/.exec(decodeURIComponent(u.username))
-  if (!m) throw new FillError("사용자 이름이 postgres.<프로젝트 ref> 꼴이 아님")
-  const inUrl = decodeURIComponent(u.password)
-  const hasPassword = inUrl !== "" && inUrl !== PLACEHOLDER
-  if (!hasPassword && !password) throw new FillError("비밀번호가 비어 있음")
-  const encoded = hasPassword
-    ? u.password
-    : encodeURIComponent(/** @type {string} */ (password))
-  const make = (/** @type {string} */ port, /** @type {string} */ search) => {
-    const x = new URL(u.toString())
-    x.password = encoded
-    x.port = port
-    x.pathname = "/postgres"
-    x.search = search
-    x.hash = ""
-    return x.toString()
-  }
+  if (!m)
+    throw new FillError(
+      "연결 문자열 꼴이 아님(postgresql://postgres.<ref>:<비밀번호>@<호스트>:<포트>/postgres 한 줄)",
+    )
+  const [, user, password, host] = m
+  if (!POOLER_HOST.test(host))
+    throw new FillError(
+      "풀러 문자열이 아님 — 「Connect」에서 Transaction pooler를 고르세요(Direct connection 아님)",
+    )
+  const r = /^postgres\.([a-z0-9]{20})$/.exec(user)
+  if (!r) throw new FillError("사용자 이름이 postgres.<프로젝트 ref> 꼴이 아님")
+  if (password === "" || password.includes(PLACEHOLDER))
+    throw new FillError(
+      "비밀번호가 없음 — [YOUR-PASSWORD] 자리를 지우고 DB 비밀번호를 넣으세요",
+    )
+  return { user, ref: r[1], host, password }
+}
+
+/**
+ * 로그인해 볼 비밀번호 후보: 넣은 그대로 · 퍼센트 부호 꼴이면 푼 값도
+ * @param {string} raw
+ */
+export function passwordCandidates(raw) {
+  const out = [raw]
+  if (/%[0-9A-Fa-f]{2}/.test(raw))
+    try {
+      const d = decodeURIComponent(raw)
+      if (d !== raw) out.push(d)
+    } catch {
+      // 풀 수 없는 꼴이면 넣은 그대로만
+    }
+  return out
+}
+
+/**
+ * 두 연결 문자열을 만든다(비밀번호는 퍼센트 부호로 바꿔 넣음)
+ * @param {{ user: string, host: string }} p
+ * @param {string} password 날 비밀번호
+ */
+export function buildUrls({ user, host }, password) {
+  const enc = encodeURIComponent(password)
+  const base = `postgresql://${user}:${enc}@${host}`
   return {
-    databaseUrl: make("6543", "?pgbouncer=true&connection_limit=1"),
-    directUrl: make("5432", ""),
-    ref: m[1],
-    hasPassword,
+    databaseUrl: `${base}:6543/postgres?pgbouncer=true&connection_limit=1`,
+    directUrl: `${base}:5432/postgres`,
+  }
+}
+
+/** 로그인 실패 코드를 사람 말로(값 없음) */
+export function explainLogin(/** @type {string} */ code) {
+  if (code === "28P01") return "비밀번호가 맞지 않음(28P01)"
+  if (code === "XX000")
+    return "풀러가 이 프로젝트를 찾지 못함(XX000 — 문자열의 사용자 이름 · 호스트 확인)"
+  if (/^(ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET)$/.test(code))
+    return `연결 안 됨(${code} — 네트워크 확인)`
+  return `로그인 실패(${code})`
+}
+
+/** 세션 풀러로 로그인해 본다 → null(됨) 또는 오류 코드 */
+async function tryLogin(/** @type {string} */ url) {
+  const c = new pg.Client({
+    connectionString: url,
+    connectionTimeoutMillis: 10000,
+  })
+  try {
+    await c.connect()
+    await c.query("select 1")
+    return null
+  } catch (e) {
+    const any = /** @type {any} */ (e)
+    return String(any?.code ?? any?.name ?? "알 수 없음")
+  } finally {
+    await c.end().catch(() => {})
   }
 }
 
@@ -157,40 +202,60 @@ async function main() {
     console.log(
       [
         "",
-        "Supabase 대시보드 → 프로젝트 → 위쪽 「Connect」 → Transaction pooler(또는 Session pooler) 문자열을 복사해 붙여 넣으세요.",
-        "[YOUR-PASSWORD]가 그대로 있어도 됩니다 — 비밀번호는 따로 묻습니다(화면에 찍히지 않음).",
+        "Supabase 대시보드 → 프로젝트 → 위쪽 「Connect」 → Transaction pooler 문자열을 복사하고,",
+        "[YOUR-PASSWORD] 자리를 DB 비밀번호로 바꿔 붙여 넣으세요(대괄호도 지움 · 기호는 그대로 · 화면에 찍히지 않음).",
+        "붙여 넣으면 그 자리에서 로그인해 보고, 안 되면 다시 묻습니다.",
         "",
       ].join("\n"),
     )
     /** @type {Record<string, { databaseUrl: string, directUrl: string }>} */
     const byTenant = {}
-    /** @type {string | undefined} */
-    let lastPassword
+    /** @type {string[]} */
+    const refs = []
     for (const id of TENANTS) {
-      const pasted = await ask(
-        `고객사 ${id} — 프로젝트 shop-sales-sync-${id}의 풀러 문자열: `,
-      )
-      // 먼저 꼴만 본다(비밀번호를 묻기 전에 틀린 문자열을 걸러냄)
-      const probe = deriveUrls(pasted, "x")
-      /** @type {string | undefined} */
-      let password
-      if (!probe.hasPassword) {
-        const prompt = lastPassword
-          ? `고객사 ${id} — DB 비밀번호(Enter = 고객사 ${TENANTS[0]}의 것과 같음): `
-          : `고객사 ${id} — DB 비밀번호: `
-        const typed = await askHidden(prompt)
-        password = typed === "" ? lastPassword : typed
-        lastPassword = password
-      }
-      const urls = deriveUrls(pasted, password)
-      if (Object.values(byTenant).some((t) => t.directUrl.includes(urls.ref)))
-        throw new FillError(
-          `고객사 ${id}의 문자열이 앞 고객사와 같은 프로젝트입니다 — shop-sales-sync-${id} 프로젝트의 것을 넣으세요`,
+      let done = false
+      for (let i = 1; i <= TRIES && !done; i++) {
+        const pasted = await askHidden(
+          `고객사 ${id} — 프로젝트 shop-sales-sync-${id}의 문자열(비밀번호 넣은 것)${i > 1 ? ` · ${i}번째` : ""}: `,
         )
-      byTenant[id] = urls
-      console.log(
-        `  고객사 ${id}: 프로젝트 ref ${urls.ref} · 트랜잭션 풀러 6543 · 세션 풀러 5432 만듦`,
-      )
+        /** @type {ReturnType<typeof parsePasted>} */
+        let p
+        try {
+          p = parsePasted(pasted)
+          if (refs.includes(p.ref))
+            throw new FillError(
+              `앞 고객사와 같은 프로젝트입니다 — shop-sales-sync-${id} 프로젝트의 문자열을 넣으세요`,
+            )
+        } catch (e) {
+          if (!(e instanceof FillError)) throw e
+          console.log(`  ✗ ${e.message}`)
+          continue
+        }
+        if (/[^\x20-\x7e]/.test(p.password))
+          console.log(
+            "  ! 비밀번호에 영문 · 숫자 · 기호 밖의 글자가 있습니다(한/영 상태 확인)",
+          )
+        /** @type {string} */ let last = ""
+        for (const pw of passwordCandidates(p.password)) {
+          const urls = buildUrls(p, pw)
+          const code = await tryLogin(urls.directUrl)
+          if (code === null) {
+            byTenant[id] = urls
+            refs.push(p.ref)
+            done = true
+            console.log(
+              `  ✓ 고객사 ${id}: 프로젝트 ref ${p.ref} · 로그인 됨 · 트랜잭션 풀러 6543 · 세션 풀러 5432 만듦`,
+            )
+            break
+          }
+          last = code
+        }
+        if (!done) console.log(`  ✗ ${explainLogin(last)}`)
+      }
+      if (!done)
+        throw new FillError(
+          `고객사 ${id}: ${TRIES}번 모두 로그인 실패 — 비밀 파일을 바꾸지 않았습니다`,
+        )
     }
     mkdirSync(dirname(envFile), { recursive: true })
     const tmp = `${envFile}.tmp-${process.pid}`

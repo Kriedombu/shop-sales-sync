@@ -49,12 +49,12 @@ const PATTERNS = [
     re: /\b(?:s[k]-ant-[A-Za-z0-9_-]{8,}|s[k]-[A-Za-z0-9]{20,}|g[h][pousr]_[A-Za-z0-9]{20,}|g[i]thub_pat_[A-Za-z0-9_]{20,}|A[K]IA[0-9A-Z]{16}|x[o]x[abprs]-[A-Za-z0-9-]{10,}|e[y]J[A-Za-z0-9_-]{10,}\.e[y]J[A-Za-z0-9_-]{10,})|-----BEGIN [A-Z ]*P[R]IVATE KEY-----/g,
   },
   {
-    // 비밀번호가 든 DB 주소. 로컬 · CI 서비스 컨테이너 · 자리 표시(Supabase 「Connect」의 [YOUR-PASSWORD] 포함)는 허용
+    // 비밀번호가 든 DB 주소. 로컬 · CI 서비스 컨테이너 · 자리 표시(Supabase 「Connect」의 [YOUR-PASSWORD] · 코드의 ${…} 포함)는 허용
     kind: "비밀 값 꼴",
     re: /postgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]+@[^\s/:]+/g,
     ok: (m) =>
       /@(localhost|127\.0\.0\.1|postgres|db|<[^>]+>|HOST)$/i.test(m) ||
-      /:(<[^>]+>|[A-Z_]+|\[YOUR-PASSWORD\])@/.test(m),
+      /:(<[^>]+>|[A-Z_]+|\[YOUR-PASSWORD\]|\$\{[^}]+\})@/.test(m),
   },
 ]
 
