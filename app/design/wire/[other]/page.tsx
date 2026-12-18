@@ -1,4 +1,4 @@
-// 와이어프레임에서 기준 화면이 아닌 메뉴(사고 스위치 · 비용 · 목표 · 알림 · 보고 · 멤버 · 역할)
+// 와이어프레임에서 기준 화면이 아닌 메뉴(사고 스위치 · 알림 · 보고) — 비용 · 목표(SC-7)와 멤버 · 역할(SC-9)은 W7 조사로 따로 그림(costs · members)
 // 출시 화면 빈도로 정하지 않는다 — 기준 화면(W2 · W3 · W4 · W6)을 따라 「나머지 조립」 단계에서 짠다
 import { OverviewPage } from "kriedombu-ui"
 import { Region } from "../box"
@@ -9,8 +9,7 @@ export default function WireOther() {
       width="full"
       header={{
         title: "기준 화면이 아닌 메뉴",
-        description:
-          "SC-5 · SC-7 · SC-8 · SC-9 — 기준 화면을 따라 나중에 짭니다",
+        description: "SC-5 · SC-8 — 기준 화면을 따라 나중에 짭니다",
       }}
     >
       <Region

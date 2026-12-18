@@ -29,6 +29,9 @@ const SCREENS = [
   },
   { id: "sc6-connections", wire: "/design/wire/connections" },
   { id: "sc6-connection", wire: "/design/wire/connections/detail" },
+  { id: "sc7-costs", wire: "/design/wire/costs" },
+  { id: "sc7-targets", wire: "/design/wire/costs/targets" },
+  { id: "sc9-members", wire: "/design/wire/members" },
 ]
 
 async function startServer() {

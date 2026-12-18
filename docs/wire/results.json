@@ -158,5 +158,65 @@
     "orphans": [],
     "violations": 0,
     "rules": []
+  },
+  {
+    "screen": "sc7-costs",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc7-costs-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc7-costs",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc7-costs-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc7-targets",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc7-targets-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc7-targets",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc7-targets-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc9-members",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc9-members-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc9-members",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc9-members-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
   }
 ]
