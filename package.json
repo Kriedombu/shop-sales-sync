@@ -47,7 +47,8 @@
     "sian:shots": "node scripts/sian-shots.mjs",
     "palette:build": "node scripts/palette-theme.mjs build",
     "palette:check": "node scripts/palette-theme.mjs check",
-    "palette:shots": "node scripts/sian-shots.mjs palette"
+    "palette:shots": "node scripts/sian-shots.mjs palette",
+    "sian:w7:shots": "node scripts/sian-shots.mjs w7"
   },
   "dependencies": {
     "@heroui/react": "3.2.6",

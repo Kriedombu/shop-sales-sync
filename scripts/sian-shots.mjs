@@ -5,6 +5,9 @@
 //   → .shots/sian-states/{시안}-{화면}-{상태}-{폭}.png(상태 8종 — 커밋하지 않음 · 판정 아티팩트에 씀)
 // `pnpm palette:shots`(인자 palette)는 ⑤ 팔레트 후보 /design/palette/{p1,p1-dark,…}/*를 같은 검사로 찍는다
 //   → docs/palette/{팔레트}-{화면}-{폭}.png · results.json · measure.json · .shots/palette-states/(상태 8종은 1280만 — 색은 폭으로 바뀌지 않고 배치는 ④에서 3폭으로 판정함)
+// `pnpm sian:w7:shots`(인자 w7)는 먼저 순서 7의 W7 시안(SC-7 · SC-9 · SC-1 — 시안 B · 팔레트 2 밝음 · 어두움)을 찍는다
+//   → docs/sian-w7/{팔레트}-{화면}-{폭}.png · results.json · .shots/sian-w7-states/(상태 8종은 밝음만 · 3폭 — 배치를 판정하므로)
+//   앞 회차에 판정받은 docs/sian · docs/palette는 건드리지 않는다
 // 검사: 가로 스크롤 · 렌더 검사 위반 · 마지막 줄이 덜 찬 칸 묶음 — 하나라도 있으면 종료 1
 import { spawn } from "node:child_process"
 import { mkdir, rm, writeFile } from "node:fs/promises"
@@ -15,19 +18,26 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const KIND = process.argv[2] === "palette" ? "palette" : "sian"
-const OUT = join(ROOT, `docs/${KIND}`)
-const STATES_OUT = join(ROOT, `.shots/${KIND}-states`)
+const KIND = /** @type {"sian" | "palette" | "w7"} */ (
+  ["palette", "w7"].includes(process.argv[2] ?? "") ? process.argv[2] : "sian"
+)
+const DIR = KIND === "w7" ? "sian-w7" : KIND
+const OUT = join(ROOT, `docs/${DIR}`)
+const STATES_OUT = join(ROOT, `.shots/${DIR}-states`)
 const PORT = 3192
 const BASE = `http://127.0.0.1:${PORT}`
 const WIDTHS = [360, 768, 1280]
 const SIANS =
   KIND === "palette"
     ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
-    : ["a", "b", "c"]
-const ROUTE = `/design/${KIND}`
-/** 상태 8종을 찍는 폭 — 팔레트는 색만 견주므로 1280 하나 */
+    : KIND === "w7"
+      ? ["p2", "p2-dark"]
+      : ["a", "b", "c"]
+const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
+/** 상태 8종을 찍는 폭 — 팔레트는 색만 견주므로 1280 하나 · W7은 배치를 판정하므로 3폭(밝음만) */
 const STATE_WIDTHS = KIND === "palette" ? [1280] : WIDTHS
+/** 상태 8종을 찍는 시안 · 팔레트 */
+const STATE_SIANS = KIND === "w7" ? ["p2"] : SIANS
 const STATES = [
   "empty",
   "loading",
@@ -41,10 +51,39 @@ const STATES = [
 /** 한 번에 여는 탭 수 — 스팀덱 WSL 메모리 7.8GiB · 브라우저 동시 3이 안전(STEAMDECK.md §2) */
 const CONCURRENCY = 3
 
-const SCREENS = [
+/** @typedef {{ id: string, path: string, wire?: string, login?: boolean, noStates?: boolean, firstView?: boolean }} Screen */
+
+/** @type {Screen[]} */
+const W7_SCREENS = [
+  { id: "sc7-costs", path: "/costs", wire: "/design/wire/costs" },
+  {
+    id: "sc7-targets",
+    path: "/costs/targets",
+    wire: "/design/wire/costs/targets",
+  },
+  { id: "sc9-members", path: "/members", wire: "/design/wire/members" },
+  // 초대 창은 화면에 겹치므로 첫 화면만 · 상태 8종은 멤버 화면에서
+  {
+    id: "sc9-invite",
+    path: "/members/invite",
+    noStates: true,
+    firstView: true,
+  },
+  // 로그인은 앱 셸 밖(/design/palette/login/{팔레트}) · 상태 8종 없음(명세 SC-1)
+  { id: "sc1-login", path: "", login: true, noStates: true },
+  { id: "sc1-login-grouped", path: "/grouped", login: true, noStates: true },
+]
+
+/** @type {Screen[]} */
+const BASE_SCREENS = [
   { id: "sc2-sales", path: "", wire: "/design/wire" },
   { id: "sc3-collect", path: "/collect", wire: "/design/wire/collect" },
-  { id: "sc4-job", path: "/collect/job", wire: "/design/wire/collect/job" },
+  {
+    id: "sc4-job",
+    path: "/collect/job",
+    wire: "/design/wire/collect/job",
+    firstView: true,
+  },
   {
     id: "sc6-connections",
     path: "/connections",
@@ -56,6 +95,11 @@ const SCREENS = [
     wire: "/design/wire/connections/detail",
   },
 ]
+
+const SCREENS = KIND === "w7" ? W7_SCREENS : BASE_SCREENS
+/** @param {Screen} sc @param {string} s */
+const urlOf = (sc, s) =>
+  sc.login ? `${ROUTE}/login/${s}${sc.path}` : `${ROUTE}/${s}${sc.path}`
 
 async function startServer() {
   await assertPortFree(PORT)
@@ -231,9 +275,9 @@ async function main() {
   /** @type {Job[]} */
   const jobs = []
   for (const sc of SCREENS) {
-    // 서랍(SC-4)은 화면에 겹치므로 첫 화면만 · 나머지는 페이지 전체
-    const full = sc.id !== "sc4-job"
-    if (KIND === "sian")
+    // 서랍(SC-4) · 초대 창은 화면에 겹치므로 첫 화면만 · 나머지는 페이지 전체
+    const full = !sc.firstView
+    if (KIND !== "palette" && sc.wire)
       jobs.push({
         sian: "wire",
         screen: sc.id,
@@ -251,19 +295,23 @@ async function main() {
           screen: sc.id,
           state: "base",
           width,
-          url: `${ROUTE}/${s}${sc.path}`,
+          url: urlOf(sc, s),
           file: join(OUT, `${s}-${sc.id}-${width}.png`),
           full,
           wantMeasure: width === 1280,
         })
-        if (STATE_WIDTHS.includes(width))
+        if (
+          STATE_WIDTHS.includes(width) &&
+          STATE_SIANS.includes(s) &&
+          !sc.noStates
+        )
           for (const st of STATES)
             jobs.push({
               sian: s,
               screen: sc.id,
               state: st,
               width,
-              url: `${ROUTE}/${s}${sc.path}?state=${st}`,
+              url: `${urlOf(sc, s)}?state=${st}`,
               file: join(STATES_OUT, `${s}-${sc.id}-${st}-${width}.png`),
               full,
               wantMeasure: false,
@@ -340,7 +388,7 @@ async function main() {
   )
   console.log(`찍음 ${results.length}건 · 문제 ${bad.length}건`)
   if (bad.length) {
-    console.error(`문제 ${bad.length}건 — docs/${KIND}/results.json`)
+    console.error(`문제 ${bad.length}건 — docs/${DIR}/results.json`)
     process.exitCode = 1
   }
 }

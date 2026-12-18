@@ -92,6 +92,8 @@ function crumbsOf(B: string, rest: string): Crumb[] {
       { label: "모의몰 P · 브랜드 A1" },
     ]
   if (rest.startsWith("/connections")) return [{ label: "연결" }]
+  if (rest.startsWith("/costs")) return [{ label: "비용 · 목표" }]
+  if (rest.startsWith("/members")) return [{ label: "멤버 · 역할" }]
   return [{ label: "통합 매출" }]
 }
 
