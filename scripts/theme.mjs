@@ -14,8 +14,10 @@ export const SEED = "#f4a91e"
 /** 밝은 모드 주 버튼만 잉크 색. `ink` 옵션은 어두운 모드 버튼도 이 색으로 만들어 어두운 바탕에 묻힌다(3-C 측정) */
 export const ACTION_LIGHT = "#2b1f04"
 export const RADIUS = "base"
-/** 밝은 모드 바탕 · 페이지 — 디자인 게이트 ⑤ 팔레트 2(결정 D-018 · 시안 B G6 미색) */
+/** 밝은 모드 바탕(머리 띠 · 사이드바 — kui `--background`) — 디자인 게이트 ⑤ 팔레트 2(결정 D-018 · 시안 B G6 미색) */
 export const BACKGROUND_LIGHT = "#f9f8f4"
+/** 밝은 모드 본문(kui `--page`) — 흰색으로 머리 띠 · 사이드바와 가른다(결정 D-023 · 사용자 「메인 섹션은 화이트로」) */
+export const PAGE_LIGHT = "#ffffff"
 
 export function appTheme() {
   return createTheme({
@@ -23,7 +25,7 @@ export function appTheme() {
     overrides: {
       action: { light: ACTION_LIGHT },
       background: { light: BACKGROUND_LIGHT },
-      page: { light: BACKGROUND_LIGHT },
+      page: { light: PAGE_LIGHT },
     },
   })
 }
@@ -36,7 +38,7 @@ function problemsOf(theme) {
 export function render() {
   const theme = appTheme()
   const problems = problemsOf(theme)
-  const head = `/* 만든 파일 — scripts/theme.mjs(pnpm theme:build). 손으로 고치지 않는다. 시드 ${SEED} · 밝은 모드 주 버튼 ${ACTION_LIGHT} · 밝은 모드 바탕 ${BACKGROUND_LIGHT} */\n`
+  const head = `/* 만든 파일 — scripts/theme.mjs(pnpm theme:build). 손으로 고치지 않는다. 시드 ${SEED} · 밝은 모드 주 버튼 ${ACTION_LIGHT} · 밝은 모드 바탕 ${BACKGROUND_LIGHT} · 본문 ${PAGE_LIGHT} */\n`
   const css = head + themeToCss(theme, { root: ":root" }) + "\n"
   const ts =
     `// 만든 파일 — scripts/theme.mjs(pnpm theme:build). 손으로 고치지 않는다\n` +

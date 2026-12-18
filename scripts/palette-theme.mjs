@@ -28,7 +28,8 @@ export const PALETTES = {
     seed: "#f4a91e",
     overrides: {
       background: { light: CREAM },
-      page: { light: CREAM },
+      // 고른 팔레트(D-018)는 앱 테마를 따라 본문만 흰색(D-023) — p1 · p3은 판정 때 그대로
+      page: { light: "#ffffff" },
       action: { light: "#2b1f04" },
     },
   },

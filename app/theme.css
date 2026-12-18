@@ -1,4 +1,4 @@
-/* 만든 파일 — scripts/theme.mjs(pnpm theme:build). 손으로 고치지 않는다. 시드 #f4a91e · 밝은 모드 주 버튼 #2b1f04 · 밝은 모드 바탕 #f9f8f4 */
+/* 만든 파일 — scripts/theme.mjs(pnpm theme:build). 손으로 고치지 않는다. 시드 #f4a91e · 밝은 모드 주 버튼 #2b1f04 · 밝은 모드 바탕 #f9f8f4 · 본문 #ffffff */
 /* 시드 #f4a91e
    라이트 R6 강조가 주의에 가까워 진행 · 안내를 파랑으로
    다크 R7 다크 바탕의 기운을 줄임(올리브로 탁해지는 색상)
@@ -9,7 +9,7 @@
 :root [data-theme="light"] {
   color-scheme: light;
   --background: #f9f8f4;
-  --page: #f9f8f4;
+  --page: #ffffff;
   --band-bg: #fdf8f3;
   --surface: #ffffff;
   --overlay: #ffffff;
@@ -88,7 +88,7 @@
   --placeholder-6: #e0f8f3;
   --placeholder-6-foreground: #0d3d38;
   --inverse: #23201c;
-  --inverse-foreground: #f9f8f4;
+  --inverse-foreground: #ffffff;
   --inverse-muted: #b8b3ad;
   --inverse-link: #fece8a;
   --inverse-focus: #fece8a;
@@ -187,7 +187,7 @@
 :root [data-theme="dark"] {
   color-scheme: light;
   --background: #f9f8f4;
-  --page: #f9f8f4;
+  --page: #ffffff;
   --band-bg: #fdf8f3;
   --surface: #ffffff;
   --overlay: #ffffff;
@@ -266,7 +266,7 @@
   --placeholder-6: #e0f8f3;
   --placeholder-6-foreground: #0d3d38;
   --inverse: #23201c;
-  --inverse-foreground: #f9f8f4;
+  --inverse-foreground: #ffffff;
   --inverse-muted: #b8b3ad;
   --inverse-link: #fece8a;
   --inverse-focus: #fece8a;

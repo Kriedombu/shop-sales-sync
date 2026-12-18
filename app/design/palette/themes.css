@@ -287,7 +287,7 @@
 [data-kui-theme="pal-p2"] [data-theme="light"] {
   color-scheme: light;
   --background: #f9f8f4;
-  --page: #f9f8f4;
+  --page: #ffffff;
   --band-bg: #fdf8f3;
   --surface: #ffffff;
   --overlay: #ffffff;
@@ -366,7 +366,7 @@
   --placeholder-6: #e0f8f3;
   --placeholder-6-foreground: #0d3d38;
   --inverse: #23201c;
-  --inverse-foreground: #f9f8f4;
+  --inverse-foreground: #ffffff;
   --inverse-muted: #b8b3ad;
   --inverse-link: #fece8a;
   --inverse-focus: #fece8a;
@@ -467,7 +467,7 @@
 [data-kui-theme="pal-p2"] [data-theme="dark"] {
   color-scheme: light;
   --background: #f9f8f4;
-  --page: #f9f8f4;
+  --page: #ffffff;
   --band-bg: #fdf8f3;
   --surface: #ffffff;
   --overlay: #ffffff;
@@ -546,7 +546,7 @@
   --placeholder-6: #e0f8f3;
   --placeholder-6-foreground: #0d3d38;
   --inverse: #23201c;
-  --inverse-foreground: #f9f8f4;
+  --inverse-foreground: #ffffff;
   --inverse-muted: #b8b3ad;
   --inverse-link: #fece8a;
   --inverse-focus: #fece8a;
