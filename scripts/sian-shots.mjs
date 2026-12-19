@@ -277,9 +277,8 @@ async function shoot(browser, { url, width, file, full, wantMeasure }) {
       horizontalScroll: scroll.scrollWidth > scroll.clientWidth,
       orphans,
       violations: check.violations.length,
-      rules: [
-        ...new Set(check.violations.map((/** @type {any} */ v) => v.rule)),
-      ],
+      // 위반은 글 한 줄씩(kriedombu-ui/testing checkRender — violations: string[])
+      rules: [...new Set(check.violations)],
       measure: m,
     }
   } finally {

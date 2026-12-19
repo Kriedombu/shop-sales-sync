@@ -218,5 +218,365 @@
     "orphans": [],
     "violations": 0,
     "rules": []
+  },
+  {
+    "screen": "sc1-invite",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc1-invite-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc1-invite",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc1-invite-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-ask",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc2-ask-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-ask",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc2-ask-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-tiles",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc2-tiles-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-tiles",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc2-tiles-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-recollect",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc3-recollect-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-recollect",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc3-recollect-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-resync",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc3-resync-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-resync",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc3-resync-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-cancel",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc3-cancel-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-cancel",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc3-cancel-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-download",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc3-download-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc3-download",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc3-download-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc4-events",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc4-events-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc4-events",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc4-events-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc5-faults",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc5-faults-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc5-faults",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc5-faults-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-add",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-add-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-add",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-add-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-add-credentials",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-add-credentials-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-add-credentials",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-add-credentials-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-history",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-history-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-history",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-history-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-settings",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-settings-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-settings",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-settings-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-upload",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-upload-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-upload",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-upload-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-manual",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-manual-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-manual",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-manual-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-settings",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc8-settings-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-settings",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc8-settings-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-inbox",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc8-inbox-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-inbox",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc8-inbox-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-mock-inbox",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc8-mock-inbox-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc8-mock-inbox",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc8-mock-inbox-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
   }
 ]

@@ -32,6 +32,28 @@ const SCREENS = [
   { id: "sc7-costs", wire: "/design/wire/costs" },
   { id: "sc7-targets", wire: "/design/wire/costs/targets" },
   { id: "sc9-members", wire: "/design/wire/members" },
+  // W8 — 남은 부분 한 묶음(먼저 순서 8 · docs/와이어프레임.md 「W8」)
+  { id: "sc1-invite", wire: "/design/wire/invite" },
+  { id: "sc2-ask", wire: "/design/wire/ask" },
+  { id: "sc2-tiles", wire: "/design/wire/tiles" },
+  { id: "sc3-recollect", wire: "/design/wire/collect/recollect" },
+  { id: "sc3-resync", wire: "/design/wire/collect/resync" },
+  { id: "sc3-cancel", wire: "/design/wire/collect/cancel" },
+  { id: "sc3-download", wire: "/design/wire/collect/download" },
+  { id: "sc4-events", wire: "/design/wire/collect/job/events" },
+  { id: "sc5-faults", wire: "/design/wire/faults" },
+  { id: "sc6-add", wire: "/design/wire/connections/new" },
+  {
+    id: "sc6-add-credentials",
+    wire: "/design/wire/connections/new/credentials",
+  },
+  { id: "sc6-history", wire: "/design/wire/connections/detail/history" },
+  { id: "sc6-settings", wire: "/design/wire/connections/detail/settings" },
+  { id: "sc6-upload", wire: "/design/wire/connections/file/upload" },
+  { id: "sc6-manual", wire: "/design/wire/connections/file/manual" },
+  { id: "sc8-settings", wire: "/design/wire/notifications" },
+  { id: "sc8-inbox", wire: "/design/wire/alerts" },
+  { id: "sc8-mock-inbox", wire: "/design/wire/mock-inbox" },
 ]
 
 async function startServer() {
@@ -127,11 +149,8 @@ async function main() {
             horizontalScroll: scroll.scrollWidth > scroll.clientWidth,
             orphans,
             violations: check.violations.length,
-            rules: [
-              ...new Set(
-                check.violations.map((/** @type {any} */ v) => v.rule),
-              ),
-            ],
+            // 위반은 글 한 줄씩(kriedombu-ui/testing checkRender — violations: string[])
+            rules: [...new Set(check.violations)],
           })
           console.log(
             `${file} 가로 스크롤 ${scroll.scrollWidth > scroll.clientWidth ? "있음" : "0"} · 검사 ${check.violations.length} · 덜 찬 줄 ${orphans.length ? orphans.join(", ") : 0}`,

@@ -9,6 +9,7 @@ import {
   BarChart3,
   Bell,
   Cable,
+  Inbox,
   ListChecks,
   ToggleLeft,
   Users,
@@ -20,7 +21,13 @@ import { NextNavLocation } from "kriedombu-ui/next"
 export const W = "/design/wire"
 
 const NAV: SideNavGroup[] = [
-  { items: [{ href: W, label: "통합 매출", icon: <BarChart3 /> }] },
+  {
+    items: [
+      { href: W, label: "통합 매출", icon: <BarChart3 /> },
+      // SC-8.1 알림함 — 머리말 종 자리가 없어 옆 메뉴 항목으로 근사(W8a · 판정 W8-1) · 안 읽은 수는 이름 글로
+      { href: `${W}/alerts`, label: "알림 3", icon: <Inbox /> },
+    ],
+  },
   {
     title: "수집",
     items: [
@@ -39,7 +46,16 @@ const NAV: SideNavGroup[] = [
   },
 ]
 
+/** 앱 껍데기 없는 쪽(초대 받기 W8l 12/12 · 모의 수신함 — 바깥 서비스 흉내) */
+const BARE = [`${W}/invite`, `${W}/mock-inbox`]
+
 function crumbsOf(pathname: string): Crumb[] {
+  if (pathname.startsWith(`${W}/collect/job/events`))
+    return [
+      { label: "수집 로그", href: `${W}/collect` },
+      { label: "작업 상세", href: `${W}/collect/job` },
+      { label: "사건 줄" },
+    ]
   if (pathname.startsWith(`${W}/collect/job`))
     return [
       { label: "수집 로그", href: `${W}/collect` },
@@ -51,7 +67,18 @@ function crumbsOf(pathname: string): Crumb[] {
       { label: "연결", href: `${W}/connections` },
       { label: "모의몰 P · 브랜드 A1" },
     ]
+  if (pathname.startsWith(`${W}/connections/new`))
+    return [{ label: "연결", href: `${W}/connections` }, { label: "연결 추가" }]
+  if (pathname.startsWith(`${W}/connections/file`))
+    return [
+      { label: "연결", href: `${W}/connections` },
+      { label: "오프라인 매장 · 브랜드 A1" },
+    ]
   if (pathname.startsWith(`${W}/connections`)) return [{ label: "연결" }]
+  if (pathname.startsWith(`${W}/faults`)) return [{ label: "사고 스위치" }]
+  if (pathname.startsWith(`${W}/notifications`))
+    return [{ label: "알림 · 보고" }]
+  if (pathname.startsWith(`${W}/alerts`)) return [{ label: "알림" }]
   if (pathname.startsWith(`${W}/costs`)) return [{ label: "비용 · 목표" }]
   if (pathname.startsWith(`${W}/members`)) return [{ label: "멤버 · 역할" }]
   return [{ label: "통합 매출" }]
@@ -59,6 +86,7 @@ function crumbsOf(pathname: string): Crumb[] {
 
 export default function WireShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  if (BARE.some((p) => pathname.startsWith(p))) return <>{children}</>
   return (
     <NextNavLocation>
       <AdminFrame
