@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { addDays, kstDay, kstStart } from "../../lib/collect/time.mjs"
+import { baseItems } from "../../lib/mock/data.mjs"
 import {
   accountId,
   newDb,
@@ -423,6 +424,58 @@ describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
         "SELECT count(*)::int AS n FROM source_account a JOIN source s ON s.code = a.source_code WHERE a.source_code = 'mall-p' AND a.paused_at IS NULL",
       )
       expect(made).toHaveLength(all.n)
+      await page.browserContext().close()
+    },
+  )
+
+  it(
+    "T-74 「처음부터 다시 받기」(모의몰 P) → 60일 원본 외부 ID = 모의 서버가 만든 주문 번호 · 외부 ID마다 한 줄(중복 0)",
+    LONG,
+    async () => {
+      const page = await pageFor("demo-a")
+      await page.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+      await action(page, "처음부터 다시 받기")
+      const dialog = '[role="alertdialog"], [role="dialog"]'
+      await page.waitForSelector(dialog)
+      await page.click(`:is(${dialog}) button[aria-haspopup="listbox"]`)
+      await page.locator('::-p-aria([name="모의몰 P"][role="option"])').click()
+      await press(page, "다시 받기", dialog)
+      await seeText(page, "처음부터 다시 받기를 시작했습니다")
+      await until(
+        async () => {
+          const [r] = await q(
+            URL_A,
+            `SELECT count(*)::int AS n, count(*) FILTER (WHERE j.status <> 'done')::int AS open
+             FROM collect_job j JOIN trigger_log t ON t.id = j.trigger_id WHERE t.kind = 'resync'`,
+          )
+          return r.n > 0 && r.open === 0 ? true : null
+        },
+        { timeoutMs: 170000, what: "처음부터 다시 받기 끝" },
+      )
+      const accounts = await q(
+        URL_A,
+        "SELECT id::text, brand_id FROM source_account WHERE source_code = 'mall-p' ORDER BY brand_id",
+      )
+      expect(accounts.length).toBeGreaterThan(0)
+      // 오늘은 지금 시각까지 생긴 건만이라 견주는 동안 늘 수 있다 → 어제까지(모의 서버가 주는 60일 = 오늘 − 59일부터)
+      const from = addDays(TODAY, -59)
+      const to = addDays(TODAY, -1)
+      const days = []
+      for (let d = from; d <= to; d = addDays(d, 1)) days.push(d)
+      for (const a of accounts) {
+        const want = days
+          .flatMap((d) => baseItems("mall-p", "a", a.brand_id, d, Date.now()))
+          .map((x) => String(x.order_no))
+          .sort()
+        const got = await q(
+          URL_A,
+          `SELECT external_id AS id FROM raw_record
+           WHERE account_id = $1::uuid AND business_day BETWEEN $2::date AND $3::date ORDER BY 1`,
+          [a.id, from, to],
+        )
+        expect(got.length, a.brand_id).toBe(want.length)
+        expect(got.map((r) => r.id)).toEqual(want)
+      }
       await page.browserContext().close()
     },
   )
