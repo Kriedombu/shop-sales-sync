@@ -11,9 +11,14 @@
 //   격리      X의 사용자 · 비밀번호로 Y의 호스트 · DB에 붙으면 거절되거나 X의 데이터만 보임 · Y의 사용자 이름에 X의 비밀번호는 거절
 //   한 연결   트랜잭션 풀러를 거친 인터랙티브 트랜잭션이 끝까지 한 물리 연결(pg_backend_pid 같음 · SET LOCAL 값이 이어짐)
 //   잠금 끊기  풀러를 거쳐 SET LOCAL lock_timeout이 걸림(잠긴 줄을 기다리다 55P03으로 끊김)
+// recollect-all(결정 7-1 ① · 먼저 순서 7-I): 모의 계약에 칸(상품 · 전환 매출)을 더해 내용 해시가 바뀌었으므로, 두 프로젝트의
+//   수집 데이터(lib/db/tables.mjs CLEAR_COLLECTED_SQL — 연결 정보 · 계정 · 설정은 남김)를 비우고 모의 데이터 60일을 처음부터 다시 받는다.
+//   모의 서버는 이 기계에서 빌드한 앱(next start)을 띄워 쓴다(배포 전). 판정: 큐가 다 비고 끝내 실패 0 · 충돌 0 · 집계 견줌 0줄
 //   DB 쪽 한도  PostgreSQL 판 · 풀러를 거쳐 SET LOCAL idle_in_transaction_session_timeout(17 이상이면 transaction_timeout도)이
 //              걸려 멈춘 트랜잭션의 세션이 끊기고, 끊긴 뒤 새 질의가 다시 됨(먼저 순서 5 · 결정 D-013 · C31)
-import { readdirSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { randomBytes, randomUUID } from "node:crypto"
+import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import pg from "pg"
@@ -21,6 +26,11 @@ import { PrismaClient } from "@prisma/client"
 import { seedTenant, DEMO_ACCOUNTS } from "../../lib/db/seed.mjs"
 import { readTenants, TenantConfigError } from "../../lib/db/tenants.mjs"
 import { migrateOne } from "./migrate.mjs"
+import { enqueue } from "../../lib/collect/queue.mjs"
+import { runContext, runTenant } from "../../lib/collect/run.mjs"
+import { TOTALS_DIFF_SQL } from "../../lib/collect/totals.mjs"
+import { CLEAR_COLLECTED_SQL } from "../../lib/db/tables.mjs"
+import { assertPortFree } from "../lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -399,6 +409,147 @@ async function lockTimeout(/** @type {TenantConfig} */ t) {
   }
 }
 
+const RECOLLECT_PORT = 3994
+const MOCK_DAYS = 60
+
+/** 빌드한 앱을 모의 서버로 띄움(고객사 연결은 이 프로세스의 환경 변수 그대로) */
+async function startMock() {
+  if (!existsSync(join(ROOT, ".next/BUILD_ID")))
+    throw new Error("빌드가 없음(pnpm build 뒤 다시)")
+  await assertPortFree(RECOLLECT_PORT)
+  const base = `http://127.0.0.1:${RECOLLECT_PORT}`
+  const adminKey = randomBytes(24).toString("hex")
+  const server = spawn(
+    join(ROOT, "node_modules/.bin/next"),
+    ["start", "-p", String(RECOLLECT_PORT), "-H", "127.0.0.1"],
+    {
+      cwd: ROOT,
+      stdio: ["ignore", "ignore", "ignore"],
+      env: {
+        ...process.env,
+        APP_ORIGIN: base,
+        MOCK_ADMIN_KEY: adminKey,
+        MOCK_BASE_URL: base,
+      },
+    },
+  )
+  const end = Date.now() + 60000
+  for (;;) {
+    if ((await fetch(`${base}/login`).catch(() => null))?.status === 200) break
+    if (Date.now() > end) {
+      server.kill("SIGTERM")
+      throw new Error("60초 안에 모의 서버가 뜨지 않음")
+    }
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  /** 켜진 사고 스위치를 모두 끔(모의 서버 관리 API — 표를 직접 만지지 않음 · M15) @param {string} tenant */
+  const faultsOff = async (tenant) => {
+    const h = { Authorization: `Bearer ${adminKey}` }
+    const r = await fetch(`${base}/mock/_admin/faults?tenant=${tenant}`, {
+      headers: h,
+    })
+    if (r.status !== 200) throw new Error(`사고 목록 ${r.status}`)
+    const on = (await r.json()).faults.filter((/** @type {any} */ f) => f.on)
+    for (const f of on) {
+      const off = await fetch(`${base}/mock/_admin/faults`, {
+        method: "POST",
+        headers: { ...h, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant,
+          source: f.source,
+          fault: f.fault,
+          on: false,
+          ...(f.param ? { param: f.param } : {}),
+        }),
+      })
+      if (off.status !== 200) throw new Error(`사고 끄기 ${off.status}`)
+    }
+    return on.length
+  }
+  return { base, faultsOff, stop: () => server.kill("SIGTERM") }
+}
+
+/** 수집 데이터의 크기 · 판정 재료 @param {string} url */
+const collectedOf = async (url) =>
+  (
+    await query(
+      url,
+      `SELECT (SELECT count(*) FROM raw_record)::int AS raw,
+         (SELECT count(*) FROM current_version)::int AS current,
+         (SELECT count(*) FROM version_conflict)::int AS conflicts,
+         (SELECT count(*) FROM daily_total)::int AS totals,
+         (SELECT count(*) FROM collect_job WHERE status IN ('queued', 'running', 'retry_wait'))::int AS open_jobs,
+         (SELECT count(*) FROM collect_job WHERE status = 'failed_final')::int AS failed`,
+    )
+  )[0]
+
+/**
+ * 고객사마다: 비우기 → 60일 작업 → 큐가 빌 때까지 실행 → 판정
+ * @param {TenantConfig[]} tenants
+ * @param {number} [now]
+ */
+export async function recollectAll(tenants, now = Date.now()) {
+  const mock = await startMock()
+  let failed = 0
+  try {
+    for (const t of tenants) {
+      const before = await collectedOf(t.directUrl)
+      console.log(
+        `고객사 ${t.id}: 비우기 전 원본 ${before.raw} · 지금 판 ${before.current} · 충돌 ${before.conflicts} · 집계 ${before.totals}`,
+      )
+      await query(t.directUrl, CLEAR_COLLECTED_SQL)
+      const faults = await mock.faultsOff(t.id)
+      if (faults)
+        console.log(`고객사 ${t.id}: 켜져 있던 모의 사고 ${faults}개를 끔`)
+      const prisma = new PrismaClient({ datasourceUrl: t.databaseUrl })
+      try {
+        const requestId = `recollect-all-${randomUUID()}`
+        // 모의 데이터가 있는 날(오늘 포함 60일 — 모의 계약)의 첫날 한국 0시
+        const today = Date.parse(
+          `${new Date(now + 9 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`,
+        )
+        const from = new Date(today - (MOCK_DAYS - 1) * 86400000 - 9 * 3600000)
+
+        const e = await enqueue(prisma, {
+          kind: "manual",
+          requestId,
+          now,
+          window: { from, to: new Date(now) },
+        })
+        let rounds = 0
+        let r = { done: 0, waiting: 1 }
+        while (r.waiting > 0 && rounds < 40) {
+          r = await runTenant(
+            runContext(prisma, t.id, `${requestId}-${++rounds}`, {
+              baseUrl: mock.base,
+            }),
+          )
+        }
+        const after = await collectedOf(t.directUrl)
+        const diff = (await query(t.directUrl, TOTALS_DIFF_SQL)).length
+        const ok =
+          after.open_jobs === 0 &&
+          after.failed === 0 &&
+          after.conflicts === 0 &&
+          after.raw > 0 &&
+          diff === 0
+        if (!ok) failed++
+        console.log(
+          `${ok ? "통과" : "실패"} · 고객사 ${t.id}: 작업 ${e.enqueued}개 · 실행 ${rounds}번 · 남은 작업 ${after.open_jobs} · 끝내 실패 ${after.failed} · 원본 ${after.raw} · 지금 판 ${after.current} · 충돌 ${after.conflicts} · 집계 ${after.totals} · 집계 견줌 차이 ${diff}줄`,
+        )
+      } catch (e) {
+        failed++
+        console.log(`실패 · 고객사 ${t.id}: 오류 ${codeOf(e)}`)
+      } finally {
+        await prisma.$disconnect()
+      }
+    }
+  } finally {
+    mock.stop()
+  }
+  return failed
+}
+
 /** @param {TenantConfig[]} tenants */
 async function migrateAll(tenants) {
   let failed = 0
@@ -428,8 +579,8 @@ async function migrateAll(tenants) {
 
 async function main() {
   const mode = process.argv[2]
-  if (mode !== "migrate" && mode !== "check") {
-    console.log("쓰는 법: supabase.mjs migrate | check")
+  if (mode !== "migrate" && mode !== "check" && mode !== "recollect-all") {
+    console.log("쓰는 법: supabase.mjs migrate | check | recollect-all")
     process.exit(2)
   }
   let tenants
@@ -443,9 +594,14 @@ async function main() {
     throw e
   }
   console.log(
-    `${mode === "migrate" ? "마이그레이션 · 시드" : "연결 확인"} — 고객사 ${tenants.map((t) => t.id).join(" · ")}`,
+    `${mode === "migrate" ? "마이그레이션 · 시드" : mode === "check" ? "연결 확인" : "수집 데이터 비우고 처음부터 다시 받기(60일)"} — 고객사 ${tenants.map((t) => t.id).join(" · ")}`,
   )
   if (mode === "migrate") process.exit((await migrateAll(tenants)) ? 1 : 0)
+  if (mode === "recollect-all") {
+    const n = await recollectAll(tenants)
+    console.log(n ? `실패 ${n}건` : "모두 통과")
+    process.exit(n ? 1 : 0)
+  }
   const verdicts = await checkSupabase(tenants)
   for (const v of verdicts)
     console.log(

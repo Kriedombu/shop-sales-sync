@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 사람이 돌리는 확인 실행기(pnpm demo:lock-race · demo:crash-after-commit — 먼저 순서 5 · demo:shift · demo:recollect · demo:totals — 먼저 순서 6).
+# 사람이 돌리는 확인 실행기(pnpm demo:lock-race · demo:crash-after-commit — 먼저 순서 5 · demo:shift · demo:recollect · demo:totals — 먼저 순서 6 · demo:sales · demo:roles — 먼저 순서 7).
 # 로컬 Docker DB를 띄우고(빌드가 필요한 것은 빌드가 없을 때만 빌드) 실행 → 결과 파일 .test-tmp/demo-<이름>.txt → 끝나면(성공 · 실패 모두) 알림
 set -uo pipefail
-NAME="${1:?lock-race · crash-after-commit · shift · recollect · totals}"
+NAME="${1:?lock-race · crash-after-commit · shift · recollect · totals · sales · roles}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="$ROOT/.test-tmp"
 OUT="$OUT_DIR/demo-$NAME.txt"

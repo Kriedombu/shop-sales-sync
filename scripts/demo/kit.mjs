@@ -2,6 +2,7 @@
 // 로컬 Docker의 확인용 DB(sss_demo_a)를 새로 만들고 빌드한 앱(next start)을 모의 서버로 띄운 뒤, 수집기를 이 프로세스 안에서 돌린다
 import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { PrismaClient } from "@prisma/client"
 import pg from "pg"
@@ -144,3 +145,60 @@ export const psqlLine = (/** @type {string[]} */ sqls) =>
   `docker exec -i shop-sales-sync-postgres-1 psql -U postgres -d sss_demo_a ${sqls
     .map((s) => `-c "${s.replace(/\s+/g, " ").replace(/"/g, '\\"')}"`)
     .join(" ")}`
+
+/** 빌드의 Server Action 목록(test/e2e/auth.test.mjs와 같은 읽기) */
+export function buildActions() {
+  const path = join(ROOT, ".next/server/server-reference-manifest.json")
+  if (!existsSync(path)) throw new Error("빌드가 없음(pnpm build 뒤 다시)")
+  const manifest = JSON.parse(readFileSync(path, "utf8"))
+  return Object.keys(manifest.node ?? {}).map((id) => {
+    const worker = Object.keys(manifest.node[id].workers ?? {})[0] ?? "app/page"
+    const page =
+      worker
+        .replace(/^app/, "")
+        .replace(/\/\([^)]+\)/g, "")
+        .replace(/\/page$/, "") || "/"
+    return {
+      id,
+      name: /** @type {string} */ (manifest.node[id].exportedName ?? ""),
+      page,
+    }
+  })
+}
+
+/** @param {string} base @param {string} account 세션 쿠키 「__Host-sid=…」 */
+export async function login(base, account) {
+  const res = await fetch(`${base}/api/session`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      Origin: base,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ account }),
+  })
+  return (
+    res.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("__Host-sid="))
+      ?.split(";")[0] ?? ""
+  )
+}
+
+/**
+ * Server Action을 직접 부름(인자는 JSON 배열 — 화면이 보내는 꼴)
+ * @param {string} base @param {{ id: string, page: string }} a @param {unknown[]} args @param {string} cookie
+ */
+export async function callAction(base, a, args, cookie) {
+  const r = await fetch(`${base}${a.page}`, {
+    method: "POST",
+    headers: {
+      Origin: base,
+      "Next-Action": a.id,
+      "Content-Type": "text/plain;charset=UTF-8",
+      Cookie: cookie,
+    },
+    body: JSON.stringify(args),
+  })
+  return r.text()
+}

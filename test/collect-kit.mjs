@@ -1,5 +1,5 @@
 // 수집 시험 공용 도우미(test/db · test/e2e) — 시험용 고객사 DB에 직접 붙는다
-import { COLLECT_TABLES, SETTINGS_TABLES } from "../lib/db/tables.mjs"
+import { CLEAR_COLLECTED_SQL, SETTINGS_TABLES } from "../lib/db/tables.mjs"
 import { orderGroups } from "../lib/collect/sources.mjs"
 import { PrismaClient } from "@prisma/client"
 import pg from "pg"
@@ -50,10 +50,7 @@ export async function resetSettings(/** @type {string} */ url) {
 export async function resetQueue(/** @type {string} */ url) {
   await q(
     url,
-    `TRUNCATE ${COLLECT_TABLES.join(", ")} CASCADE;
-     UPDATE source_account SET watermark = '{}';
-     UPDATE source_credential SET access_token = NULL, access_expires_at = NULL;
-     DELETE FROM mock.fault; DELETE FROM mock.cursor`,
+    `${CLEAR_COLLECTED_SQL}; DELETE FROM mock.fault; DELETE FROM mock.cursor`,
   )
 }
 
