@@ -39,7 +39,12 @@ export const COPY = {
     sales: {
       title: "통합 매출",
       describe: (period: string, brand: string, reflected: string | null) =>
-        `${period} · ${brand}${reflected ? ` · ${reflected}까지 반영됨` : ""}`,
+        `${period} · ${brand}${reflected ? ` · ${reflected}까지 반영` : ""}`,
+      /** 곳 이름 옆 기준 표시(시안 B — 바꿀 수 없는 것을 드러냄) */
+      sourceNote: {
+        "mall-o": "정산일 기준",
+        "ad-g": "UTC 날짜",
+      } as Record<string, string>,
       days: (n: number) => `${n}일`,
       empty: "아직 받은 데이터가 없습니다",
       emptyHelp:
@@ -70,9 +75,14 @@ export const COPY = {
           ]
             .filter(Boolean)
             .join(" · "),
-        description:
-          "숫자는 받은 데이터까지입니다. 빠진 날이 있을 수 있으니 수집 로그에서 확인하세요.",
-        action: "수집 로그 보기",
+        /** 끝내 실패한 곳 — 「모의몰 L(12월 15일까지)」 */
+        failedSources: (list: string) =>
+          `수집이 멈춘 곳: ${list}. 그 뒤 숫자가 빠져 있을 수 있습니다.`,
+        failedSource: (name: string, through: string | null) =>
+          through ? `${name}(${through}까지)` : name,
+        checks: "확인할 것이 남았습니다. 수집 로그에서 보세요.",
+        stale:
+          "마지막 성공이 24시간보다 오래되었습니다. 그 뒤 숫자는 아직 없습니다.",
       },
       filter: {
         label: "기간과 거르기",
@@ -83,16 +93,22 @@ export const COPY = {
           d30: "지난 30일",
           month: "이번 달",
         },
+        /** 「지난 7일(12.12 - 12.18)」(시안 B) */
+        withRange: (name: string, range: string) => `${name}(${range})`,
         compare: "비교 기간",
         compares: {
-          prev: "바로 앞 같은 길이",
-          yoy: "지난해 같은 기간",
+          prev: "지난 기간",
+          yoy: "작년 같은 기간",
           none: "비교 안 함",
         },
         brand: "브랜드",
         brandAll: "브랜드 전체",
         vat: "부가세",
         vats: { incl: "부가세 포함", excl: "부가세 뺌" },
+        /** 명세 REQ-25 「더 거르기」 — 캠페인 · 상품 · 주문 상태를 서랍 하나에(거르기 줄을 시안 B처럼 한 줄로) */
+        more: "더 거르기",
+        moreResult: "결과 보기",
+        any: "전체",
         campaign: "캠페인",
         product: "상품",
         productNone: "상품 정보 없음",
@@ -109,12 +125,20 @@ export const COPY = {
           net_profit: "순이익",
           contribution: "공헌이익",
           breakeven_roas: "손익분기 광고 대비 매출",
+          target: "목표 대비",
           reported_roas: "매체 보고 광고 대비 매출",
         },
         times: (v: string) => `${v}배`,
-        up: (pct: string) => `▲ ${pct}% 비교 기간보다`,
-        down: (pct: string) => `▼ ${pct}% 비교 기간보다`,
-        flat: "비교 기간과 같음",
+        /** 증감 글이 견주는 기간 — 「▲ 8.4% 지난 7일보다」(시안 B · 셋 다 받침으로 끝나 「과」) */
+        than: (compare: "prev" | "yoy", days: number) =>
+          compare === "yoy"
+            ? "작년 같은 기간"
+            : days === 1
+              ? "전날"
+              : `지난 ${days}일`,
+        up: (pct: string, than: string) => `▲ ${pct}% ${than}보다`,
+        down: (pct: string, than: string) => `▼ ${pct}% ${than}보다`,
+        flat: (than: string) => `${than}과 같음`,
         noCompare: "비교 기간: —(데이터 없음)",
         noAd: "광고비가 없습니다",
         simpleNote:
@@ -124,12 +148,17 @@ export const COPY = {
         missing: (items: string) => `넣지 않은 비용: ${items}`,
         costNames: { cogs: "원가", fee: "판매 수수료", shipping: "배송비" },
         cancelled: (count: string, won: string) =>
-          `취소 ${count}건(${won}원)은 0원으로 반영`,
+          `이 기간 취소 ${count}건(${won}원).`,
         breakevenOver: (cur: string) => `지금 ${cur}배 — 넘음`,
         breakevenUnder: (cur: string) => `지금 ${cur}배 — 못 미침`,
-        target: (month: string, target: string) =>
-          `${month} 목표 ${target} 대비`,
-        targetMeter: (name: string) => `${name} 목표 진도`,
+        /** 「목표 대비」 칸 — 막대 이름 「12월 목표 196억 원 중」(매출이 아니면 「12월 광고비 목표 …」) · 막대 값은 실적 */
+        targetOf: (month: string, name: string | null, target: string) =>
+          `${month} ${name ? `${name} ` : ""}목표 ${target} 중`,
+        /** 다른 지표 칸의 한 줄 — 「12월 목표 8억 2,000만 원의 46.0%」 */
+        targetLine: (month: string, target: string, pct: string) =>
+          `${month} 목표 ${target}의 ${pct}%`,
+        noTarget: "목표를 넣으면 진도를 볼 수 있습니다",
+        noTargetViewer: "관리자가 목표를 넣으면 진도를 볼 수 있습니다",
       },
       pick: {
         open: "지표 칸 고르기",
@@ -157,14 +186,17 @@ export const COPY = {
       chart: {
         title: "매출 추이",
         series: "매출",
-        compare: "비교 기간 매출",
-        sum: (prev: string, cur: string) =>
-          `비교 기간 합 ${prev}원 → 이번 ${cur}원`,
-        sumNoCompare: (cur: string) => `이번 기간 합 ${cur}원`,
+        compare: (name: string) => `${name} 매출`,
+        sum: (name: string, prev: string, cur: string) =>
+          `${name} 합 ${prev} → 이번 ${cur}`,
+        sumNoCompare: (cur: string) => `이번 기간 합 ${cur}`,
       },
       status: {
         title: "수집 상태",
         lastSuccess: "마지막 성공",
+        reflected: "반영 기준",
+        reflectedValue: (through: string, behind: string[]) =>
+          `${through}까지${behind.length ? `(${behind.join(" · ")})` : ""}`,
         running: "수집 중",
         runningValue: (n: number) => `작업 ${n}개 도는 중`,
         retry: "재시도 대기",
@@ -189,7 +221,6 @@ export const COPY = {
           name: "채널",
           sales: "매출",
           orders: "주문 수",
-          cancelled: "취소",
           last: "마지막 수집",
           reflected: "반영 기준",
           state: "상태",
@@ -218,7 +249,7 @@ export const COPY = {
           sales: "매출",
           orders: "주문 수",
           qty: "수량",
-          cancelled: "취소",
+          share: "비중",
         },
       },
       daily: {
@@ -228,11 +259,12 @@ export const COPY = {
         groups: { day: "일", week: "주", month: "월" },
         label: (g: string) => `${g}별 매출과 광고비`,
         cols: {
+          day: "날짜",
           bucket: "기간",
           sales: "매출",
           spend: "광고비",
           roas: "광고 대비 매출",
-          compareSales: "비교 기간 매출",
+          compareSales: (name: string) => `${name} 매출`,
         },
       },
       notes: {
@@ -256,6 +288,8 @@ export const COPY = {
             "매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).",
           breakeven_roas:
             "매출 ÷ 공헌이익. 광고 대비 매출이 이 값을 넘어야 광고비를 빼고도 남습니다.",
+          target:
+            "기간 끝이 든 달의 1일부터 기간 끝까지 실적 ÷ 그 달 목표. 목표는 비용 · 목표 화면에서 브랜드 × 달로 넣습니다.",
           reported_roas:
             "매체가 보고한 전환 매출 ÷ 우리 광고비. 매체마다 세는 법이 달라 우리 값과 다릅니다.",
         },

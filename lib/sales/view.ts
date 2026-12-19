@@ -30,6 +30,9 @@ const part = async <T>(what: string, p: Promise<T>): Promise<Part<T>> => {
 
 export type SourceState = R.SourceStatus
 
+/** 값이 있는 지표(「목표 대비」 칸은 targets에서 그린다) */
+export type MetricId = Exclude<TileId, "target">
+
 export type MetricView = {
   /** 금액은 원(수) · 비율은 「3.25」 · 없으면 null(「—」) */
   value: number | string | null
@@ -43,6 +46,8 @@ export type TargetView = {
   month: string
   /** 금액 목표는 원 · 비율 목표는 「3.50」 */
   target: number | string
+  /** 달 1일부터 기간 끝까지 실적 — 금액은 원 · 비율은 「3.25」 */
+  actual: number | string | null
   /** 진도 %(「86.4」) — 실적이 없으면 null */
   pct: string | null
 }
@@ -51,7 +56,7 @@ export type SummaryView = {
   hasData: boolean
   noCosts: boolean
   compare: { from: string; to: string } | null
-  metrics: Record<TileId, MetricView>
+  metrics: Record<MetricId, MetricView>
   missing: { cogs: boolean; fee: boolean; shipping: boolean }
   cancelled: { count: number; won: number }
   targets: TargetView[]
@@ -73,11 +78,10 @@ export type ChannelView = {
   name: string
   sales: number
   orders: number
-  cancelled: number
   status: SourceState
-  /** 「2026.12.18 오후 6:03」 */
+  /** 「12.18 오후 6:03」(다른 해면 연도) */
   lastSuccessAt: string | null
-  /** 「2026.12.17」 */
+  /** ISO 날짜 「2026-12-17」 — 글 꼴은 화면이 정함(표 「12.17」 · 수집 상태 「12월 17일」) */
   reflected: string | null
 }
 
@@ -100,7 +104,6 @@ export type ProductView = {
   sales: number
   orders: number
   quantity: number
-  cancelled: number
 }
 
 export type StatusView = {
@@ -121,10 +124,10 @@ export type SalesViewData = {
   role: "admin" | "viewer"
   /** 받은 데이터가 하나라도 있는지(빈 상태) — 읽지 못하면 null(있다고 보고 칸마다 오류) */
   hasAny: boolean | null
-  /** 「2026.12.11 - 2026.12.17」 · 한 날이면 「2026.12.17」 */
+  /** 「12월 11일 - 12월 17일」 · 한 날이면 「12월 17일」(다른 해면 연도) */
   periodText: string
   days: number
-  /** 헤더의 「○○까지 반영됨」 — 곳 가운데 가장 이른 반영 날짜 */
+  /** 헤더의 「○○까지 반영됨」 — 곳 가운데 가장 이른 반영 날짜(ISO) */
   reflected: string | null
   tiles: Tile[]
   filters: Part<{
@@ -141,15 +144,22 @@ export type SalesViewData = {
 }
 
 const n = (v: bigint) => Number(v)
-const day = (d: string) => dateText(d)
-const short = (d: string) => dateText(d, { style: "short" })
+/** 머리 기간 글 — 시안 B 「12월 11일 - 12월 17일」(월일 꼴 · today와 다른 해면 연도) */
+export const periodTextOf = (from: string, to: string, today: string) =>
+  from === to
+    ? dateText(from, { style: "monthDay", today })
+    : dateRangeText(from, to, { style: "monthDay", today })
 
-export const periodTextOf = (from: string, to: string) =>
-  from === to ? day(from) : dateRangeText(from, to)
-
-/** 축 글 — 일은 「12.11」, 주는 월요일 「12.08 주」, 월은 그 달 안 기간 「12.01 - 12.17」 */
-function bucketLabel(group: SalesQuery["group"], from: string, to: string) {
-  if (group === "month") return dateRangeText(from, to, { style: "short" })
+/** 축 · 표 글 — 일은 「12.11」, 주는 월요일 「12.08 주」, 월은 그 달 안 기간 「12.01 - 12.17」 */
+function bucketLabel(
+  group: SalesQuery["group"],
+  from: string,
+  to: string,
+  today: string,
+) {
+  const short = (d: string) => dateText(d, { style: "short", today })
+  if (group === "month")
+    return dateRangeText(from, to, { style: "short", today })
   if (group === "week") return `${short(from)} 주`
   return short(from)
 }
@@ -176,6 +186,9 @@ export async function loadSales(
   if (!fallback.ok) throw new Error("기본 조건을 만들지 못함")
   const query = parsed.ok ? parsed.value : fallback.value
   const db = s.db
+  /** 표의 시각 — 「12.18 오후 6:03」(다른 해면 연도 · 시안 B 표 꼴) */
+  const when = (t: string | null) =>
+    t ? dateTimeText(t, { style: "short", today }) : null
 
   const [
     hasAny,
@@ -211,7 +224,7 @@ export async function loadSales(
           compare: sm.compare,
           metrics: Object.fromEntries(
             Object.entries(sm.metrics).map(([k, v]) => [k, toMetric(v)]),
-          ) as Record<TileId, MetricView>,
+          ) as Record<MetricId, MetricView>,
           missing: sm.costs.missing,
           cancelled: {
             count: n(sm.cancelled.count),
@@ -221,6 +234,7 @@ export async function loadSales(
             metric: t.metric,
             month: monthName(t.month),
             target: t.metric === "roas" ? t.target : Number(t.target),
+            actual: typeof t.actual === "bigint" ? n(t.actual) : t.actual,
             pct: t.pct,
           })),
         }),
@@ -230,8 +244,11 @@ export async function loadSales(
       "추이",
       R.trend(db, query, today).then((rows) =>
         rows.map((r): TrendView => ({
-          label: bucketLabel(query.group, r.from, r.to),
-          range: periodTextOf(r.from, r.to),
+          label: bucketLabel(query.group, r.from, r.to, today),
+          range:
+            r.from === r.to
+              ? dateText(r.from, { style: "short", today })
+              : dateRangeText(r.from, r.to, { style: "short", today }),
           sales: n(r.sales),
           adCost: n(r.adCost),
           provisional: r.provisional,
@@ -247,10 +264,9 @@ export async function loadSales(
           name: r.name,
           sales: n(r.sales),
           orders: n(r.orders),
-          cancelled: n(r.cancelledCount),
           status: r.status,
-          lastSuccessAt: r.lastSuccessAt ? dateTimeText(r.lastSuccessAt) : null,
-          reflected: r.reflectedThrough ? day(r.reflectedThrough) : null,
+          lastSuccessAt: when(r.lastSuccessAt),
+          reflected: r.reflectedThrough,
         })),
       ),
     ),
@@ -266,8 +282,8 @@ export async function loadSales(
           reportedRoas: r.reportedRoas,
           provisional: r.provisional,
           status: r.status,
-          lastSuccessAt: r.lastSuccessAt ? dateTimeText(r.lastSuccessAt) : null,
-          reflected: r.reflectedThrough ? day(r.reflectedThrough) : null,
+          lastSuccessAt: when(r.lastSuccessAt),
+          reflected: r.reflectedThrough,
         })),
       ),
     ),
@@ -280,7 +296,6 @@ export async function loadSales(
           sales: n(r.sales),
           orders: n(r.orders),
           quantity: n(r.quantity),
-          cancelled: n(r.cancelledCount),
         })),
       ),
     ),
@@ -288,7 +303,9 @@ export async function loadSales(
       "수집 상태",
       Promise.all([R.collectState(db), listChecks(s, 1)]).then(
         ([c, checks]): StatusView => ({
-          lastSuccessAt: c.lastSuccessAt ? dateTimeText(c.lastSuccessAt) : null,
+          lastSuccessAt: c.lastSuccessAt
+            ? dateTimeText(c.lastSuccessAt, { style: "monthDay", today })
+            : null,
           stale:
             c.lastSuccessAt !== null &&
             now - Date.parse(c.lastSuccessAt) > STALE_MS,
@@ -316,7 +333,7 @@ export async function loadSales(
     queryError: parsed.ok ? null : parsed.error,
     role: s.role,
     hasAny,
-    periodText: periodTextOf(query.from, query.to),
+    periodText: periodTextOf(query.from, query.to, today),
     days: daysBetween(query.from, query.to),
     reflected: reflectedDays[0] ?? null,
     tiles,

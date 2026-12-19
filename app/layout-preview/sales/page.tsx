@@ -4,7 +4,7 @@
 // 거절(세션 만료)은 견본이 없다 — 실제 화면이 로그인으로 넘긴다(test/e2e). 성공은 「해당 없음」(보기만 하는 화면)
 import { dateText } from "kriedombu-ui"
 import { addDays, parseSalesQuery } from "@/lib/sales/query"
-import { DEFAULT_TILES, TILE_IDS } from "@/lib/settings/rules"
+import { DEFAULT_TILES } from "@/lib/settings/rules"
 import { periodTextOf, type SalesViewData } from "@/lib/sales/view"
 import { SalesLoading, SalesView } from "@/app/(app)/sales-view"
 
@@ -34,8 +34,8 @@ function sample(state: string | undefined): SalesViewData {
     const d = addDays(q.from, i)
     const base = 1_180_000_000 + ((i * 37) % 11) * 31_000_000
     return {
-      label: dateText(d, { style: "short" }),
-      range: periodTextOf(d, d),
+      label: dateText(d, { style: "short", today: TODAY }),
+      range: dateText(d, { style: "short", today: TODAY }),
       sales: base,
       adCost: Math.round(base * 0.041),
       provisional: i === days - 1,
@@ -55,13 +55,13 @@ function sample(state: string | undefined): SalesViewData {
     queryError: null,
     role: state === "forbidden" ? "viewer" : "admin",
     hasAny: state !== "empty",
-    periodText: periodTextOf(q.from, q.to),
+    periodText: periodTextOf(q.from, q.to, TODAY),
     days,
-    reflected: "2026.12.17",
+    reflected: "2026-12-15",
     tiles:
       state === "forbidden"
         ? DEFAULT_TILES
-        : TILE_IDS.map((id) => ({ id, pinned: id === "sales" })),
+        : DEFAULT_TILES.map((t) => ({ ...t, pinned: t.id === "sales" })),
     filters: ok({
       brands: [
         { id: "b1", name: long ? LONG_BRAND : "브랜드 A1" },
@@ -105,12 +105,14 @@ function sample(state: string | undefined): SalesViewData {
               metric: "sales",
               month: "12월",
               target: 19_600_000_000,
+              actual: 16_934_400_000,
               pct: "86.4",
             },
             {
               metric: "ad_cost",
               month: "12월",
               target: 820_000_000,
+              actual: 583_840_000,
               pct: "71.2",
             },
           ],
@@ -121,34 +123,37 @@ function sample(state: string | undefined): SalesViewData {
       : ok(
           (
             [
-              ["mall-c", "모의몰 C", part(0.255), 21_504, 9, "ok"],
+              ["mall-c", "모의몰 C", part(0.255), 21_504, "ok"],
               [
                 "mall-l",
                 long ? `모의몰 L · ${LONG_BRAND}` : "모의몰 L",
                 part(0.166),
                 14_021,
-                4,
                 "failed",
               ],
-              ["mall-o", "모의몰 O", part(0.231), 19_483, 11, "retry"],
+              ["mall-o", "모의몰 O", part(0.231), 19_483, "retry"],
               [
                 "mall-p",
                 "모의몰 P",
                 sales - part(0.255) - part(0.166) - part(0.231),
                 29_289,
-                17,
                 "ok",
               ],
             ] as const
-          ).map(([source, name, sales, orders, cancelled, status]) => ({
+          ).map(([source, name, sales, orders, status]) => ({
             source,
             name,
             sales,
             orders,
-            cancelled,
             status,
-            lastSuccessAt: "2026.12.19 오전 6:15",
-            reflected: source === "mall-o" ? "2026.12.16" : "2026.12.18",
+            lastSuccessAt:
+              source === "mall-l" ? "12.15 오후 6:09" : "12.19 오전 6:15",
+            reflected:
+              source === "mall-o"
+                ? "2026-12-16"
+                : source === "mall-l"
+                  ? "2026-12-15"
+                  : "2026-12-18",
           })),
         ),
     ads: ok([
@@ -161,8 +166,8 @@ function sample(state: string | undefined): SalesViewData {
         reportedRoas: "31.20",
         provisional: true,
         status: "ok",
-        lastSuccessAt: "2026.12.19 오전 6:15",
-        reflected: "2026.12.17",
+        lastSuccessAt: "12.19 오전 6:15",
+        reflected: "2026-12-17",
       },
       {
         source: "ad-m",
@@ -173,8 +178,8 @@ function sample(state: string | undefined): SalesViewData {
         reportedRoas: "23.10",
         provisional: false,
         status: "ok",
-        lastSuccessAt: "2026.12.19 오전 6:14",
-        reflected: "2026.12.18",
+        lastSuccessAt: "12.19 오전 6:14",
+        reflected: "2026-12-18",
       },
     ]),
     products: ok([
@@ -184,7 +189,6 @@ function sample(state: string | undefined): SalesViewData {
         sales: part(0.285),
         orders: 24_021,
         quantity: 31_402,
-        cancelled: 12,
       },
       {
         key: "A1-02",
@@ -192,7 +196,6 @@ function sample(state: string | undefined): SalesViewData {
         sales: part(0.217),
         orders: 18_304,
         quantity: 20_118,
-        cancelled: 9,
       },
       {
         key: "A2-01",
@@ -200,7 +203,6 @@ function sample(state: string | undefined): SalesViewData {
         sales: part(0.145),
         orders: 12_218,
         quantity: 13_002,
-        cancelled: 6,
       },
       {
         key: "none",
@@ -208,11 +210,10 @@ function sample(state: string | undefined): SalesViewData {
         sales: sales - part(0.285) - part(0.217) - part(0.145),
         orders: 29_754,
         quantity: 0,
-        cancelled: 14,
       },
     ]),
     status: ok({
-      lastSuccessAt: "2026.12.19 오전 6:15",
+      lastSuccessAt: "12월 19일 오전 6:15",
       stale: false,
       running: 0,
       retry: 1,

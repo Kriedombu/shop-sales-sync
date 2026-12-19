@@ -2,13 +2,13 @@
 // SC-2 통합 매출(docs/spec/screens.md SC-2) — 고른 시안 B(app/design/sian/screens/sales.tsx · D-017 · 팔레트 2 · 흰 본문 D-023)
 // 차례: 제목 + 동작(지표 칸 고르기 · 질문하기) → 기간 · 비교 · 거르기 한 줄(W2-1) → 띠(주소 조건 · 조회자 · 경고) → 지표 칸(링크 꼴)
 // → 추이 그래프(흰 카드 D-017) | 수집 상태 → 채널별 · 매체별 · 상품별 · 일 · 주 · 월 표 → 기준 · 지표 정의
+// 글 꼴은 시안 B: 머리 · 수집 상태는 「12월 17일」, 표는 「12.17」, 큰 금액 요약은 「13억 1,920만 원」, 지표 칸 아래는 한두 줄
 // 값은 서버가 만든 SalesViewData(lib/sales/view.ts)만 받는다 — 칸마다 { ok: false }면 그 칸만 「다시 시도」(다른 칸은 그대로)
 // 조건은 주소 쿼리(?from · to · brand · compare · group · vat · campaign · product · status)에 두어 새로 고쳐도 유지(lib/sales/query.ts toSearch)
 import { useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
   Alert,
-  AlertActions,
   AreaChart,
   BulletList,
   ButtonLink,
@@ -20,6 +20,8 @@ import {
   EmptyState,
   ErrorState,
   FilterBar,
+  FilterDrawer,
+  FilterPanel,
   FilterPick,
   Meter,
   OverviewPage,
@@ -35,20 +37,29 @@ import {
   StatusBadge,
   TextLink,
   Truncate,
+  dateRangeText,
+  dateText,
   type Column,
   type StatTile,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { presetsOf, ratio2, toSearch, type SalesQuery } from "@/lib/sales/query"
+import {
+  comparePeriod,
+  presetsOf,
+  ratio2,
+  toSearch,
+  type SalesQuery,
+} from "@/lib/sales/query"
 import type {
   AdView,
   ChannelView,
-  MetricView,
+  MetricId,
   Part,
   ProductView,
   SalesViewData,
   SourceState,
   SummaryView,
+  TargetView,
   TrendView,
 } from "@/lib/sales/view"
 import type { TileId } from "@/lib/settings/rules"
@@ -62,18 +73,56 @@ const T = C.tiles
 const num = (v: number) =>
   v < 0 ? `−${(-v).toLocaleString("ko-KR")}` : v.toLocaleString("ko-KR")
 const won = (v: number) => `${num(v)}원`
+/** 큰 금액의 줄인 글 — 「13억 1,920만 원」(시안 B 그래프 요약 · 목표). 만 원 아래는 반올림 · 1만 원 아래는 그대로 */
+export const wonShort = (v: number) => {
+  const sign = v < 0 ? "−" : ""
+  const a = Math.abs(Math.round(v))
+  if (a < 10_000) return `${sign}${a.toLocaleString("ko-KR")}원`
+  let eok = Math.floor(a / 100_000_000)
+  let man = Math.round((a % 100_000_000) / 10_000)
+  if (man === 10_000) {
+    eok += 1
+    man = 0
+  }
+  const parts = [
+    eok ? `${eok.toLocaleString("ko-KR")}억` : null,
+    man ? `${man.toLocaleString("ko-KR")}만` : null,
+  ].filter(Boolean)
+  return `${sign}${parts.join(" ")} 원`
+}
+/** 목표처럼 어림 금액 — 「16.6억 원」(시안 B 「월 목표 16.6억 원 중」) · 1억 아래는 wonShort */
+const eok = (v: number) =>
+  Math.abs(v) >= 100_000_000
+    ? `${(v / 100_000_000).toFixed(1).replace(/\.0$/, "")}억 원`
+    : wonShort(v)
 const times = (v: string | null) =>
   v === null ? C.none : T.times(v.replace(/^-/, "−"))
-const changeText = (c: string | null, compare: SalesQuery["compare"]) =>
-  compare === "none"
-    ? null
-    : c === null
-      ? T.noCompare
-      : Number(c) > 0
-        ? T.up(c)
-        : Number(c) < 0
-          ? T.down(c.replace(/^-/, ""))
-          : T.flat
+
+/** 날짜 글 — 머리 · 수집 상태 「12월 17일」, 표 「12.17」(today와 다른 해면 연도) */
+const monthDay = (iso: string, today: string) =>
+  dateText(iso, { style: "monthDay", today })
+const shortDay = (iso: string, today: string) =>
+  dateText(iso, { style: "short", today })
+const shortRange = (r: { from: string; to: string }, today: string) =>
+  r.from === r.to
+    ? shortDay(r.from, today)
+    : dateRangeText(r.from, r.to, { style: "short", today })
+
+/** 비교 기간의 이름 — 증감 글 「지난 7일보다」 · 그래프 「지난 기간 매출」 */
+const compareName = (q: SalesQuery) =>
+  q.compare === "yoy" ? F.compares.yoy : F.compares.prev
+
+function changeText(c: string | null, q: SalesQuery, days: number) {
+  if (q.compare === "none") return null
+  if (c === null) return T.noCompare
+  const than = T.than(q.compare, days)
+  const n = Number(c)
+  return n > 0
+    ? T.up(c, than)
+    : n < 0
+      ? T.down(c.replace(/^-/, ""), than)
+      : T.flat(than)
+}
 
 const STATE_TONE: Record<
   SourceState,
@@ -92,6 +141,10 @@ const STATE_FIT = (Object.keys(STATE_TONE) as SourceState[]).map((s) => (
   <StateBadge key={s} s={s} />
 ))
 const Provisional = () => <StatusBadge tone="info">{C.provisional}</StatusBadge>
+
+/** 곳 이름 + 바꿀 수 없는 기준(시안 B 「모의몰 O(정산일 기준)」) */
+const sourceName = (r: { source: string; name: string }) =>
+  C.sourceNote[r.source] ? `${r.name}(${C.sourceNote[r.source]})` : r.name
 
 const MONEY: readonly TileId[] = [
   "sales",
@@ -114,8 +167,12 @@ const TILE_HREF: Record<TileId, string> = {
   net_profit: "#sc2-notes",
   contribution: "#sc2-notes",
   breakeven_roas: "#sc2-notes",
+  target: "#sc2-notes",
   reported_roas: "#sc2-ads",
 }
+/** 비용 · 목표가 없는 칸의 갈 곳 — 명세는 SC-7(비용 · 목표) 링크. SC-7 화면은 먼저 순서 7-F에서 만든다 — 그때까지는 그 지표의 정의로
+ *  (만들지 않은 화면으로 가면 404이고 Next 미리 불러오기가 끝나지 않음 · test/unit/internal-links.test.mjs). 🔴 7-F에서 「/settings/costs」로 */
+const COSTS_HREF = "#sc2-notes"
 export const SECTION = {
   channels: "sc2-channels",
   ads: "sc2-ads",
@@ -180,24 +237,75 @@ function Retry() {
   )
 }
 
+const targetText = (t: TargetView) =>
+  typeof t.target === "number" ? eok(t.target) : times(t.target)
+const actualText = (t: TargetView) =>
+  t.actual === null
+    ? C.none
+    : typeof t.actual === "number"
+      ? eok(t.actual)
+      : times(t.actual)
+
+/** 「목표 대비」 칸(시안 B 「86% · 월 목표 16.6억 원 중」) — 매출 목표가 먼저, 없으면 있는 목표 하나. 막대는 명세 REQ-31 */
+function targetTile(
+  s: SummaryView,
+  role: SalesViewData["role"],
+): Pick<StatTile, "value" | "hint" | "href"> & { primary: TargetView | null } {
+  const t = s.targets.find((x) => x.metric === "sales") ?? s.targets[0]
+  if (!t)
+    return {
+      value: C.none,
+      hint: role === "admin" ? T.noTarget : T.noTargetViewer,
+      href: role === "admin" ? COSTS_HREF : TILE_HREF.target,
+      primary: null,
+    }
+  return {
+    value: t.pct === null ? C.none : `${t.pct}%`,
+    hint: (
+      <Meter
+        label={T.targetOf(
+          t.month,
+          t.metric === "sales" ? null : T.names[t.metric],
+          targetText(t),
+        )}
+        value={t.pct === null ? 0 : Math.min(Number(t.pct), 100)}
+        maxValue={100}
+        valueLabel={actualText(t)}
+      />
+    ),
+    href: TILE_HREF.target,
+    primary: t,
+  }
+}
+
 function tileOf(
   id: TileId,
   s: SummaryView,
   q: SalesQuery,
+  days: number,
   role: SalesViewData["role"],
 ): StatTile {
-  const m: MetricView = s.metrics[id]
-  const lines: ReactNode[] = []
+  const label = T.names[id]
+  if (id === "target") {
+    const t = targetTile(s, role)
+    return {
+      id,
+      label,
+      value: String(t.value ?? C.none),
+      hint: t.hint,
+      href: t.href,
+    }
+  }
+  const m = s.metrics[id as MetricId]
+  const lines: string[] = []
   const missingCosts = s.noCosts && COST_TILES.includes(id)
   if (missingCosts) lines.push(role === "admin" ? T.noCosts : T.noCostsViewer)
   else {
-    const ch = changeText(m.change, q.compare)
+    const ch = changeText(m.change, q, days)
     if (ch) lines.push(ch)
   }
   if (id === "roas" && m.value === null) lines.push(T.noAd)
   if (id === "simple_profit") lines.push(T.simpleNote)
-  if (id === "sales" && s.cancelled.count > 0)
-    lines.push(T.cancelled(num(s.cancelled.count), num(s.cancelled.won)))
   if ((id === "net_profit" || id === "contribution") && !s.noCosts) {
     const miss = (["cogs", "fee", "shipping"] as const)
       .filter((k) => s.missing[k])
@@ -213,34 +321,19 @@ function tileOf(
           : T.breakevenUnder(cur),
       )
   }
-  const target = s.targets.find((t) => t.metric === id)
-  if (target) {
-    const goal =
-      typeof target.target === "number"
-        ? won(target.target)
-        : times(target.target)
-    lines.push(T.target(target.month, goal))
-    if (target.pct !== null)
-      lines.push(
-        <Meter
-          key="meter"
-          label={T.targetMeter(T.names[id])}
-          hideLabel
-          value={Math.min(Number(target.pct), 100)}
-          maxValue={100}
-          valueLabel={`${target.pct}%`}
-        />,
-      )
-  }
+  // 「목표 대비」 칸이 그리지 않은 목표는 그 지표 칸에 한 줄(명세 REQ-31 — 지표 칸에 진도)
+  const primary = targetTile(s, role).primary
+  const own = s.targets.find((t) => t.metric === id && t !== primary)
+  if (own && own.pct !== null)
+    lines.push(T.targetLine(own.month, targetText(own), own.pct))
   const hint = lines.length ? (
     <Stack gap="tight">
-      {lines.map((l, i) =>
-        typeof l === "string" ? <span key={i}>{l}</span> : l,
-      )}
+      {lines.map((l, i) => (
+        <span key={i}>{l}</span>
+      ))}
     </Stack>
   ) : undefined
-  const href = missingCosts ? "/settings/costs" : TILE_HREF[id]
-  const label = T.names[id]
+  const href = missingCosts ? COSTS_HREF : TILE_HREF[id]
   if (MONEY.includes(id))
     return {
       id,
@@ -259,11 +352,14 @@ function tileOf(
   }
 }
 
-const CH_COLS: Column<ChannelView & { id: string }>[] = [
+type Row<V> = V & { id: string }
+
+/** 채널별 — 명세 열(채널 · 매출 · 주문 수 · 마지막 수집 · 반영 기준 · 상태) · 시안 B 꼴(곳 기준 표시 · 「12.17」) */
+const chCols = (today: string): Column<Row<ChannelView>>[] => [
   {
     id: "name",
     label: C.channels.cols.name,
-    cell: (r) => <Truncate maxWidth="14rem">{r.name}</Truncate>,
+    cell: (r) => <Truncate maxWidth="16rem">{sourceName(r)}</Truncate>,
     isRowHeader: true,
   },
   {
@@ -279,12 +375,6 @@ const CH_COLS: Column<ChannelView & { id: string }>[] = [
     isNumeric: true,
   },
   {
-    id: "cancelled",
-    label: C.channels.cols.cancelled,
-    cell: (r) => num(r.cancelled),
-    isNumeric: true,
-  },
-  {
     id: "last",
     label: C.channels.cols.last,
     cell: (r) => r.lastSuccessAt ?? C.none,
@@ -293,7 +383,7 @@ const CH_COLS: Column<ChannelView & { id: string }>[] = [
   {
     id: "reflected",
     label: C.channels.cols.reflected,
-    cell: (r) => r.reflected ?? C.none,
+    cell: (r) => (r.reflected ? shortDay(r.reflected, today) : C.none),
     isNowrap: true,
   },
   {
@@ -304,11 +394,11 @@ const CH_COLS: Column<ChannelView & { id: string }>[] = [
   },
 ]
 
-const AD_COLS: Column<AdView & { id: string }>[] = [
+const adCols = (today: string): Column<Row<AdView>>[] => [
   {
     id: "name",
     label: C.ads.cols.name,
-    cell: (r) => <Truncate maxWidth="14rem">{r.name}</Truncate>,
+    cell: (r) => <Truncate maxWidth="14rem">{sourceName(r)}</Truncate>,
     isRowHeader: true,
   },
   {
@@ -351,7 +441,7 @@ const AD_COLS: Column<AdView & { id: string }>[] = [
   {
     id: "reflected",
     label: C.ads.cols.reflected,
-    cell: (r) => r.reflected ?? C.none,
+    cell: (r) => (r.reflected ? shortDay(r.reflected, today) : C.none),
     isNowrap: true,
   },
   {
@@ -362,12 +452,13 @@ const AD_COLS: Column<AdView & { id: string }>[] = [
   },
 ]
 
-const PR_COLS: Column<ProductView & { id: string }>[] = [
+/** 상품별 — 명세 열(상품 · 매출 · 주문 수 · 수량) + 시안 B 비중(이 표 매출 합에 견줌 · 소수 첫째 자리) */
+const prCols = (total: number): Column<Row<ProductView>>[] => [
   {
     id: "name",
     label: C.products.cols.name,
     cell: (r) => (
-      <Truncate maxWidth="18rem">
+      <Truncate maxWidth="20rem">
         {r.key === "none" ? F.productNone : r.name}
       </Truncate>
     ),
@@ -392,18 +483,22 @@ const PR_COLS: Column<ProductView & { id: string }>[] = [
     isNumeric: true,
   },
   {
-    id: "cancelled",
-    label: C.products.cols.cancelled,
-    cell: (r) => num(r.cancelled),
+    id: "share",
+    label: C.products.cols.share,
+    cell: (r) =>
+      total > 0 ? `${((r.sales / total) * 100).toFixed(1)}%` : C.none,
     isNumeric: true,
   },
 ]
 
-function dailyCols(compare: boolean): Column<TrendView & { id: string }>[] {
-  const cols: Column<TrendView & { id: string }>[] = [
+function dailyCols(
+  group: SalesQuery["group"],
+  compare: string | null,
+): Column<Row<TrendView>>[] {
+  const cols: Column<Row<TrendView>>[] = [
     {
       id: "bucket",
-      label: C.daily.cols.bucket,
+      label: group === "day" ? C.daily.cols.day : C.daily.cols.bucket,
       cell: (r) => r.range,
       isRowHeader: true,
       isNowrap: true,
@@ -437,31 +532,32 @@ function dailyCols(compare: boolean): Column<TrendView & { id: string }>[] {
   if (compare)
     cols.push({
       id: "compare",
-      label: C.daily.cols.compareSales,
+      label: C.daily.cols.compareSales(compare),
       cell: (r) => (r.compareSales === null ? C.none : won(r.compareSales)),
       isNumeric: true,
     })
   return cols
 }
 
-const withId = <T extends object>(xs: readonly T[], key: (x: T) => string) =>
+const withId = <V extends object>(xs: readonly V[], key: (x: V) => string) =>
   xs.map((x) => ({ ...x, id: key(x) }))
 
 /** 칸 하나 — 읽었으면 그리고, 못 읽었으면 다시 시도 */
-const show = <T,>(p: Part<T>, draw: (d: T) => ReactNode) =>
+const show = <V,>(p: Part<V>, draw: (d: V) => ReactNode) =>
   p.ok ? draw(p.data) : <Retry />
 
 export function SalesView({ data }: { data: SalesViewData }) {
   const router = useRouter()
   const q = data.query
+  const today = data.today
   const [picking, setPicking] = useState(false)
   const [asking, setAsking] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
 
+  const href = (patch: Partial<SalesQuery>) =>
+    `/${toSearch({ ...q, ...patch }, today)}`
   const go = (patch: Partial<SalesQuery>) =>
-    router.push(`/${toSearch({ ...q, ...patch }, data.today)}`, {
-      scroll: false,
-    })
+    router.push(href(patch), { scroll: false })
 
   const brandName =
     q.brand === "all"
@@ -472,21 +568,30 @@ export function SalesView({ data }: { data: SalesViewData }) {
   const description = C.describe(
     `${data.periodText}(${C.days(data.days)})`,
     brandName,
-    data.reflected,
+    data.reflected ? monthDay(data.reflected, today) : null,
   )
 
-  const presets = presetsOf(data.today)
+  // 기간 · 비교 고르기의 이름에 날짜 범위(시안 B 「지난 7일(12.11 - 12.17)」 · 「지난 기간(12.04 - 12.10)」)
+  const presets = presetsOf(today)
+  const preset = (name: string, r: { from: string; to: string }) => ({
+    label: F.withRange(name, shortRange(r, today)),
+    value: r,
+  })
+  const compareLabel = (c: SalesQuery["compare"]) => {
+    const r = comparePeriod({ from: q.from, to: q.to, compare: c })
+    return r ? F.withRange(F.compares[c], shortRange(r, today)) : F.compares[c]
+  }
   const filters = (
     <FilterBar label={F.label}>
       <DateRangePicker
         label={F.period}
         value={{ from: q.from, to: q.to }}
-        maxValue={data.today}
+        maxValue={today}
         presets={[
-          { label: F.presets.yesterday, value: presets.yesterday },
-          { label: F.presets.d7, value: presets.d7 },
-          { label: F.presets.d30, value: presets.d30 },
-          { label: F.presets.month, value: presets.month },
+          preset(F.presets.yesterday, presets.yesterday),
+          preset(F.presets.d7, presets.d7),
+          preset(F.presets.d30, presets.d30),
+          preset(F.presets.month, presets.month),
         ]}
         onChange={(v) => {
           if (v.from && v.to) go({ from: v.from, to: v.to })
@@ -498,7 +603,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
         value={q.compare}
         options={(["prev", "yoy", "none"] as const).map((v) => ({
           value: v,
-          label: F.compares[v],
+          label: compareLabel(v),
         }))}
         onChange={(v) => v && go({ compare: v as SalesQuery["compare"] })}
       />
@@ -527,59 +632,107 @@ export function SalesView({ data }: { data: SalesViewData }) {
         }))}
         onChange={(v) => v && go({ vat: v as SalesQuery["vat"] })}
       />
-      <FilterPick
-        label={F.campaign}
-        value={q.campaign}
-        options={
-          data.filters.ok
-            ? data.filters.data.campaigns.map((c) => ({
-                value: c.key,
-                label: c.name,
-              }))
-            : []
-        }
-        onChange={(v) => go({ campaign: v })}
-      />
-      <FilterPick
-        label={F.product}
-        value={q.product}
-        options={[
-          ...(data.filters.ok
-            ? data.filters.data.products.map((p) => ({
-                value: p.key,
-                label: p.name,
-              }))
-            : []),
-          { value: "none", label: F.productNone },
-        ]}
-        onChange={(v) => go({ product: v })}
-      />
-      <FilterPick
-        label={F.status}
-        value={q.status}
-        options={(["normal", "cancelled"] as const).map((v) => ({
-          value: v,
-          label: F.statuses[v],
-        }))}
-        onChange={(v) => go({ status: v as SalesQuery["status"] })}
-      />
+      <FilterDrawer
+        label={F.more}
+        count={[q.campaign, q.product, q.status].filter(Boolean).length}
+        placement="auto"
+        resultLabel={F.moreResult}
+        resetHref={href({ campaign: null, product: null, status: null })}
+        replace
+      >
+        <FilterPanel
+          replace
+          groups={[
+            {
+              title: F.campaign,
+              items: [
+                { key: "", label: F.any },
+                ...(data.filters.ok
+                  ? data.filters.data.campaigns.map((c) => ({
+                      key: c.key,
+                      label: c.name,
+                    }))
+                  : []),
+              ].map((i) => ({
+                ...i,
+                href: href({ campaign: i.key || null }),
+                isCurrent: (q.campaign ?? "") === i.key,
+              })),
+            },
+            {
+              title: F.product,
+              items: [
+                { key: "", label: F.any },
+                ...(data.filters.ok
+                  ? data.filters.data.products.map((p) => ({
+                      key: p.key,
+                      label: p.name,
+                    }))
+                  : []),
+                { key: "none", label: F.productNone },
+              ].map((i) => ({
+                ...i,
+                href: href({ product: i.key || null }),
+                isCurrent: (q.product ?? "") === i.key,
+              })),
+            },
+            {
+              title: F.status,
+              items: [
+                { key: "", label: F.any },
+                ...(["normal", "cancelled"] as const).map((v) => ({
+                  key: v,
+                  label: F.statuses[v],
+                })),
+              ].map((i) => ({
+                ...i,
+                href: href({
+                  status: (i.key || null) as SalesQuery["status"],
+                }),
+                isCurrent: (q.status ?? "") === i.key,
+              })),
+            },
+          ]}
+        />
+      </FilterDrawer>
     </FilterBar>
   )
 
+  // 곳마다 반영 날짜 — 경고 띠(멈춘 곳) · 수집 상태 「반영 기준」(늦은 곳)
+  const sources = [
+    ...(data.channels.ok ? data.channels.data : []),
+    ...(data.ads.ok ? data.ads.data : []),
+  ]
   const st = data.status.ok ? data.status.data : null
+  const failed = sources.filter((r) => r.status === "failed")
+  const warnText = st
+    ? [
+        failed.length
+          ? C.warn.failedSources(
+              failed
+                .map((r) =>
+                  C.warn.failedSource(
+                    r.name,
+                    r.reflected ? monthDay(r.reflected, today) : null,
+                  ),
+                )
+                .join(" · "),
+            )
+          : null,
+        !failed.length && st.checks > 0 ? C.warn.checks : null,
+        st.stale ? C.warn.stale : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : ""
+  // 경고 띠(시안 B — 제목 + 어디가 언제부터인지. 수집 로그로 가는 길은 바로 아래 「수집 상태」의 링크)
   const warn =
     st && (st.failed > 0 || st.checks > 0 || st.stale) ? (
       <Alert
         tone="warning"
         title={C.warn.title(st.failed, st.checks, st.stale)}
-        description={C.warn.description}
-      >
-        <AlertActions>
-          <ButtonLink href="/collect" variant="secondary">
-            {C.warn.action}
-          </ButtonLink>
-        </AlertActions>
-      </Alert>
+        description={warnText}
+      />
     ) : null
   const notices = [
     data.queryError ? (
@@ -600,6 +753,17 @@ export function SalesView({ data }: { data: SalesViewData }) {
     ) : null,
     warn ? <Stack key="w">{warn}</Stack> : null,
   ].filter(Boolean)
+
+  const reflectedDays = sources
+    .map((r) => r.reflected)
+    .filter((x): x is string => x !== null)
+    .sort()
+  const latest = reflectedDays.at(-1) ?? null
+  const behind = latest
+    ? sources
+        .filter((r) => r.reflected !== null && r.reflected < latest)
+        .map((r) => `${r.name} ${shortDay(r.reflected as string, today)}`)
+    : []
 
   const header = {
     title: C.title,
@@ -663,7 +827,12 @@ export function SalesView({ data }: { data: SalesViewData }) {
       </OverviewPage>
     )
 
-  const compareOn = q.compare !== "none"
+  const cmp = q.compare !== "none" ? compareName(q) : null
+  const hasCompare =
+    cmp !== null &&
+    data.trend.ok &&
+    data.trend.data.some((r) => r.compareSales !== null)
+  const cancelled = data.summary.ok ? data.summary.data.cancelled : null
   return (
     <OverviewPage
       width="full"
@@ -676,7 +845,9 @@ export function SalesView({ data }: { data: SalesViewData }) {
         <StatTiles
           label={T.label}
           formatValue={num}
-          tiles={data.tiles.map((t) => tileOf(t.id, s, q, data.role))}
+          tiles={data.tiles.map((t) =>
+            tileOf(t.id, s, q, data.days, data.role),
+          )}
         />
       ))}
       <Split>
@@ -685,15 +856,15 @@ export function SalesView({ data }: { data: SalesViewData }) {
           summary={
             data.trend.ok
               ? (() => {
-                  const cur = data.trend.data.reduce((a, r) => a + r.sales, 0)
-                  const prev = data.trend.data.reduce(
+                  const rows = data.trend.data
+                  const cur = rows.reduce((a, r) => a + r.sales, 0)
+                  const prev = rows.reduce(
                     (a, r) => a + (r.compareSales ?? 0),
                     0,
                   )
-                  return compareOn &&
-                    data.trend.data.some((r) => r.compareSales !== null)
-                    ? C.chart.sum(num(prev), num(cur))
-                    : C.chart.sumNoCompare(num(cur))
+                  return hasCompare && cmp
+                    ? C.chart.sum(cmp, wonShort(prev), wonShort(cur))
+                    : C.chart.sumNoCompare(wonShort(cur))
                 })()
               : C.error
           }
@@ -704,15 +875,16 @@ export function SalesView({ data }: { data: SalesViewData }) {
               height={300}
               isInteger
               format={won}
+              axis={num}
               data={rows.map((r) => ({
                 label: r.label,
                 range: r.range,
                 value: r.sales,
               }))}
               compare={
-                compareOn && rows.some((r) => r.compareSales !== null)
+                hasCompare && cmp
                   ? {
-                      name: C.chart.compare,
+                      name: C.chart.compare(cmp),
                       data: rows.map((r) => ({
                         label: r.label,
                         range: r.range,
@@ -733,6 +905,17 @@ export function SalesView({ data }: { data: SalesViewData }) {
                     label: C.status.lastSuccess,
                     value: s.lastSuccessAt ?? C.status.never,
                   },
+                  ...(latest
+                    ? [
+                        {
+                          label: C.status.reflected,
+                          value: C.status.reflectedValue(
+                            monthDay(latest, today),
+                            behind,
+                          ),
+                        },
+                      ]
+                    : []),
                   ...(s.running > 0
                     ? [
                         {
@@ -756,8 +939,11 @@ export function SalesView({ data }: { data: SalesViewData }) {
           <DataTable
             label={C.channels.label}
             variant="flush"
-            columns={CH_COLS}
-            rows={withId(rows, (r) => r.source)}
+            columns={chCols(today)}
+            rows={withId(
+              [...rows].sort((a, b) => b.sales - a.sales),
+              (r) => r.source,
+            )}
             minWidth={760}
           />
         ))}
@@ -767,8 +953,11 @@ export function SalesView({ data }: { data: SalesViewData }) {
           <DataTable
             label={C.ads.label}
             variant="flush"
-            columns={AD_COLS}
-            rows={withId(rows, (r) => r.source)}
+            columns={adCols(today)}
+            rows={withId(
+              [...rows].sort((a, b) => b.adCost - a.adCost),
+              (r) => r.source,
+            )}
             minWidth={820}
           />
         ))}
@@ -778,7 +967,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
           <DataTable
             label={C.products.label}
             variant="flush"
-            columns={PR_COLS}
+            columns={prCols(rows.reduce((a, r) => a + r.sales, 0))}
             rows={withId(rows, (r) => r.key)}
             minWidth={560}
             empty={
@@ -808,9 +997,9 @@ export function SalesView({ data }: { data: SalesViewData }) {
           <DataTable
             label={C.daily.label(C.daily.groups[q.group])}
             variant="flush"
-            columns={dailyCols(compareOn)}
+            columns={dailyCols(q.group, cmp)}
             rows={withId(rows, (r) => r.range)}
-            minWidth={compareOn ? 620 : 480}
+            minWidth={cmp ? 620 : 480}
           />
         ))}
       </Section>
@@ -820,7 +1009,11 @@ export function SalesView({ data }: { data: SalesViewData }) {
         <DetailList
           items={(Object.keys(C.notes.defs) as TileId[]).map((k) => ({
             label: T.names[k],
-            value: C.notes.defs[k],
+            // 매출 정의에 이 기간 취소 건수 · 금액(명세 REQ-26 「매출 칸 정의 설명에」)
+            value:
+              k === "sales" && cancelled && cancelled.count > 0
+                ? `${C.notes.defs[k]} ${T.cancelled(num(cancelled.count), num(cancelled.won))}`
+                : C.notes.defs[k],
           }))}
         />
       </Section>
@@ -836,7 +1029,7 @@ export function SalesLoading() {
   return (
     <OverviewPage width="full" header={{ title: C.title }}>
       <Skeleton shape="line" width="60%" />
-      <StatTiles label={T.label} tiles={[]} isLoading skeletonTiles={4} />
+      <StatTiles label={T.label} tiles={[]} isLoading skeletonTiles={8} />
       <Split>
         <Panel title={C.chart.title} headingLevel={2}>
           <Skeleton shape="box" />

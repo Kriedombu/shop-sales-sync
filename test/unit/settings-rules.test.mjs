@@ -87,4 +87,25 @@ describe("설정 입력 검사", () => {
     expect(tilesOf(null)).toEqual(DEFAULT_TILES)
     expect(tilesOf([{ id: "gone", pinned: true }])).toEqual(DEFAULT_TILES)
   })
+
+  it("기본 지표 칸은 시안 B의 여덟(목표 대비 포함) · 매체 보고 칸은 고르기로 켬 · 저장도 받음", () => {
+    expect(DEFAULT_TILES.map((t) => t.id)).toEqual([
+      "sales",
+      "ad_cost",
+      "roas",
+      "simple_profit",
+      "net_profit",
+      "contribution",
+      "breakeven_roas",
+      "target",
+    ])
+    expect(
+      parseTiles({
+        tiles: [
+          { id: "target", pinned: false },
+          { id: "reported_roas", pinned: true },
+        ],
+      }).ok,
+    ).toBe(true)
+  })
 })

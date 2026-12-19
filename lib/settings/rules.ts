@@ -18,15 +18,16 @@ export const TILE_IDS = [
   "net_profit",
   "contribution",
   "breakeven_roas",
+  "target",
   "reported_roas",
 ] as const
 export type TileId = (typeof TILE_IDS)[number]
 export type Tile = { id: TileId; pinned: boolean }
-/** 담당자가 고른 적 없을 때: 여덟 칸 모두(와이어프레임 판정 D-015 「여덟 칸 한 묶음 — 1280 4 + 4」 · 여섯이면 4 + 2로 끊김) */
-export const DEFAULT_TILES: Tile[] = TILE_IDS.map((id) => ({
-  id,
-  pinned: false,
-}))
+/** 담당자가 고른 적 없을 때: 시안 B의 여덟 칸(와이어프레임 판정 D-015 「여덟 칸 한 묶음 — 1280 4 + 4」 · 여섯이면 4 + 2로 끊김).
+ *  매체 보고 광고 대비 매출은 매체별 표에 있고(REQ-29) 칸은 고르기 창에서 켠다 */
+export const DEFAULT_TILES: Tile[] = TILE_IDS.filter(
+  (id) => id !== "reported_roas",
+).map((id) => ({ id, pinned: false }))
 
 export const SHIPPING_MAX_WON = 1_000_000
 export const INVITE_NAME_MAX = 40
