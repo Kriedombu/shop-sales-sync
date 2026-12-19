@@ -50,7 +50,15 @@ const isLoginRedirect = (res) =>
   (res.headers.get("location") ?? "").startsWith("/login")
 
 beforeAll(async () => {
-  srv = await startServer({ port: 3102, tenantEnv: env })
+  // D14가 연결 액션(시험 연결 · 비밀 다시 만들기)을 부르므로 모의 서버 설정을 준다(관리 키는 이 실행에서만 쓰는 난수)
+  srv = await startServer({
+    port: 3102,
+    tenantEnv: env,
+    extraEnv: {
+      MOCK_BASE_URL: "http://127.0.0.1:3102",
+      MOCK_ADMIN_KEY: crypto.randomUUID(),
+    },
+  })
   base = srv.base
 })
 afterAll(() => srv?.stop())
@@ -220,8 +228,8 @@ function buildActions() {
   })
 }
 
-/** Server Action을 직접 부른다 @param {{ id: string, page: string }} a @param {string} [cookie] */
-async function callAction(a, cookie) {
+/** Server Action을 직접 부른다 @param {{ id: string, page: string }} a @param {string} [cookie] @param {unknown[]} [args] */
+async function callAction(a, cookie, args = []) {
   const r = await fetch(`${base}${a.page}`, {
     method: "POST",
     headers: {
@@ -230,20 +238,30 @@ async function callAction(a, cookie) {
       "Content-Type": "text/plain;charset=UTF-8",
       ...(cookie ? { Cookie: `__Host-sid=${cookie}` } : {}),
     },
-    body: "[]",
+    body: JSON.stringify(args),
   })
   return r.text()
 }
 
-/** 설정 · 수집 표의 행 수(조회자 거절 뒤 변경 0건 확인용) */
+/**
+ * 두 고객사 DB의 모든 표(public · mock) 지문 — 거절 뒤 변경 0건 확인용. 세션 표와 로그인이 바꾸는 칸(last_seen_at)만 뺀다.
+ * 표를 손으로 고르면 새 표(알림 설정 · 읽음 · 연결 멈춤 등)를 빠뜨린다(8-J 훑기에서 드러남) → information_schema에서 모두
+ */
 async function writeCounts() {
-  const one = async (/** @type {string} */ url) =>
-    (
-      await q(
-        url,
-        "select (select count(*)::int from collect_job) j, (select count(*)::int from trigger_log) t, (select count(*)::int from invite) i, (select count(*)::int from invite where revoked_at is not null) rv, (select string_agg(encode(token_hash, 'hex'), ',' order by id) from invite) ih, (select count(*)::int from operator_pref) p, (select count(*)::int from operator_action) a, (select count(*)::int from cost_rate) c, (select count(*)::int from sales_target) g, (select count(*)::int from operator where removed_at is not null) rm, (select string_agg(id || ':' || role, ',' order by id) from operator) roles",
-      )
-    )[0]
+  const one = async (/** @type {string} */ url) => {
+    const tables = await q(
+      url,
+      `SELECT table_schema AS s, table_name AS t FROM information_schema.tables
+       WHERE table_schema IN ('public', 'mock') AND table_type = 'BASE TABLE'
+         AND table_name NOT IN ('session', '_prisma_migrations') ORDER BY 1, 2`,
+    )
+    expect(tables.length).toBeGreaterThan(10)
+    const parts = tables.map(
+      (x) =>
+        `(SELECT '${x.s}.${x.t}:' || count(*) || ':' || coalesce(md5(string_agg((to_jsonb(r) - 'last_seen_at')::text, ',' ORDER BY (to_jsonb(r) - 'last_seen_at')::text)), '') FROM "${x.s}"."${x.t}" r)`,
+    )
+    return (await q(url, `SELECT ${parts.join(" || ' ' || ")} AS fp`))[0].fp
+  }
   return { a: await one(env.DATABASE_URL_A), b: await one(env.DATABASE_URL_B) }
 }
 
@@ -251,10 +269,14 @@ describe("D10 모든 Server Action을 세션 없이 직접 부름 (T-24)", () =>
   it("빌드의 Server Action 목록 전체가 거절 · 변경 0건", async () => {
     const actions = buildActions()
     console.log(`Server Action ${actions.length}개`)
+    // manifest가 없으면 액션 0개로 빈 통과 — 내보낸 액션 수 이상이어야 함
+    expect(actions.length).toBeGreaterThanOrEqual(serverActionExports().length)
     const before = await counts()
+    const all = await writeCounts()
     for (const a of actions)
       expect(await callAction(a), `액션 ${a.name}`).toContain("UNAUTHENTICATED")
     expect(await counts()).toEqual(before)
+    expect(await writeCounts()).toEqual(all)
   })
 })
 
@@ -317,6 +339,136 @@ describe("D12 조회자 세션으로 모든 Server Action을 직접 부름 (E26 
   })
   // 관리자 세션으로 부르면 거절되지 않는 것은 collect-routes C25 등(관리자 collectNow 성공)이 본다 —
   // 여기서 부르면 실제 수집이 돌아 이 파일의 다른 변경 0건 확인을 흐린다
+})
+
+describe("D14 고객사 A 세션으로 B의 ID를 넣어 바꾸는 액션을 부름 (T-23 HTTP · REQ-11 · REQ-12)", () => {
+  /** B DB에 만든 줄(이 describe에서만 쓰고 지움) */
+  const made = {
+    trigger: "",
+    failed: "",
+    queued: "",
+    invite: "",
+    operator: "",
+    api: "",
+    file: "",
+  }
+  const created = { file: false }
+  beforeAll(async () => {
+    const B = env.DATABASE_URL_B
+    const acc = async (/** @type {string} */ transport) =>
+      (
+        await q(
+          B,
+          "SELECT a.id::text FROM source_account a JOIN source s ON s.code = a.source_code WHERE s.transport = $1::source_transport ORDER BY a.id LIMIT 1",
+          [transport],
+        )
+      )[0]?.id ?? ""
+    made.api = await acc("api")
+    const tag = crypto.randomUUID()
+    // 파일 곳 계정은 시드에 없음(연결 추가로 생김) → B에 하나 만든다
+    made.file = (
+      await q(
+        B,
+        `INSERT INTO source_account (brand_id, source_code, display_name)
+         SELECT id, 'file-sales', 'D14 파일' FROM brand ORDER BY id LIMIT 1
+         ON CONFLICT (brand_id, source_code) DO NOTHING RETURNING id::text`,
+      )
+    )[0]?.id
+    created.file = Boolean(made.file)
+    made.file ||= await acc("file")
+    made.trigger = (
+      await q(
+        B,
+        "INSERT INTO trigger_log (request_id, kind, operator_id, enqueued) VALUES ($1, 'manual', 'demo-b', 2) RETURNING id::text",
+        [`d14-${tag}`],
+      )
+    )[0].id
+    const job = async (/** @type {string} */ status, /** @type {string} */ k) =>
+      (
+        await q(
+          B,
+          `INSERT INTO collect_job (account_id, trigger_id, kind, dedupe_key, window_from, window_to, status, last_error_type)
+           VALUES ($1::uuid, $2::uuid, 'recollect', $3, now() - interval '2 days', now() - interval '1 day', $4::job_status,
+             CASE WHEN $4 = 'failed_final' THEN 'auth_invalid' END) RETURNING id::text`,
+          [made.api, made.trigger, `d14:${tag}:${k}`, status],
+        )
+      )[0].id
+    made.failed = await job("failed_final", "f")
+    made.queued = await job("queued", "q")
+    made.invite = (
+      await q(
+        B,
+        `INSERT INTO invite (token_hash, display_name, role, created_by, expires_at)
+         VALUES ($1, 'B 초대', 'viewer', 'demo-b', now() + interval '7 days') RETURNING id::text`,
+        [createHash("sha256").update(tag).digest()],
+      )
+    )[0].id
+    made.operator = `d14-${tag.slice(0, 8)}`
+    await q(
+      B,
+      "INSERT INTO operator (id, display_name, role, kind) VALUES ($1, 'B 멤버', 'viewer', 'invited')",
+      [made.operator],
+    )
+    for (const [k, v] of Object.entries(made)) expect(v, k).toBeTruthy()
+  })
+  afterAll(async () => {
+    const B = env.DATABASE_URL_B
+    await q(B, "DELETE FROM collect_job WHERE trigger_id = $1::uuid", [
+      made.trigger,
+    ])
+    await q(B, "DELETE FROM trigger_log WHERE id = $1::uuid", [made.trigger])
+    await q(B, "DELETE FROM invite WHERE id = $1::uuid", [made.invite])
+    await q(B, "DELETE FROM operator WHERE id = $1", [made.operator])
+    if (created.file)
+      await q(B, "DELETE FROM source_account WHERE id = $1::uuid", [made.file])
+  })
+
+  it("ID를 받는 바꾸는 액션은 모두 NOT_FOUND · 두 고객사 DB 변경 0건", async () => {
+    const cookie = (await login(base, "demo-a")).cookie?.value
+    expect(cookie?.startsWith("a.")).toBe(true)
+    const cred = { clientId: "d14-client", secret: "d14-secret" }
+    /** 액션 이름 → B의 ID를 넣은 인자 — 파일 올리기 둘(FormData)은 DB 시험 test/db/connections.test.mjs가 봄 */
+    const calls = {
+      rerun: { jobId: made.failed },
+      ack: { jobId: made.failed },
+      cancelRun: { triggerId: made.trigger },
+      pause: { accountId: made.api },
+      resume: { accountId: made.api },
+      saveThreshold: { accountId: made.api, threshold: 3 },
+      testConn: { accountId: made.api, ...cred },
+      reconnect: { accountId: made.api, ...cred },
+      newSecret: { accountId: made.api },
+      addRows: {
+        accountId: made.file,
+        rows: [{ date: "2026-12-01", key: "d14", amount: 1000 }],
+      },
+      renewInvite: { inviteId: made.invite },
+      revokeInvite: { inviteId: made.invite },
+      setMemberRole: { operatorId: made.operator, role: "admin" },
+      removeMember: { operatorId: made.operator },
+    }
+    const byName = new Map(buildActions().map((a) => [a.name, a]))
+    const before = await writeCounts()
+    for (const [name, input] of Object.entries(calls)) {
+      const a = byName.get(name)
+      if (!a) throw new Error(`빌드에 액션 없음: ${name}`)
+      expect(await callAction(a, cookie, [input]), name).toContain("NOT_FOUND")
+    }
+    expect(await writeCounts()).toEqual(before)
+    // 같은 액션에 A 자기 ID를 넣으면 NOT_FOUND가 아님(위 거절이 「모든 ID 거절」이 아니라는 대조)
+    const own = (
+      await q(
+        env.DATABASE_URL_A,
+        "SELECT a.id::text FROM source_account a JOIN source s ON s.code = a.source_code WHERE s.transport = 'api' ORDER BY a.id LIMIT 1",
+      )
+    )[0].id
+    const t = await callAction(
+      /** @type {{ id: string, page: string }} */ (byName.get("testConn")),
+      cookie,
+      [{ accountId: own, ...cred }],
+    )
+    expect(t).not.toContain("NOT_FOUND")
+  })
 })
 
 describe("D13 초대 링크로 들어오기 (E27 · T-79)", () => {

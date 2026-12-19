@@ -2,6 +2,8 @@
 // — 실제 PostgreSQL. 먼저 순서 8의 8-D(plan a8-plan.md) · 명세 docs/spec/screens.md SC-3
 // - 실행 줄 = 「깨웠다」 하나 + 그 작업들의 합 · 상태(도는 중 · 재시도 대기 · 정상 · 일부만 성공 · 끝내 실패 · 취소됨)
 // - 사람 행동 줄은 계기 「사람 행동」으로 모아 보인다 · 확인함을 누른 줄은 머리 경고 수에서 빠진다(결정 8-1 ①)
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import {
   afterAll,
   beforeAll,
@@ -18,7 +20,8 @@ import {
   finish,
   writePage,
 } from "../../lib/collect/queue.mjs"
-import { kstDay } from "../../lib/collect/time.mjs"
+import { kstDay, kstStart } from "../../lib/collect/time.mjs"
+import { historyFilterOf, listHistory } from "../../lib/data/connections"
 import { listChecks } from "../../lib/data/checks"
 import {
   collectAlerts,
@@ -46,6 +49,7 @@ import {
   windowAgo,
 } from "../collect-kit.mjs"
 
+const ROOT = join(import.meta.dirname, "../..")
 /** @type {Record<string, string>} */
 const env = inject("tenantEnv")
 const URL_A = env.DATABASE_URL_A
@@ -306,6 +310,182 @@ describe("머리 경고 · 오늘 실행 · 다음 예약", () => {
     expect(nextSchedule(at("2026-12-19T09:30:00Z"))).toBe(
       "2026-12-19T21:00:00.000Z",
     )
+  })
+
+  it("T-67 보인 다음 예정 시각 = 예약 설정(api.md 「예약」 cron · 배포 설정이 있으면 그것도)의 다음 시각", () => {
+    const api = readFileSync(join(ROOT, "docs/spec/api.md"), "utf8")
+    const row = api.split("\n").find((l) => l.startsWith("| 예약 |"))
+    if (!row) throw new Error("api.md 「예약」 줄 없음")
+    const crons = [...row.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    expect(crons.length).toBeGreaterThan(0)
+    // 배포 설정 파일이 생기면 같은 식이어야 함(N6 — 어느 예약 도구를 쓸지는 확인용 배포에서 정함)
+    const vercel = join(ROOT, "vercel.json")
+    if (existsSync(vercel)) {
+      const v = JSON.parse(readFileSync(vercel, "utf8"))
+      expect(
+        (v.crons ?? [])
+          .filter((/** @type {{ path: string }} */ c) =>
+            c.path.startsWith("/api/cron/collect"),
+          )
+          .map((/** @type {{ schedule: string }} */ c) => c.schedule)
+          .sort(),
+      ).toEqual([...crons].sort())
+    }
+    /** 날마다 도는 「분 시 * * *」 식만(UTC) — 다른 꼴이면 이 시험부터 고친다 */
+    const slots = crons.map((c) => {
+      const m = /^(\d+) (\d+) \* \* \*$/.exec(c)
+      if (!m) throw new Error(`날마다 도는 식이 아님: ${c}`)
+      return { min: Number(m[1]), hour: Number(m[2]) }
+    })
+    /** 독립 계산: 각 식의 「지금 다음」 가운데 가장 이른 것 */
+    const expected = (/** @type {number} */ now) => {
+      const d = new Date(now)
+      const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+      return new Date(
+        Math.min(
+          ...slots.map(({ min, hour }) => {
+            const t = day + hour * 3600_000 + min * 60_000
+            return t > now ? t : t + 86400_000
+          }),
+        ),
+      ).toISOString()
+    }
+    const nows = []
+    let x = 20261220
+    for (let i = 0; i < 400; i++) {
+      x = (x * 1103515245 + 12345) % 2147483648
+      nows.push(Date.parse("2026-01-01T00:00:00Z") + (x % (730 * 86400)) * 1000)
+    }
+    for (const { min, hour } of slots) {
+      const t =
+        Date.parse("2026-12-20T00:00:00Z") + hour * 3600_000 + min * 60_000
+      nows.push(t - 1, t, t + 1)
+    }
+    for (const now of nows)
+      expect(nextSchedule(now), new Date(now).toISOString()).toBe(expected(now))
+  })
+
+  it("T-71 오늘 실행 띠: 칸 수 · 칸마다 작업 수 · 색 = 그 칸 작업들의 상태 가운데 가장 나쁜 것", async () => {
+    const p = await accountId(URL_A, "b1", "mall-p")
+    const o = await accountId(URL_A, "b1", "mall-o")
+    const now = Date.now()
+    const day0 = kstStart(kstDay(now))
+    // 칸(시) · 상태 — 같은 칸에 여럿을 두어 「가장 나쁜 것」을 본다
+    const plan = /** @type {const} */ ([
+      [0, "done"],
+      [1, "done"],
+      [2, "running"],
+      [3, "done"],
+      [4, "retry_wait"],
+      [5, "running"],
+      [8, "cancelled"],
+      [10, "failed_final"],
+      [11, "retry_wait"],
+      [11, "done"],
+      [16, "queued"],
+      [23, "done"],
+    ])
+    // 「지금 수집」은 계정마다 도는 것 하나(부분 고유 인덱스)라 여럿이 함께 돌 수 있는 기간 다시 수집으로 넣는다
+    /** @type {string[]} */
+    const ids = []
+    for (const [i, [hour]] of plan.entries()) {
+      const r = await enqueue(db, {
+        kind: "recollect",
+        requestId: rid(),
+        operatorId: "demo-a",
+        accountIds: [i % 2 ? p : o],
+        window: windowAgo(3, 1),
+      })
+      expect(r.jobIds).toHaveLength(1)
+      ids.push(r.jobIds[0])
+      await q(
+        URL_A,
+        "UPDATE collect_job SET created_at = $2, status = 'done' WHERE id = $1::uuid",
+        [r.jobIds[0], new Date(day0 + hour * 3600_000 + 60_000)],
+      )
+    }
+    // 어제 만든 작업은 띠에 없음
+    await put([p])
+    await q(
+      URL_A,
+      "UPDATE collect_job SET created_at = $1, status = 'failed_final' WHERE id <> ALL($2::uuid[])",
+      [new Date(day0 - 60_000), ids],
+    )
+    for (const [i, [, status]] of plan.entries())
+      await q(
+        URL_A,
+        "UPDATE collect_job SET status = $2::job_status WHERE id = $1::uuid",
+        [ids[i], status],
+      )
+    // 실행 목록(작업 상태)에서 따로 셈
+    const rank = {
+      failed_final: 4,
+      retry_wait: 3,
+      cancelled: 3,
+      running: 2,
+      queued: 2,
+      done: 1,
+    }
+    const toneOf = ["", "success", "accent", "warning", "danger"]
+    const rows = await q(
+      URL_A,
+      "SELECT status::text AS status, created_at FROM collect_job WHERE created_at >= $1",
+      [new Date(day0)],
+    )
+    const want = Array.from({ length: 12 }, (_, i) => {
+      const cell = rows.filter((r) => {
+        const h = new Date(
+          new Date(r.created_at).getTime() + 9 * 3600_000,
+        ).getUTCHours()
+        return Math.floor(h / 2) === i
+      })
+      const worst = Math.max(
+        0,
+        ...cell.map((r) => rank[/** @type {keyof typeof rank} */ (r.status)]),
+      )
+      return {
+        hour: String(i * 2).padStart(2, "0"),
+        jobs: cell.length,
+        tone: worst ? toneOf[worst] : null,
+      }
+    })
+    expect(want.reduce((n, c) => n + c.jobs, 0)).toBe(plan.length)
+    expect(await todayHours(admin, now)).toEqual(want)
+    // 실행 목록에 보이는 실행 수 = 띠의 작업 수 합(작업 하나씩 넣었으므로 실행 하나에 작업 하나)
+    const runs = (await listRuns(admin, ALL)).rows.filter(
+      (r) => r.type === "run",
+    )
+    expect(runs.length).toBe(plan.length + 1)
+  })
+
+  it("T-77 소요 시간 = 끝 − 시작(실행: 받은 때 → 마지막 작업이 끝난 때 · 연결 기록: 작업 시작 → 끝)", async () => {
+    const p = await accountId(URL_A, "b1", "mall-p")
+    const o = await accountId(URL_A, "b1", "mall-o")
+    const tid = await put([p, o])
+    const at = Date.parse("2026-12-19T01:00:00Z")
+    await q(
+      URL_A,
+      "UPDATE trigger_log SET received_at = $2 WHERE id = $1::uuid",
+      [tid, new Date(at)],
+    )
+    const jobs = await q(
+      URL_A,
+      "SELECT id::text, account_id::text AS acc FROM collect_job WHERE trigger_id = $1::uuid",
+      [tid],
+    )
+    // 작업 둘: 하나는 3분 12초 뒤 · 하나는 1시간 4분 5.6초 뒤에 끝남
+    const ends = { [p]: 192_000, [o]: 3_845_600 }
+    for (const j of jobs)
+      await q(
+        URL_A,
+        "UPDATE collect_job SET status = 'done', started_at = $2, finished_at = $3 WHERE id = $1::uuid",
+        [j.id, new Date(at + 5_000), new Date(at + ends[j.acc])],
+      )
+    const run = (await listRuns(admin, ALL)).rows.find((r) => r.id === tid)
+    if (!run || run.type !== "run") throw new Error("실행 줄 없음")
+    expect(run.tookMs).toBe(3_845_600)
+    const h = await listHistory(admin, p, historyFilterOf({}))
+    expect(h.rows.map((r) => r.tookMs)).toEqual([192_000 - 5_000])
   })
 })
 

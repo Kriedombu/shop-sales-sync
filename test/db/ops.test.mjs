@@ -357,6 +357,29 @@ describe("멈춤 · 다시 켜기 · 저절로 멈춤(SC-6 · T-66 · T-72 · E3
     expect((await claim(db, ctx("w1")))?.id).toBe(r.jobIds[0])
   })
 
+  it("REQ-34 한 페이지 넣고 재시도 대기 중에 멈춤 → 다시 켜면 멈춘 지점(커서 · 넣은 줄)부터 이어 받음", async () => {
+    const p1 = await accountId(URL_A, "b1", "mall-p")
+    const j = await running(p1)
+    await writePage(db, ctx("w1"), j, {
+      ...page(["A"]),
+      cursorAfter: { page: 2 },
+    })
+    await fail(db, ctx("w1"), j, { type: "http_5xx" })
+    expect((await jobRow(j.id)).st).toBe("retry_wait")
+    await pauseSource(admin, rid(), { accountId: p1 })
+    await q(
+      URL_A,
+      "UPDATE collect_job SET next_run_at = clock_timestamp() WHERE id = $1",
+      [j.id],
+    )
+    expect(await claim(db, ctx("w2"))).toBeNull()
+    await resumeSource(admin, rid(), { accountId: p1 })
+    const again = await claim(db, ctx("w2"))
+    expect(again?.id).toBe(j.id)
+    expect(again?.cursor).toEqual({ page: 2 })
+    expect(await jobRow(j.id)).toMatchObject({ pages_done: 1, inserted: 1 })
+  })
+
   it("멈추기 · 다시 켜기를 두 번 눌러도 기록은 한 줄씩 · 다시 켜면 연속 실패 0", async () => {
     const p1 = await accountId(URL_A, "b1", "mall-p")
     await q(
@@ -477,13 +500,25 @@ describe("실행 취소(SC-3.3 · 결정 8-2 ① · E32 · T-75)", () => {
   it("T-75 돌고 있는 작업: 취소 요청 뒤 새 페이지 0건 · 이미 넣은 페이지는 그대로 · cancelled", async () => {
     const p1 = await accountId(URL_A, "b1", "mall-p")
     const j = await running(p1)
-    await writePage(db, ctx("w1"), j, page(["A"]))
+    await writePage(db, ctx("w1"), j, {
+      ...page(["A"]),
+      cursorAfter: { page: 2 },
+    })
     const trig = (await jobRow(j.id)).trigger_id
     const c = await cancelRun(admin, rid(), { triggerId: trig })
     expect(c).toEqual({ ok: true, data: { cancelled: 0, requested: 1 } })
     await expect(
-      writePage(db, ctx("w1"), j, page(["B"])),
+      writePage(db, ctx("w1"), j, {
+        ...page(["B"]),
+        cursorBefore: { page: 2 },
+        cursorAfter: { page: 3 },
+      }),
     ).rejects.toBeInstanceOf(JobCancelled)
+    // 커서는 마지막으로 넣은 페이지 뒤(멈춘 곳) — 막힌 페이지의 커서로 넘어가지 않음
+    expect(await jobRow(j.id)).toMatchObject({
+      cursor: { page: 2 },
+      pages_done: 1,
+    })
     expect(
       await count(
         "SELECT count(*)::int AS n FROM raw_record WHERE job_id = $1",
