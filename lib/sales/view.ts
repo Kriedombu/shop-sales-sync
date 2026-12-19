@@ -1,0 +1,331 @@
+// SC-2 통합 매출 화면의 값(docs/spec/screens.md SC-2) — 읽기 함수(read.ts)의 BigInt(원)를 화면 값(수 · 글)으로 바꾸고
+// 칸마다 오류를 따로 담는다(명세 오류 상태: 「데이터를 불러오지 못했습니다」 + 다시 시도 · 다른 칸은 그대로).
+// 서버에서만 부른다(세션의 DB). 화면 부품(app/(app)/sales-view.tsx)과 상태 견본(app/layout-preview/sales)은 이 꼴만 받는다
+import { dateRangeText, dateText, dateTimeText } from "kriedombu-ui"
+import type { Session } from "../auth/session-core"
+import { listChecks } from "../data/checks"
+import { DEFAULT_TILES, type Tile, type TileId } from "../settings/rules"
+import { readTiles } from "../settings/write"
+import {
+  daysBetween,
+  kstToday,
+  parseSalesQuery,
+  type ParseError,
+  type Params,
+  type SalesQuery,
+} from "./query"
+import * as R from "./read"
+
+/** 칸 하나의 값 — 읽지 못하면 { error: true }(그 칸만 다시 시도) */
+export type Part<T> = { ok: true; data: T } | { ok: false }
+
+const part = async <T>(what: string, p: Promise<T>): Promise<Part<T>> => {
+  try {
+    return { ok: true, data: await p }
+  } catch (e) {
+    console.error(`통합 매출 ${what} 읽기 실패`, e)
+    return { ok: false }
+  }
+}
+
+export type SourceState = R.SourceStatus
+
+export type MetricView = {
+  /** 금액은 원(수) · 비율은 「3.25」 · 없으면 null(「—」) */
+  value: number | string | null
+  /** 증감 %(「12.5」 · 「-3.1」) — 비교 없음 · 비교 기간 줄 없음이면 null */
+  change: string | null
+}
+
+export type TargetView = {
+  metric: "sales" | "ad_cost" | "roas"
+  /** 「12월」 */
+  month: string
+  /** 금액 목표는 원 · 비율 목표는 「3.50」 */
+  target: number | string
+  /** 진도 %(「86.4」) — 실적이 없으면 null */
+  pct: string | null
+}
+
+export type SummaryView = {
+  hasData: boolean
+  noCosts: boolean
+  compare: { from: string; to: string } | null
+  metrics: Record<TileId, MetricView>
+  missing: { cogs: boolean; fee: boolean; shipping: boolean }
+  cancelled: { count: number; won: number }
+  targets: TargetView[]
+}
+
+export type TrendView = {
+  /** 그래프 축 글(「12.11」 · 「12.08 주」 · 「12.01 - 12.17」) */
+  label: string
+  /** 그 묶음의 날짜 범위 글(툴팁 · 표) */
+  range: string
+  sales: number
+  adCost: number
+  provisional: boolean
+  compareSales: number | null
+}
+
+export type ChannelView = {
+  source: string
+  name: string
+  sales: number
+  orders: number
+  cancelled: number
+  status: SourceState
+  /** 「2026.12.18 오후 6:03」 */
+  lastSuccessAt: string | null
+  /** 「2026.12.17」 */
+  reflected: string | null
+}
+
+export type AdView = {
+  source: string
+  name: string
+  adCost: number
+  impressions: number
+  clicks: number
+  reportedRoas: string | null
+  provisional: boolean
+  status: SourceState
+  lastSuccessAt: string | null
+  reflected: string | null
+}
+
+export type ProductView = {
+  key: string
+  name: string
+  sales: number
+  orders: number
+  quantity: number
+  cancelled: number
+}
+
+export type StatusView = {
+  lastSuccessAt: string | null
+  /** 마지막 성공이 24시간보다 오래됨(받은 적이 없으면 거짓 — 그때는 빈 상태) */
+  stale: boolean
+  running: number
+  retry: number
+  failed: number
+  checks: number
+}
+
+export type SalesViewData = {
+  today: string
+  query: SalesQuery
+  /** 주소의 조건을 읽지 못해 기본으로 보임 */
+  queryError: ParseError | null
+  role: "admin" | "viewer"
+  /** 받은 데이터가 하나라도 있는지(빈 상태) — 읽지 못하면 null(있다고 보고 칸마다 오류) */
+  hasAny: boolean | null
+  /** 「2026.12.11 - 2026.12.17」 · 한 날이면 「2026.12.17」 */
+  periodText: string
+  days: number
+  /** 헤더의 「○○까지 반영됨」 — 곳 가운데 가장 이른 반영 날짜 */
+  reflected: string | null
+  tiles: Tile[]
+  filters: Part<{
+    brands: { id: string; name: string }[]
+    products: { key: string; name: string }[]
+    campaigns: { key: string; name: string }[]
+  }>
+  summary: Part<SummaryView>
+  trend: Part<TrendView[]>
+  channels: Part<ChannelView[]>
+  ads: Part<AdView[]>
+  products: Part<ProductView[]>
+  status: Part<StatusView>
+}
+
+const n = (v: bigint) => Number(v)
+const day = (d: string) => dateText(d)
+const short = (d: string) => dateText(d, { style: "short" })
+
+export const periodTextOf = (from: string, to: string) =>
+  from === to ? day(from) : dateRangeText(from, to)
+
+/** 축 글 — 일은 「12.11」, 주는 월요일 「12.08 주」, 월은 그 달 안 기간 「12.01 - 12.17」 */
+function bucketLabel(group: SalesQuery["group"], from: string, to: string) {
+  if (group === "month") return dateRangeText(from, to, { style: "short" })
+  if (group === "week") return `${short(from)} 주`
+  return short(from)
+}
+
+/** 「12월」 — 목표는 달마다(ISO 「2026-12」에서 달 수만) */
+const monthName = (iso: string) => `${Number(iso.split("-")[1])}월`
+
+const toMetric = (m: R.Metric): MetricView => ({
+  value: typeof m.value === "bigint" ? n(m.value) : m.value,
+  change: m.change,
+})
+
+const STALE_MS = 24 * 3600_000
+
+/** 화면 값 한 벌 — 칸마다 따로 읽어 하나가 실패해도 다른 칸은 보인다 */
+export async function loadSales(
+  s: Session,
+  params: Params,
+  now = Date.now(),
+): Promise<SalesViewData> {
+  const today = kstToday(now)
+  const parsed = parseSalesQuery(params, today)
+  const fallback = parseSalesQuery({}, today)
+  if (!fallback.ok) throw new Error("기본 조건을 만들지 못함")
+  const query = parsed.ok ? parsed.value : fallback.value
+  const db = s.db
+
+  const [
+    hasAny,
+    tiles,
+    filters,
+    summary,
+    trend,
+    channels,
+    ads,
+    products,
+    status,
+  ] = await Promise.all([
+    R.hasAnyData(db).catch((e: unknown) => {
+      console.error("통합 매출 데이터 유무 읽기 실패", e)
+      return null
+    }),
+    readTiles(s).catch((e: unknown) => {
+      console.error("지표 칸 읽기 실패", e)
+      return DEFAULT_TILES
+    }),
+    part(
+      "거르기",
+      Promise.all([R.brands(db), R.filterOptions(db, query)]).then(
+        ([brands, o]) => ({ brands, ...o }),
+      ),
+    ),
+    part(
+      "지표",
+      Promise.all([R.summary(db, query), R.targetProgress(db, query)]).then(
+        ([sm, tg]): SummaryView => ({
+          hasData: sm.hasData,
+          noCosts: sm.noCosts,
+          compare: sm.compare,
+          metrics: Object.fromEntries(
+            Object.entries(sm.metrics).map(([k, v]) => [k, toMetric(v)]),
+          ) as Record<TileId, MetricView>,
+          missing: sm.costs.missing,
+          cancelled: {
+            count: n(sm.cancelled.count),
+            won: n(sm.cancelled.orig),
+          },
+          targets: tg.map((t) => ({
+            metric: t.metric,
+            month: monthName(t.month),
+            target: t.metric === "roas" ? t.target : Number(t.target),
+            pct: t.pct,
+          })),
+        }),
+      ),
+    ),
+    part(
+      "추이",
+      R.trend(db, query, today).then((rows) =>
+        rows.map((r): TrendView => ({
+          label: bucketLabel(query.group, r.from, r.to),
+          range: periodTextOf(r.from, r.to),
+          sales: n(r.sales),
+          adCost: n(r.adCost),
+          provisional: r.provisional,
+          compareSales: r.compareSales === null ? null : n(r.compareSales),
+        })),
+      ),
+    ),
+    part(
+      "채널별",
+      R.channels(db, query, today).then((rows) =>
+        rows.map((r): ChannelView => ({
+          source: r.source,
+          name: r.name,
+          sales: n(r.sales),
+          orders: n(r.orders),
+          cancelled: n(r.cancelledCount),
+          status: r.status,
+          lastSuccessAt: r.lastSuccessAt ? dateTimeText(r.lastSuccessAt) : null,
+          reflected: r.reflectedThrough ? day(r.reflectedThrough) : null,
+        })),
+      ),
+    ),
+    part(
+      "매체별",
+      R.ads(db, query, today).then((rows) =>
+        rows.map((r): AdView => ({
+          source: r.source,
+          name: r.name,
+          adCost: n(r.adCost),
+          impressions: n(r.impressions),
+          clicks: n(r.clicks),
+          reportedRoas: r.reportedRoas,
+          provisional: r.provisional,
+          status: r.status,
+          lastSuccessAt: r.lastSuccessAt ? dateTimeText(r.lastSuccessAt) : null,
+          reflected: r.reflectedThrough ? day(r.reflectedThrough) : null,
+        })),
+      ),
+    ),
+    part(
+      "상품별",
+      R.products(db, query).then((rows) =>
+        rows.map((r): ProductView => ({
+          key: r.key,
+          name: r.name,
+          sales: n(r.sales),
+          orders: n(r.orders),
+          quantity: n(r.quantity),
+          cancelled: n(r.cancelledCount),
+        })),
+      ),
+    ),
+    part(
+      "수집 상태",
+      Promise.all([R.collectState(db), listChecks(s, 1)]).then(
+        ([c, checks]): StatusView => ({
+          lastSuccessAt: c.lastSuccessAt ? dateTimeText(c.lastSuccessAt) : null,
+          stale:
+            c.lastSuccessAt !== null &&
+            now - Date.parse(c.lastSuccessAt) > STALE_MS,
+          running: c.running,
+          retry: c.retry,
+          failed: c.failed,
+          checks: checks.total,
+        }),
+      ),
+    ),
+  ])
+
+  // 「○○까지 반영됨」 — 받은 적 있는 곳 가운데 가장 이른 날(다 받은 날까지만 믿을 수 있음)
+  const reflectedDays = [
+    ...(channels.ok ? channels.data : []),
+    ...(ads.ok ? ads.data : []),
+  ]
+    .map((r) => r.reflected)
+    .filter((x): x is string => x !== null)
+    .sort()
+
+  return {
+    today,
+    query,
+    queryError: parsed.ok ? null : parsed.error,
+    role: s.role,
+    hasAny,
+    periodText: periodTextOf(query.from, query.to),
+    days: daysBetween(query.from, query.to),
+    reflected: reflectedDays[0] ?? null,
+    tiles,
+    filters,
+    summary,
+    trend,
+    channels,
+    ads,
+    products,
+    status,
+  }
+}

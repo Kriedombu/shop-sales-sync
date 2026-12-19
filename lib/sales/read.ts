@@ -360,15 +360,63 @@ type AccountState = {
   failed: number
 }
 
+/**
+ * 계정마다 지금 상태 = **가장 최근 작업**의 상태(만든 시각이 늦은 것). 지난 작업을 모두 세면 한 번 끝내 실패한 곳이
+ * 뒤에 성공해도 「끝내 실패」로 남는다(2026-12-19 고침 · test/db/sales.test.mjs가 봄)
+ */
+const latestJob = Prisma.sql`LEFT JOIN LATERAL (
+      SELECT status FROM collect_job WHERE account_id = a.id ORDER BY created_at DESC, id DESC LIMIT 1
+    ) j ON TRUE`
+
 async function accountStates(db: PrismaClient, q: Q): Promise<AccountState[]> {
   return db.$queryRaw`
     SELECT a.source_code, a.watermark,
-      count(j.id) FILTER (WHERE j.status IN ('queued', 'running'))::int AS running,
-      count(j.id) FILTER (WHERE j.status = 'retry_wait')::int AS retry,
-      count(j.id) FILTER (WHERE j.status = 'failed_final')::int AS failed
-    FROM source_account a LEFT JOIN collect_job j ON j.account_id = a.id
-    WHERE ${brandIs(q)}
-    GROUP BY a.id, a.source_code, a.watermark`
+      (j.status IN ('queued', 'running'))::int AS running,
+      (j.status = 'retry_wait')::int AS retry,
+      (j.status = 'failed_final')::int AS failed
+    FROM source_account a ${latestJob}
+    WHERE ${brandIs(q)}`
+}
+
+export type CollectState = {
+  /** 모든 계정 가운데 가장 늦은 마지막 성공(ISO) — 받은 적 없으면 null */
+  lastSuccessAt: string | null
+  /** 가장 최근 작업이 그 상태인 계정 수 */
+  running: number
+  retry: number
+  failed: number
+}
+
+/** 수집 상태 요약(SC-2) — 곳 표의 상태와 같은 기준(계정마다 가장 최근 작업) · 브랜드와 상관없이 고객사 전체 */
+export async function collectState(db: PrismaClient): Promise<CollectState> {
+  const [r] = await db.$queryRaw<
+    { last: string | null; running: number; retry: number; failed: number }[]
+  >`
+    SELECT max(a.watermark->>'last_success_at') AS last,
+      count(*) FILTER (WHERE j.status IN ('queued', 'running'))::int AS running,
+      count(*) FILTER (WHERE j.status = 'retry_wait')::int AS retry,
+      count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed
+    FROM source_account a ${latestJob}`
+  return {
+    lastSuccessAt: r?.last ?? null,
+    running: r?.running ?? 0,
+    retry: r?.retry ?? 0,
+    failed: r?.failed ?? 0,
+  }
+}
+
+/** 받은 데이터가 하나라도 있는지(빈 상태) */
+export async function hasAnyData(db: PrismaClient): Promise<boolean> {
+  const [r] = await db.$queryRaw<{ any: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM daily_total) AS any`
+  return r?.any ?? false
+}
+
+/** 브랜드 고르기 칸 */
+export async function brands(
+  db: PrismaClient,
+): Promise<{ id: string; name: string }[]> {
+  return db.$queryRaw`SELECT id, name FROM brand ORDER BY id`
 }
 
 /**

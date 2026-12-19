@@ -1,0 +1,233 @@
+// SC-2 통합 매출의 상태 견본(먼저 순서 7-E · 그림 판정용) — LAYOUT_PREVIEW=1일 때만 열린다.
+// 실제 화면(app/(app)/page.tsx)과 같은 부품(SalesView · SalesLoading)에 견본 데이터를 넣는다. 숫자는 지어낸 것(실제 수집 결과 아님)
+// 주소 /layout-preview/sales?state= 기본(없음 — 성공 + 경고 · 잠정 · 목표 진도) · empty · loading · error · forbidden · many · long · nocost
+// 거절(세션 만료)은 견본이 없다 — 실제 화면이 로그인으로 넘긴다(test/e2e). 성공은 「해당 없음」(보기만 하는 화면)
+import { dateText } from "kriedombu-ui"
+import { addDays, parseSalesQuery } from "@/lib/sales/query"
+import { DEFAULT_TILES, TILE_IDS } from "@/lib/settings/rules"
+import { periodTextOf, type SalesViewData } from "@/lib/sales/view"
+import { SalesLoading, SalesView } from "@/app/(app)/sales-view"
+
+const TODAY = "2026-12-19"
+const LONG_BRAND =
+  "브랜드 A1(고객사 A 온라인 사업부 · 자사몰 외 위탁 판매 채널 묶음)"
+const LONG_PRODUCT =
+  "브랜드 A1 겨울 한정 기획 세트(보습 크림 50ml + 수분 토너 150ml + 미니 파우치 증정 · 12월 출고분)"
+
+const ok = <T,>(data: T) => ({ ok: true as const, data })
+const fail = { ok: false as const }
+
+function sample(state: string | undefined): SalesViewData {
+  const many = state === "many"
+  const long = state === "long"
+  const noCost = state === "nocost"
+  const p = parseSalesQuery(
+    many
+      ? { from: "2026-11-18", to: "2026-12-18" }
+      : { from: "2026-12-12", to: "2026-12-18" },
+    TODAY,
+  )
+  if (!p.ok) throw new Error(p.error)
+  const q = long ? { ...p.value, brand: "b1" } : p.value
+  const days = many ? 31 : 7
+  const trend = Array.from({ length: days }, (_, i) => {
+    const d = addDays(q.from, i)
+    const base = 1_180_000_000 + ((i * 37) % 11) * 31_000_000
+    return {
+      label: dateText(d, { style: "short" }),
+      range: periodTextOf(d, d),
+      sales: base,
+      adCost: Math.round(base * 0.041),
+      provisional: i === days - 1,
+      compareSales: Math.round(base * 0.93),
+    }
+  })
+  // 지표 칸 = 추이 합(견본도 화면 안 숫자끼리 맞게)
+  const sales = trend.reduce((x, r) => x + r.sales, 0)
+  const spend = trend.reduce((x, r) => x + r.adCost, 0)
+  const ratio = (n: number, d: number) => (n / d).toFixed(2)
+  const contribution = Math.round(sales * 0.19)
+  const part = (share: number) => Math.round(sales * share)
+  const err = state === "error"
+  return {
+    today: TODAY,
+    query: q,
+    queryError: null,
+    role: state === "forbidden" ? "viewer" : "admin",
+    hasAny: state !== "empty",
+    periodText: periodTextOf(q.from, q.to),
+    days,
+    reflected: "2026.12.17",
+    tiles:
+      state === "forbidden"
+        ? DEFAULT_TILES
+        : TILE_IDS.map((id) => ({ id, pinned: id === "sales" })),
+    filters: ok({
+      brands: [
+        { id: "b1", name: long ? LONG_BRAND : "브랜드 A1" },
+        { id: "b2", name: "브랜드 A2" },
+      ],
+      products: [
+        { key: "A1-01", name: "브랜드 A1 상품 01" },
+        { key: "A1-02", name: "브랜드 A1 상품 02" },
+      ],
+      campaigns: [
+        { key: "G1-01", name: "매체 G 겨울 기획" },
+        { key: "M1-08", name: "매체 M 재방문" },
+      ],
+    }),
+    summary: ok({
+      hasData: true,
+      noCosts: noCost,
+      compare: { from: addDays(q.from, -days), to: addDays(q.from, -1) },
+      metrics: {
+        sales: { value: sales, change: "8.4" },
+        ad_cost: { value: spend, change: "3.1" },
+        roas: { value: ratio(sales, spend), change: "5.1" },
+        simple_profit: { value: sales - spend, change: "8.6" },
+        net_profit: noCost
+          ? { value: null, change: null }
+          : { value: contribution - spend, change: "-2.3" },
+        contribution: noCost
+          ? { value: null, change: null }
+          : { value: contribution, change: "4.0" },
+        breakeven_roas: noCost
+          ? { value: null, change: null }
+          : { value: ratio(sales, contribution), change: "1.8" },
+        reported_roas: { value: "27.80", change: "-1.2" },
+      },
+      missing: { cogs: false, fee: false, shipping: true },
+      cancelled: { count: 41, won: 3_812_000 },
+      targets: noCost
+        ? []
+        : [
+            {
+              metric: "sales",
+              month: "12월",
+              target: 19_600_000_000,
+              pct: "86.4",
+            },
+            {
+              metric: "ad_cost",
+              month: "12월",
+              target: 820_000_000,
+              pct: "71.2",
+            },
+          ],
+    }),
+    trend: ok(trend),
+    channels: err
+      ? fail
+      : ok(
+          (
+            [
+              ["mall-c", "모의몰 C", part(0.255), 21_504, 9, "ok"],
+              [
+                "mall-l",
+                long ? `모의몰 L · ${LONG_BRAND}` : "모의몰 L",
+                part(0.166),
+                14_021,
+                4,
+                "failed",
+              ],
+              ["mall-o", "모의몰 O", part(0.231), 19_483, 11, "retry"],
+              [
+                "mall-p",
+                "모의몰 P",
+                sales - part(0.255) - part(0.166) - part(0.231),
+                29_289,
+                17,
+                "ok",
+              ],
+            ] as const
+          ).map(([source, name, sales, orders, cancelled, status]) => ({
+            source,
+            name,
+            sales,
+            orders,
+            cancelled,
+            status,
+            lastSuccessAt: "2026.12.19 오전 6:15",
+            reflected: source === "mall-o" ? "2026.12.16" : "2026.12.18",
+          })),
+        ),
+    ads: ok([
+      {
+        source: "ad-g",
+        name: "매체 G",
+        adCost: 201_402_000,
+        impressions: 4_820_114,
+        clicks: 91_402,
+        reportedRoas: "31.20",
+        provisional: true,
+        status: "ok",
+        lastSuccessAt: "2026.12.19 오전 6:15",
+        reflected: "2026.12.17",
+      },
+      {
+        source: "ad-m",
+        name: "매체 M",
+        adCost: 147_803_330,
+        impressions: 2_104_820,
+        clicks: 40_218,
+        reportedRoas: "23.10",
+        provisional: false,
+        status: "ok",
+        lastSuccessAt: "2026.12.19 오전 6:14",
+        reflected: "2026.12.18",
+      },
+    ]),
+    products: ok([
+      {
+        key: "A1-01",
+        name: long ? LONG_PRODUCT : "브랜드 A1 상품 01",
+        sales: part(0.285),
+        orders: 24_021,
+        quantity: 31_402,
+        cancelled: 12,
+      },
+      {
+        key: "A1-02",
+        name: "브랜드 A1 상품 02",
+        sales: part(0.217),
+        orders: 18_304,
+        quantity: 20_118,
+        cancelled: 9,
+      },
+      {
+        key: "A2-01",
+        name: "브랜드 A2 상품 01",
+        sales: part(0.145),
+        orders: 12_218,
+        quantity: 13_002,
+        cancelled: 6,
+      },
+      {
+        key: "none",
+        name: "",
+        sales: sales - part(0.285) - part(0.217) - part(0.145),
+        orders: 29_754,
+        quantity: 0,
+        cancelled: 14,
+      },
+    ]),
+    status: ok({
+      lastSuccessAt: "2026.12.19 오전 6:15",
+      stale: false,
+      running: 0,
+      retry: 1,
+      failed: 1,
+      checks: 2,
+    }),
+  }
+}
+
+export default async function SalesPreview({
+  searchParams,
+}: {
+  searchParams: Promise<{ state?: string }>
+}) {
+  const { state } = await searchParams
+  if (state === "loading") return <SalesLoading />
+  return <SalesView data={sample(state)} />
+}

@@ -125,6 +125,20 @@ export function comparePeriod(
   return { from: back(q.from), to: back(q.to) }
 }
 
+/** 미리 정한 기간(오늘에서 셈) — 화면의 기간 고르기 */
+export function presetsOf(today: string) {
+  const yesterday = addDays(today, -1)
+  return {
+    yesterday: { from: yesterday, to: yesterday },
+    d7: { from: addDays(yesterday, -6), to: yesterday },
+    d30: { from: addDays(yesterday, -29), to: yesterday },
+    month: {
+      from: `${yesterday.slice(0, 7)}-01`,
+      to: yesterday,
+    },
+  }
+}
+
 /** 추이 기간: 한 날을 고르면 그날까지 7일 · 여러 날이면 그 기간 */
 export function trendPeriod(q: Pick<SalesQuery, "from" | "to">) {
   return q.from === q.to

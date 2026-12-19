@@ -371,6 +371,30 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     ])
   })
 
+  it("곳의 상태는 계정마다 가장 최근 작업 — 앞서 끝내 실패했어도 뒤에 끝나면 정상 (T-62)", async () => {
+    const acc = await accountId(URL_A, "b1", "mall-l")
+    const qq = query({ from: "2026-12-01", to: "2026-12-02", brand: "b1" })
+    const job = (/** @type {string} */ status, /** @type {number} */ ago) =>
+      q(
+        URL_A,
+        `INSERT INTO collect_job (account_id, kind, dedupe_key, window_from, window_to, status, created_at)
+         VALUES ($1, 'manual', $2, now() - interval '1 day', now(), $3::job_status, now() - $4 * interval '1 minute')`,
+        [acc, `state-${status}-${ago}`, status, ago],
+      )
+    const mallL = async () =>
+      (await channels(db, qq, TODAY)).find((r) => r.source === "mall-l")?.status
+    try {
+      await job("failed_final", 30)
+      expect(await mallL()).toBe("failed")
+      await job("done", 20)
+      expect(await mallL()).toBe("ok")
+      await job("retry_wait", 10)
+      expect(await mallL()).toBe("retry")
+    } finally {
+      await q(URL_A, "DELETE FROM collect_job WHERE dedupe_key LIKE 'state-%'")
+    }
+  })
+
   it("일 · 주(월요일 시작) · 월 묶음: 기간 밖의 날은 넣지 않음 · 묶음 합 = 일별 합 (T-54)", async () => {
     const base = { from: "2026-11-29", to: "2026-12-02", compare: "none" }
     const day = await trend(db, query(base), TODAY)

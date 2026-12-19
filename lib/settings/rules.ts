@@ -22,15 +22,11 @@ export const TILE_IDS = [
 ] as const
 export type TileId = (typeof TILE_IDS)[number]
 export type Tile = { id: TileId; pinned: boolean }
-/** 담당자가 고른 적 없을 때: 원문 지표 넷 + 순이익 · 공헌이익 */
-export const DEFAULT_TILES: Tile[] = [
-  "sales",
-  "ad_cost",
-  "roas",
-  "simple_profit",
-  "net_profit",
-  "contribution",
-].map((id) => ({ id: id as TileId, pinned: false }))
+/** 담당자가 고른 적 없을 때: 여덟 칸 모두(와이어프레임 판정 D-015 「여덟 칸 한 묶음 — 1280 4 + 4」 · 여섯이면 4 + 2로 끊김) */
+export const DEFAULT_TILES: Tile[] = TILE_IDS.map((id) => ({
+  id,
+  pinned: false,
+}))
 
 export const SHIPPING_MAX_WON = 1_000_000
 export const INVITE_NAME_MAX = 40
