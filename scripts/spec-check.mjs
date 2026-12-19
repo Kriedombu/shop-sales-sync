@@ -22,6 +22,11 @@ import {
   RETRY_AFTER,
   SLOW_MS,
 } from "../lib/mock/sources.mjs"
+import {
+  FAULT_CATALOG,
+  FAULT_SOURCES,
+  FAULT_TTL_MIN,
+} from "../lib/faults/catalog.mjs"
 
 export const FILES = [
   "README.md",
@@ -302,6 +307,53 @@ export function checkMock(
   return problems
 }
 
+/**
+ * 7. 앱의 사고 스위치 표(lib/faults/catalog.mjs — 앱은 lib/mock을 가져오지 않음 · M15) ↔ 모의 서버의 정한 값
+ * @param {{ sources?: typeof MOCK_SOURCES, faults?: typeof MOCK_FAULTS, appSources?: readonly { code: string, letter: string, name: string }[], appFaults?: readonly { id: string, code: string, name: string, sources: readonly string[] }[], ttlMin?: number }} [given] 시험에서 바꿔 넣음
+ * @returns {string[]}
+ */
+export function checkFaultCatalog({
+  sources = MOCK_SOURCES,
+  faults = MOCK_FAULTS,
+  appSources = FAULT_SOURCES,
+  appFaults = FAULT_CATALOG,
+  ttlMin = FAULT_TTL_MIN,
+} = {}) {
+  /** @type {string[]} */
+  const problems = []
+  const at = "lib/faults/catalog.mjs"
+  for (const s of sources) {
+    const a = appSources.find((x) => x.code === s.code)
+    if (!a) problems.push(`${at}: 곳 ${s.code}가 없음`)
+    else if (a.letter !== s.letter || a.name !== s.display_name)
+      problems.push(`${at}: 곳 ${s.code}의 글자 · 이름이 모의 서버와 다름`)
+  }
+  for (const a of appSources)
+    if (!sources.some((s) => s.code === a.code))
+      problems.push(`${at}: 곳 ${a.code}는 모의 서버에 없음`)
+  for (const f of faults) {
+    const a = appFaults.find((x) => x.id === f.id)
+    if (!a) {
+      problems.push(`${at}: 사고 ${f.id}가 없음`)
+      continue
+    }
+    if (a.code !== f.code)
+      problems.push(`${at} ${f.id}: 코드가 ${f.code}가 아님`)
+    if ([...a.sources].sort().join() !== [...f.sources].sort().join())
+      problems.push(
+        `${at} ${f.id}: 곳 ${a.sources.join("·")} ≠ ${f.sources.join("·")}`,
+      )
+  }
+  for (const a of appFaults)
+    if (!faults.some((f) => f.id === a.id))
+      problems.push(`${at}: 사고 ${a.id}는 모의 서버에 없음`)
+  if (ttlMin * 60 !== FAULT_TTL_SEC)
+    problems.push(
+      `${at}: 저절로 꺼지는 시간 ${ttlMin}분 ≠ ${FAULT_TTL_SEC / 60}분`,
+    )
+  return problems
+}
+
 /** @param {string} dir */
 function main(dir) {
   /** @type {Record<string, string>} */
@@ -314,7 +366,11 @@ function main(dir) {
     }
     docs[f] = readFileSync(p, "utf8").normalize("NFC")
   }
-  const problems = [...checkSpec(docs), ...checkMock(docs["api.md"])]
+  const problems = [
+    ...checkSpec(docs),
+    ...checkMock(docs["api.md"]),
+    ...checkFaultCatalog(),
+  ]
   if (problems.length) {
     console.error(`문서 검사 실패: ${problems.length}곳`)
     for (const p of problems) console.error(`  ${p}`)

@@ -41,6 +41,8 @@ export const ACTION_KINDS = [
   "source.threshold",
   "source.reconnect",
   "source.connect",
+  "fault.set",
+  "fault.clear",
 ] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 
@@ -160,12 +162,12 @@ x AS (
   FROM runs
   UNION ALL
   SELECT 'action', a.id::text, a.request_id, a.occurred_at, 'action', o.display_name, 0, 0, 0, 0, 0, 0::bigint, NULL, 0,
-    NULL, a.kind, s.display_name || ' · ' || b.name, a.detail
+    NULL, a.kind, s.display_name || coalesce(' · ' || b.name, ''), a.detail
   FROM operator_action a
   JOIN operator o ON o.id = a.operator_id
   LEFT JOIN collect_job j ON j.id::text = a.detail->>'jobId'
   LEFT JOIN source_account sa ON sa.id::text = coalesce(a.detail->>'accountId', j.account_id::text)
-  LEFT JOIN source s ON s.code = sa.source_code
+  LEFT JOIN source s ON s.code = coalesce(sa.source_code, a.detail->>'source')
   LEFT JOIN brand b ON b.id = sa.brand_id
   WHERE a.kind = ANY($1::text[])
     AND a.occurred_at >= coalesce($5::timestamptz, '-infinity') AND a.occurred_at < coalesce($6::timestamptz, 'infinity')

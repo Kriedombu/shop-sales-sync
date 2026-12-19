@@ -444,7 +444,12 @@ export const COPY = {
           "source.threshold": "저절로 멈춤 기준 바꿈",
           "source.reconnect": "다시 연결",
           "source.connect": "연결 추가",
+          "fault.set": "사고 스위치",
+          "fault.clear": "사고 스위치 모두 끔",
         },
+        faultSet: (on: boolean, fault: string) =>
+          `사고 스위치 ${on ? "켬" : "끔"} · ${fault}`,
+        faultClear: (n: number) => `사고 스위치 모두 끔 · ${n}개`,
         actionText: (who: string, what: string, target: string | null) =>
           target ? `${who} — ${what} · ${target}` : `${who} — ${what}`,
         menu: {
@@ -1022,7 +1027,51 @@ export const COPY = {
     },
     faults: {
       title: "사고 스위치",
-      preparing: "사고 스위치 화면을 준비하고 있습니다.",
+      navViewer: "사고 스위치(관리자만)",
+      description:
+        "모의 서버에 일부러 문제를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 켜면 30분 뒤 저절로 꺼집니다",
+      table: "곳 × 사고 스위치",
+      source: "곳",
+      legend: "사고 번호",
+      clearAll: "모두 끄기",
+      on: "켜짐",
+      off: "꺼짐",
+      left: (min: number) => (min <= 1 ? "1분 안에 꺼짐" : `${min}분 남음`),
+      switchName: (source: string, fault: string) => `${source} — ${fault}`,
+      onCount: (n: number) => `사고 스위치 ${n}개가 켜져 있습니다`,
+      onHelp: (soonest: string) =>
+        `가장 빨리 꺼지는 시각 ${soonest} · 다 끄면 모든 화면 위의 띠가 사라집니다.`,
+      setOn: "켰습니다. 30분 뒤 저절로 꺼집니다.",
+      setOff: "껐습니다.",
+      cleared: (n: number) =>
+        n > 0 ? `켜진 스위치 ${n}개를 껐습니다.` : "켜진 스위치가 없습니다.",
+      what: (source: string, fault: string) => `${source} — ${fault}`,
+      unsupported: "이 곳에는 없는 사고입니다.",
+      error: "스위치 상태를 불러오지 못했습니다.",
+      errorHelp:
+        "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 시도하세요 — 수집 데이터는 그대로입니다.",
+      setError: "스위치를 바꾸지 못했습니다 — 모의 서버에 닿지 못했습니다.",
+      confirm: {
+        title: "켜진 사고 스위치를 모두 끌까요?",
+        body: (n: number) =>
+          `켜진 스위치 ${n}개를 바로 끕니다. 진행 중인 수집은 다음 요청부터 정상 응답을 받습니다.`,
+        action: "모두 끄기",
+        pending: "끄는 중",
+        cancel: "취소",
+      },
+      viewer: {
+        title: "관리자만 볼 수 있습니다",
+        description:
+          "사고 스위치는 모의 서버에 일부러 문제를 일으키는 시험 도구입니다. 관리자에게 부탁하세요.",
+      },
+      loading: "사고 스위치를 불러오는 중",
+      band: {
+        label: "사고 스위치 알림",
+        text: (n: number, soonest: string) =>
+          `사고 스위치 ${n}개가 켜져 있습니다 · 가장 빨리 꺼지는 시각 ${soonest}`,
+        short: (n: number) => `사고 스위치 ${n}개 켜짐`,
+        action: "사고 스위치 보기",
+      },
     },
     connections: {
       title: "연결",

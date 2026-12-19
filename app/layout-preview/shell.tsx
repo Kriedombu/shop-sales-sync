@@ -67,7 +67,9 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
         crumbs={crumbsOf(pathname)}
       >
         {/* 「확인 필요」 상태 견본(먼저 순서 6)은 실제 화면과 견주므로 3-C 견본 띠를 두지 않는다 */}
-        {pathname.startsWith(`${BASE}/collect/checks`) ? null : (
+        {/* 사고 스위치 견본(8-F)은 실제 화면처럼 띠 없이 — 실제 띠(FaultBand)는 ?state=band */}
+        {pathname.startsWith(`${BASE}/collect/checks`) ||
+        pathname.startsWith(`${BASE}/collect/faults`) ? null : (
           <Banner
             variant="strip"
             aria-label="사고 스위치"

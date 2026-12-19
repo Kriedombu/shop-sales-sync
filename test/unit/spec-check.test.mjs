@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { MOCK_FAULTS, MOCK_SOURCES } from "../../lib/mock/sources.mjs"
-import { checkMock, checkSpec, INCIDENTS } from "../../scripts/spec-check.mjs"
+import {
+  checkFaultCatalog,
+  checkMock,
+  checkSpec,
+  INCIDENTS,
+} from "../../scripts/spec-check.mjs"
+import { FAULT_CATALOG, FAULT_SOURCES } from "../../lib/faults/catalog.mjs"
 
 // 작은 견본 문서 한 벌. 시험마다 한 곳을 어긋나게 바꾼다
 function sample() {
@@ -163,5 +169,36 @@ describe("모의 서버 계약 대조", () => {
     const p = checkMock(d)
     expect(p).toContain("api.md 한눈에 ad-g: 줄이 없음")
     expect(p).toContain("api.md 사고 손잡이 F12: 줄이 없음")
+  })
+})
+
+describe("앱의 사고 스위치 표 ↔ 모의 서버(M15 — 앱은 lib/mock을 가져오지 않음)", () => {
+  const app = () => ({
+    appSources: FAULT_SOURCES.map((s) => ({ ...s })),
+    appFaults: FAULT_CATALOG.map((f) => ({ ...f, sources: [...f.sources] })),
+  })
+
+  it("지금 표와 모의 서버는 같다", () => {
+    expect(checkFaultCatalog()).toEqual([])
+  })
+
+  it("곳 · 코드 · 사고가 어긋나거나 빠지면 걸림", () => {
+    const g = app()
+    const f9 = /** @type {any} */ (g.appFaults.find((f) => f.id === "F09"))
+    f9.sources = ["P", "C"]
+    const f1 = /** @type {any} */ (g.appFaults.find((f) => f.id === "F01"))
+    f1.code = "expire"
+    g.appFaults = g.appFaults.filter((f) => f.id !== "F12")
+    g.appSources = g.appSources.filter((s) => s.code !== "ad-m")
+    const p = checkFaultCatalog({ ...g, ttlMin: 20 })
+    expect(p).toContain("lib/faults/catalog.mjs F09: 곳 P·C ≠ P")
+    expect(p).toContain(
+      "lib/faults/catalog.mjs F01: 코드가 expire_token가 아님",
+    )
+    expect(p).toContain("lib/faults/catalog.mjs: 사고 F12가 없음")
+    expect(p).toContain("lib/faults/catalog.mjs: 곳 ad-m가 없음")
+    expect(p).toContain(
+      "lib/faults/catalog.mjs: 저절로 꺼지는 시간 20분 ≠ 30분",
+    )
   })
 })

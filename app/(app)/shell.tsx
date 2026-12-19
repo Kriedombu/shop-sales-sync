@@ -1,9 +1,10 @@
 "use client"
 
 // 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 수집(수집 로그 · 연결 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
+// 켜진 사고 스위치가 있으면 본문 위 띠(SC-5) · 조회자는 사고 스위치 항목 이름에 「관리자만」
 // 알림은 화면을 만들 때 더한다(만들지 않은 화면 링크는 test/unit/internal-links.test.mjs가 막음)
 // 머리말 사용자 메뉴: 담당자 · 「고객사 X · 지원자 개인 데모」 · 로그아웃(POST /api/session/logout — 이 세션만 없앰)
-import { useRef, type ReactNode } from "react"
+import { useEffect, useState, useRef, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import {
   BarChart3,
@@ -13,29 +14,42 @@ import {
   ToggleLeft,
   Users,
 } from "lucide-react"
-import { AdminFrame, type Crumb, type SideNavGroup } from "kriedombu-ui"
+import {
+  AdminFrame,
+  Banner,
+  timeText,
+  type Crumb,
+  type SideNavGroup,
+} from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { COPY } from "@/app/copy"
 
 const S = COPY.screens
-const NAV: SideNavGroup[] = [
-  { items: [{ href: "/", label: S.sales.title, icon: <BarChart3 /> }] },
-  {
-    title: COPY.frame.navCollect,
-    items: [
-      { href: "/collect", label: S.collect.title, icon: <ListChecks /> },
-      { href: "/connections", label: S.connections.title, icon: <Cable /> },
-      { href: "/collect/faults", label: S.faults.title, icon: <ToggleLeft /> },
-    ],
-  },
-  {
-    title: COPY.frame.navSettings,
-    items: [
-      { href: "/settings/costs", label: S.costs.title, icon: <Target /> },
-      { href: "/settings/members", label: S.members.title, icon: <Users /> },
-    ],
-  },
-]
+/** 조회자는 사고 스위치 항목을 「관리자만」으로(SideNav에 흐린 항목이 없어 이름 글로 — 협업 K-8) */
+export function navOf(isViewer: boolean): SideNavGroup[] {
+  return [
+    { items: [{ href: "/", label: S.sales.title, icon: <BarChart3 /> }] },
+    {
+      title: COPY.frame.navCollect,
+      items: [
+        { href: "/collect", label: S.collect.title, icon: <ListChecks /> },
+        { href: "/connections", label: S.connections.title, icon: <Cable /> },
+        {
+          href: "/collect/faults",
+          label: isViewer ? S.faults.navViewer : S.faults.title,
+          icon: <ToggleLeft />,
+        },
+      ],
+    },
+    {
+      title: COPY.frame.navSettings,
+      items: [
+        { href: "/settings/costs", label: S.costs.title, icon: <Target /> },
+        { href: "/settings/members", label: S.members.title, icon: <Users /> },
+      ],
+    },
+  ]
+}
 
 export function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith("/settings/costs")) return [{ label: S.costs.title }]
@@ -57,13 +71,56 @@ export function crumbsOf(pathname: string): Crumb[] {
   return [{ label: S.sales.title }]
 }
 
+/** 띠의 남은 스위치를 다시 세는 간격 */
+const BAND_TICK_MS = 30_000
+
+/**
+ * 켜진 사고 스위치 띠(SC-5 — 모든 화면 위 · 켠 수 · 가장 빨리 꺼지는 시각 · 이 화면 링크). 사고 스위치 화면은 제 알림이 있어 띠를 두지 않음.
+ * 30분이 지나 저절로 꺼진 것은 화면에서 빼고 셈(레이아웃은 쪽을 옮겨도 다시 읽지 않음)
+ */
+export function FaultBand({
+  until,
+  now: serverNow,
+  pathname,
+}: {
+  until: string[]
+  now: string
+  pathname: string
+}) {
+  const [now, setNow] = useState(() => Date.parse(serverNow))
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), BAND_TICK_MS)
+    return () => clearInterval(t)
+  }, [])
+  const live = until.filter((u) => Date.parse(u) > now).sort()
+  if (live.length === 0 || pathname.startsWith("/collect/faults")) return null
+  const B = S.faults.band
+  return (
+    <Banner
+      variant="strip"
+      aria-label={B.label}
+      text={B.text(live.length, timeText(live[0]))}
+      shortText={B.short(live.length)}
+      action={{ label: B.action, href: "/collect/faults" }}
+    />
+  )
+}
+
 export default function AppShell({
   operatorName,
   tenantLabel,
+  isViewer = false,
+  faultsOn = [],
+  now,
   children,
 }: {
   operatorName: string
   tenantLabel: string
+  isViewer?: boolean
+  /** 켜진 사고 스위치마다 저절로 꺼지는 시각(ISO) */
+  faultsOn?: string[]
+  /** 서버가 읽은 시각(띠의 첫 셈 — 수화 불일치 없음) */
+  now?: string
   children: ReactNode
 }) {
   const pathname = usePathname()
@@ -72,7 +129,7 @@ export default function AppShell({
     <NextNavLocation>
       <AdminFrame
         brand={{ name: COPY.appName }}
-        nav={NAV}
+        nav={navOf(isViewer)}
         user={{
           name: operatorName,
           description: tenantLabel,
@@ -87,6 +144,9 @@ export default function AppShell({
         }}
         crumbs={crumbsOf(pathname)}
       >
+        {now && faultsOn.length > 0 ? (
+          <FaultBand until={faultsOn} now={now} pathname={pathname} />
+        ) : null}
         {children}
       </AdminFrame>
       <form ref={logout} action="/api/session/logout" method="post" hidden />

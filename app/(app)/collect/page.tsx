@@ -6,6 +6,7 @@ import { COPY } from "@/app/copy"
 import { requireSession } from "@/lib/auth/guard"
 import { checksPageOf, listChecks, type ChecksPage } from "@/lib/data/checks"
 import { getJobDetail } from "@/lib/data/job"
+import { faultOfCode } from "@/lib/faults/catalog.mjs"
 import { latestRun } from "@/lib/data/jobs"
 import {
   collectAlerts,
@@ -35,6 +36,17 @@ function tookText(ms: number) {
   return `${Math.floor(m / 60)}시간 ${m % 60}분`
 }
 
+/** 사람 행동 줄의 「무엇」 — 사고 스위치는 켬 · 끔과 사고 번호까지 */
+function actionWhat(r: Extract<RunRow, { type: "action" }>) {
+  if (r.kind === "fault.set") {
+    const f = faultOfCode(String(r.detail.fault ?? ""))
+    return T.faultSet(r.detail.on === true, f ? `${f.id} ${f.name}` : "—")
+  }
+  if (r.kind === "fault.clear")
+    return T.faultClear(Number(r.detail.cleared ?? 0))
+  return T.action[r.kind]
+}
+
 /** 서버에서 화면 글로 — 브라우저 시간대와 무관하게 같은 글 */
 function viewOf(r: RunRow): RunView {
   const at = dateTimeText(r.at)
@@ -43,7 +55,7 @@ function viewOf(r: RunRow): RunView {
       type: "action",
       id: r.id,
       at,
-      trigger: T.actionText(r.who, T.action[r.kind], r.target),
+      trigger: T.actionText(r.who, actionWhat(r), r.target),
     }
   const name = T.triggerFilter[r.trigger]
   return {
