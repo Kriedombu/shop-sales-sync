@@ -1,7 +1,7 @@
 // SC-3 수집 로그의 「확인 필요」(docs/spec/screens.md · 먼저 순서 6 결정 6-2 ①) — 판 충돌(version_conflict)과
 // 「빠졌을 수 있음」(job_event possible_gap)을 알아챈 시각이 늦은 것부터 한 쪽 20줄로 읽는다.
 // 데이터 접근 층은 고객사 인자를 받지 않고 세션의 DB만 쓴다 — 다른 고객사의 줄은 내 DB에 없다(E14)
-// 「확인함」(누가 · 언제 — REQ-46)은 먼저 순서 8
+// 「확인함」(누가 · 언제 — REQ-46 · 결정 8-1 ①): 판 충돌은 그 줄의 칸 · 빠졌을 수 있음은 그 작업의 칸(collect_job.acked_at)
 import { dateText, dateTimeText } from "kriedombu-ui"
 import type { Session } from "../auth/session-core"
 
@@ -21,6 +21,8 @@ export type CheckRow = {
   incoming: string | null
   /** 알아챈 시각 */
   at: string
+  /** 확인한 사람 · 시각(확인 전이면 null) */
+  acked: { by: string; at: string } | null
 }
 
 export type ChecksPage = { rows: CheckRow[]; total: number; page: number }
@@ -43,6 +45,8 @@ type Raw = {
     first_total?: number
     last_total?: number
   } | null
+  acked_at: Date | null
+  acked_by: string | null
 }
 
 const won = (v: string | null) =>
@@ -51,6 +55,9 @@ const won = (v: string | null) =>
 /** 화면 글(서버에서 만들어 넘김) */
 export function checkRow(r: Raw): CheckRow {
   const where = `${r.source} · ${r.brand}`
+  const acked = r.acked_at
+    ? { by: r.acked_by ?? "", at: dateTimeText(r.acked_at.toISOString()) }
+    : null
   if (r.kind === "gap") {
     const g = r.gap ?? {}
     const range =
@@ -68,6 +75,7 @@ export function checkRow(r: Raw): CheckRow {
       current: null,
       incoming: null,
       at: dateTimeText(r.at.toISOString()),
+      acked,
     }
   }
   const info =
@@ -83,6 +91,7 @@ export function checkRow(r: Raw): CheckRow {
     current: won(r.current_won),
     incoming: won(r.incoming_won),
     at: dateTimeText(r.at.toISOString()),
+    acked,
   }
 }
 
@@ -90,17 +99,20 @@ const LIST_SQL = `
 SELECT * FROM (
   SELECT 'conflict' AS kind, vc.id::text AS id, vc.detected_at AS at, s.display_name AS source, b.name AS brand,
     vc.external_id, vc.rule::text AS rule, cr.amount_won::text AS current_won, ir.amount_won::text AS incoming_won,
-    cr.revision, cr.revised_at, NULL::jsonb AS gap
+    cr.revision, cr.revised_at, NULL::jsonb AS gap, vc.acked_at, ao.display_name AS acked_by
   FROM version_conflict vc
+  LEFT JOIN operator ao ON ao.id = vc.acked_by
   JOIN raw_record cr ON cr.id = vc.current_raw_id
   JOIN raw_record ir ON ir.id = vc.incoming_raw_id
   JOIN source_account a ON a.id = vc.account_id
   JOIN source s ON s.code = a.source_code
   JOIN brand b ON b.id = a.brand_id
   UNION ALL
-  SELECT 'gap', e.id::text, e.occurred_at, s.display_name, b.name, NULL, NULL, NULL, NULL, NULL, NULL, e.detail
+  SELECT 'gap', e.id::text, e.occurred_at, s.display_name, b.name, NULL, NULL, NULL, NULL, NULL, NULL, e.detail,
+    j.acked_at, ao.display_name
   FROM job_event e
   JOIN collect_job j ON j.id = e.job_id
+  LEFT JOIN operator ao ON ao.id = j.acked_by
   JOIN source_account a ON a.id = j.account_id
   JOIN source s ON s.code = a.source_code
   JOIN brand b ON b.id = a.brand_id

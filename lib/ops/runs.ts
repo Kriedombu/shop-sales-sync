@@ -333,3 +333,41 @@ export async function ackCheck(
     })
   })
 }
+
+/**
+ * 확인함 — 「빠졌을 수 있음」 줄(결정 8-1 ① · REQ-46): 그 사건의 작업에 확인 칸(collect_job.acked_at)을 쓴다.
+ * 빠짐 사건은 끝난 작업에 붙으므로 끝내 실패의 확인(ackJob)과 같은 칸을 써도 겹치지 않는다
+ */
+export async function ackGap(
+  who: Who,
+  requestId: string,
+  input: unknown,
+): Promise<OpsResult<Ack>> {
+  const eventId = (input as { eventId?: unknown } | null)?.eventId
+  if (typeof eventId !== "string" || !/^\d{1,18}$/.test(eventId))
+    return notFound()
+  return who.db.$transaction(async (tx) => {
+    const ev: (JobRow & { job_id: string })[] = await tx.$queryRaw`
+      SELECT j.id::text, j.id::text AS job_id, j.status::text, j.lease_no, j.attempts, j.acked_at, j.acked_by
+      FROM job_event e JOIN collect_job j ON j.id = e.job_id
+      WHERE e.id = ${BigInt(eventId)} AND e.type = 'possible_gap' FOR UPDATE OF j`
+    const j = ev[0]
+    if (!j) return notFound()
+    const set: { at: Date }[] = await tx.$queryRaw`
+      UPDATE collect_job SET acked_at = clock_timestamp(), acked_by = ${who.operatorId}
+      WHERE id = ${j.job_id}::uuid AND acked_at IS NULL RETURNING acked_at AS at`
+    if (!set[0])
+      return ok({
+        ackedAt: (j.acked_at as Date).toISOString(),
+        ackedBy: j.acked_by as string,
+        already: true,
+      })
+    await jobEvent(tx, who, requestId, j, "acked", { by: who.operatorId })
+    await logAction(tx, who, requestId, "check.ack", { eventId })
+    return ok({
+      ackedAt: set[0].at.toISOString(),
+      ackedBy: who.operatorId,
+      already: false,
+    })
+  })
+}

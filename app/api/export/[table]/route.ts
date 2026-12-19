@@ -2,6 +2,7 @@
 // - 세션(없으면 401) · 고객사는 세션에서 · 조회자도 됨(읽기만)
 // - 통합 매출 표(channels · ads · daily · products)는 화면과 같은 조건 글(from · to · brand · group · vat · compare · campaign · product · status)
 // - 비용 표(costs)는 kind=fee_rate|cogs_rate|shipping_won — 비용 넣기의 꼴 그대로
+// - 수집 로그(runs)는 from · to(92일까지 · 오늘까지) · 화면 거르기(trigger · status · q) · jobs=1이면 작업마다 한 줄(결정 8-5 ①)
 // - 틀린 요청은 400 · 파일을 만들지 않고 기록도 남기지 않는다
 import { randomUUID } from "node:crypto"
 import { readSession } from "@/lib/auth/guard"
@@ -13,6 +14,8 @@ import {
   salesTable,
   type SalesTable,
 } from "@/lib/export/sales"
+import { runFilterOf } from "@/lib/data/runs"
+import { checkRange, runsTable } from "@/lib/export/runs"
 import { kstToday, parseSalesQuery, type Params } from "@/lib/sales/query"
 import { recordExport } from "@/lib/settings/write"
 
@@ -47,6 +50,25 @@ export async function GET(
     file = await costTable(s, kind)
     name = `costs-${kind}-${today}.${fmt}`
     detail = { table, format: fmt, kind, rows: file.rows.length }
+  } else if (table === "runs") {
+    const range = checkRange(
+      url.searchParams.get("from"),
+      url.searchParams.get("to"),
+      today,
+    )
+    if ("error" in range) return invalid(range.error)
+    const filter = runFilterOf(Object.fromEntries(url.searchParams))
+    const perJob = url.searchParams.get("jobs") === "1"
+    file = await runsTable(s, filter, range, perJob)
+    name = `collect-runs-${range.from}-${range.to}.${fmt}`
+    detail = {
+      table,
+      format: fmt,
+      from: range.from,
+      to: range.to,
+      jobs: perJob,
+      rows: file.rows.length,
+    }
   } else if ((SALES_TABLES as readonly string[]).includes(table)) {
     const params: Params = {}
     for (const [k, v] of url.searchParams) if (k !== "format") params[k] = v

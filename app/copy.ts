@@ -340,10 +340,201 @@ export const COPY = {
         manual: "지금 수집",
         recollect: "기간 다시 수집",
         rerun: "다시 돌리기",
+        resync: "처음부터 다시 받기",
+        file: "파일 넣기",
       },
       last: (trigger: string, at: string) => `마지막 실행: ${trigger} · ${at}`,
       none: "아직 수집한 적이 없습니다.",
+      next: (at: string) => `다음 예약 ${at} 무렵 · 하루 두 번(06시 · 18시)`,
+      nextNone: (at: string) =>
+        `아직 수집한 적이 없습니다 · 다음 예약 ${at} 무렵`,
+      skipped: (n: number) => `멈춘 연결 ${n}곳은 건너뛰었습니다.`,
       runs: "실행",
+      actions: {
+        recollect: "기간 다시 수집",
+        resync: "처음부터 다시 받기",
+        download: "내려받기",
+      },
+      viewerWhat:
+        "지금 수집 · 기간 다시 수집 · 처음부터 다시 받기 · 취소 · 다시 돌리기 · 확인함",
+      failed: {
+        title: (n: number, where: string) => `끝내 실패 ${n}건 — ${where}`,
+        auth: "인증이 여러 번 거절되어 멈췄습니다. 연결 화면에서 다시 연결한 뒤 다시 돌리세요.",
+        other:
+          "재시도를 다 쓰고 멈췄습니다. 작업 상세에서 까닭을 보고 다시 돌리세요. 확인함을 누르면 이 띠에서 빠집니다.",
+      },
+      paused: {
+        title: (n: number) =>
+          `멈춘 연결 ${n}곳 — 예약 · 지금 수집에서 건너뜁니다`,
+        description: "연결 관리에서 다시 켤 수 있습니다.",
+        link: "연결 관리로",
+      },
+      empty: {
+        title: "아직 수집한 적이 없습니다",
+        description: (n: number) =>
+          `지금 수집을 누르면 연결된 ${n}곳에서 지난 7일을 받습니다. 하루 두 번 예약도 그때부터 돕니다.`,
+      },
+      today: {
+        title: "오늘 실행",
+        summary: (n: number) =>
+          `오늘 넣은 작업 ${n.toLocaleString("ko-KR")}개를 두 시간 칸으로 셌습니다. 막대 색은 그 시간의 가장 나쁜 결과입니다.`,
+        name: "작업 수",
+        hour: (h: string) => `${h}시`,
+        error: "오늘 실행을 불러오지 못했습니다",
+        loading: "오늘 실행을 불러오는 중",
+      },
+      table: {
+        label: "실행 목록",
+        filters: "실행 거르기",
+        search: "실행 ID",
+        searchPlaceholder: "ID 앞부분 · 요청 ID",
+        pages: "실행 쪽",
+        many: (n: number) =>
+          `전체 ${n.toLocaleString("ko-KR")}건 · 최근 것부터 한 쪽 20줄`,
+        none: "고른 조건에 맞는 실행이 없습니다",
+        noneHelp: "거르기를 풀면 모든 실행을 봅니다.",
+        clear: "거르기 풀기",
+        error: "실행 목록을 불러오지 못했습니다",
+        loading: "실행 목록을 불러오는 중",
+        cols: {
+          started: "시작",
+          trigger: "계기",
+          jobs: "작업",
+          fetched: "가져옴",
+          inserted: "새로",
+          deduped: "중복",
+          retries: "재시도",
+          took: "소요",
+          state: "상태",
+          menu: "더보기",
+        },
+        triggerFilter: {
+          label: "계기",
+          all: "계기 전체",
+          cron: "예약",
+          manual: "지금 수집",
+          recollect: "기간 다시 수집",
+          resync: "처음부터 다시 받기",
+          file: "파일 넣기",
+          action: "사람 행동",
+        },
+        stateFilter: {
+          label: "상태",
+          all: "상태 전체",
+        },
+        states: {
+          running: "도는 중",
+          wait: "재시도 대기",
+          ok: "정상",
+          partial: "일부만 성공",
+          fail: "끝내 실패",
+          cancelled: "취소됨",
+          action: "사람 행동",
+        },
+        by: (trigger: string, who: string) => `${trigger} — ${who}`,
+        runningTook: (t: string) => `도는 중 · ${t}`,
+        dash: "—",
+        action: {
+          "job.rerun": "다시 돌리기",
+          "job.ack": "끝내 실패 확인함",
+          "check.ack": "확인 필요 확인함",
+          "run.cancel": "실행 취소",
+          "source.pause": "연결 멈춤",
+          "source.resume": "연결 다시 켬",
+          "source.threshold": "저절로 멈춤 기준 바꿈",
+          "source.reconnect": "다시 연결",
+          "source.connect": "연결 추가",
+        },
+        actionText: (who: string, what: string, target: string | null) =>
+          target ? `${who} — ${what} · ${target}` : `${who} — ${what}`,
+        menu: {
+          label: (at: string) => `${at} 실행`,
+          copyId: "실행 ID 복사",
+          copyLink: "링크 복사",
+          cancel: "실행 취소",
+        },
+        copied: "복사했습니다",
+        copyFailed: "복사하지 못했습니다 — 브라우저가 클립보드를 막았습니다",
+      },
+      recollect: {
+        title: "기간 다시 수집",
+        submit: "다시 수집",
+        pending: "넣는 중",
+        sources: "곳",
+        all: (n: number, paused: number) =>
+          paused > 0
+            ? `모든 연결(${n}곳 · 멈춘 곳 ${paused}곳은 건너뜀)`
+            : `모든 연결(${n}곳)`,
+        range: "기간",
+        plan: (n: number, days: number) =>
+          `고른 ${n}곳의 ${days}일을 다시 받습니다. 받은 데이터는 같은 주문을 고쳐 쓰고 두 번 넣지 않습니다.`,
+        tooLong: "한 번에 31일까지 다시 받을 수 있습니다",
+        tooLongHelp: (days: number) =>
+          `고른 기간이 ${days}일입니다. 끝일을 당기거나 두 번에 나눠 넣으세요.`,
+        badRange: "기간을 확인하세요",
+        badRangeHelp: "시작일은 끝일보다 앞이고 끝일은 오늘까지입니다.",
+        done: "기간 다시 수집을 시작했습니다",
+        doneHelp: (from: string, to: string, jobs: number) =>
+          `${from} - ${to} · 작업 ${jobs}개를 넣었습니다.`,
+      },
+      resync: {
+        title: "처음부터 다시 받을까요?",
+        action: "다시 받기",
+        pending: "넣는 중",
+        sources: "곳",
+        all: "모든 연결",
+        body: "고른 곳의 지난 60일을 처음부터 다시 받습니다. 재개 지점과 반영 기준을 버리고 첫 수집처럼 받습니다.",
+        notes: [
+          "넣은 데이터는 지우지 않고 같은 주문을 고쳐 씁니다",
+          "작업이 많아 끝날 때까지 시간이 걸립니다",
+        ],
+        running: "이미 받는 중입니다",
+        runningHelp:
+          "고른 곳은 지금 처음부터 다시 받는 중입니다. 끝난 뒤 다시 누르세요.",
+        done: "처음부터 다시 받기를 시작했습니다",
+        doneHelp: (jobs: number) =>
+          `작업 ${jobs}개를 넣었습니다. 받는 동안 숫자가 잠시 모자랄 수 있습니다.`,
+      },
+      cancel: {
+        title: "이 실행을 취소할까요?",
+        action: "실행 취소",
+        pending: "취소하는 중",
+        keep: "계속 진행",
+        notes: [
+          "받은 데이터는 그대로 둡니다",
+          "취소한 작업은 다시 돌리기로 이어 받을 수 있습니다",
+        ],
+        run: "실행",
+        open: "남은 작업",
+        openValue: (n: number) =>
+          `${n}개 — 기다리던 것은 바로 빼고, 받는 중인 것은 지금 페이지를 마친 뒤 멈춥니다`,
+        nothing: "이미 끝난 실행입니다",
+        nothingHelp: "그 사이 실행이 끝나 취소할 작업이 없습니다.",
+        done: "실행을 취소했습니다",
+        doneHelp: (cancelled: number, requested: number) =>
+          requested > 0
+            ? `기다리던 작업 ${cancelled}개를 뺐습니다. 받는 중이던 작업 ${requested}개는 지금 페이지를 마친 뒤 멈춥니다.`
+            : `기다리던 작업 ${cancelled}개를 뺐습니다.`,
+      },
+      download: {
+        title: "수집 로그 내려받기",
+        submit: "내려받기",
+        range: "기간",
+        format: "형식",
+        csv: "CSV(UTF-8 · 엑셀에서 열림)",
+        xlsx: "엑셀",
+        perJob: "작업마다 한 줄(끄면 실행 요약만)",
+        filters: "지금 고른 거르기(계기 · 상태 · ID)를 그대로 씁니다.",
+        tooLong: "한 번에 92일까지 내려받을 수 있습니다",
+        tooLongHelp: "기간을 줄이세요.",
+        done: "수집 로그를 내려받았습니다",
+      },
+      dialogError: {
+        title: "보내지 못했습니다",
+        detail:
+          "서버에 닿지 못했습니다. 잠시 뒤 다시 시도하세요. 넣은 값은 그대로 있습니다.",
+      },
+      cancelText: "취소",
       checks: {
         title: "확인 필요",
         label: "확인 필요 목록",
@@ -356,7 +547,14 @@ export const COPY = {
         error: "확인 필요 목록을 불러오지 못했습니다",
         errorHelp: "잠시 뒤 다시 시도하세요. 다른 칸은 그대로 볼 수 있습니다.",
         none: "—",
+        unchecked: (n: number) => `확인 전 ${n}줄`,
+        notAcked: "확인 전",
+        ack: "확인함",
+        ackLabel: (where: string) => `${where} 줄 확인함`,
+        acked: (by: string, at: string) => `${by} · ${at}`,
+        ackFailed: "확인을 남기지 못했습니다. 잠시 뒤 다시 누르세요.",
         cols: {
+          ack: "확인",
           where: "곳",
           external: "외부 ID",
           what: "무엇",
@@ -624,6 +822,10 @@ export const COPY = {
       title: "사고 스위치",
       preparing: "사고 스위치 화면을 준비하고 있습니다.",
     },
+    connections: {
+      title: "연결",
+      preparing: "연결 관리 화면을 준비하고 있습니다.",
+    },
   },
   error: {
     origin: "다른 곳에서 보낸 요청이라 처리하지 않았습니다.",
@@ -635,6 +837,8 @@ export const COPY = {
       "이 초대 링크는 쓸 수 없습니다. 관리자에게 새 링크를 받으세요.",
     invalid: "입력을 확인하세요.",
     notFound: "찾을 수 없습니다.",
+    allPaused:
+      "고른 연결이 모두 멈춰 있어 수집하지 않았습니다. 연결 설정에서 다시 켜세요.",
   },
 } as const
 

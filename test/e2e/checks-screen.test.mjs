@@ -1,4 +1,5 @@
 // 먼저 순서 6 판정 표 V19(plan a6-plan.md · T-20 · T-42 일부) — 수집 로그의 「확인 필요」 칸
+// + 먼저 순서 8(8-D) 실행 목록 상태 견본(/layout-preview/collect/runs?state=) — 같은 판정 셋 · 줄 수 · 조회자 비활성
 // 실제 수집(모의 서버 사고)으로 판 충돌 · 「빠졌을 수 있음」을 만들고 고객사 A로 보면 두 줄이 보이고 고객사 B에는 0줄.
 // 상태 견본(/layout-preview/collect/checks?state=)과 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0.
 // CHECKS_SHOTS=<폴더>를 주면 같은 화면을 그림으로 남긴다(그림 판정 — 시안 B와 나란히)
@@ -175,6 +176,48 @@ async function shown(page, state) {
   }
 }
 
+const RUN_STATES = [
+  "",
+  "empty",
+  "loading",
+  "error",
+  "many",
+  "long",
+  "forbidden",
+]
+
+/** 실행 목록 견본이 그 상태로 그려졌는지 */
+async function runsShown(
+  /** @type {import("puppeteer").Page} */ page,
+  /** @type {string} */ state,
+) {
+  const text = await page.evaluate(() => document.body.innerText)
+  const rows =
+    (await page.$$eval('[aria-label="실행 목록"] tbody tr', (t) => t.length)) ||
+    0
+  const expectOf = /** @type {Record<string, () => boolean>} */ ({
+    "": () =>
+      rows === 7 &&
+      text.includes("끝내 실패 1건") &&
+      text.includes("멈춘 연결 1곳") &&
+      text.includes("사람 행동"),
+    empty: () => text.includes("아직 수집한 적이 없습니다"),
+    loading: () => text.includes("실행"),
+    error: () =>
+      text.includes("실행 목록을 불러오지 못했습니다") &&
+      text.includes("오늘 실행을 불러오지 못했습니다"),
+    many: () => rows === 20 && text.includes("전체 47건"),
+    long: () => rows === 7 && text.includes("다시 받기 요청 건"),
+    forbidden: () => text.includes("관리자만 할 수 있습니다"),
+  })
+  return {
+    title:
+      (await page.$eval("h1", (e) => e.textContent?.trim())) === "수집 로그",
+    notError: !text.includes("잠시 문제가 생겼습니다"),
+    state: expectOf[state](),
+  }
+}
+
 /** 「확인 필요」 표의 줄(칸 글) */
 const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
   page.$$eval('[aria-label="확인 필요 목록"] tbody tr', (trs) =>
@@ -248,7 +291,8 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
       await login(b, "B")
       await b.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
       expect(await rowsOf(b)).toEqual([])
-      expect(await b.content()).toContain("확인할 것이 없습니다")
+      // B는 수집한 적이 없다 — 시안 B의 「빈」 상태(쪽 전체 안내 · 먼저 순서 8). A의 줄은 0
+      expect(await b.content()).toContain("아직 수집한 적이 없습니다")
     },
   )
 
@@ -299,6 +343,72 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
           'nav[aria-label="확인 필요 쪽"] a[href="/collect?checks=2"]',
         ),
       ).toBeTruthy()
+    },
+  )
+  it(
+    "실행 목록 상태 견본(기본 · 빈 · 로딩 · 오류 · 많음 · 긴 문자열 · 조회자) × 3폭 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0",
+    { timeout: 300000 },
+    async () => {
+      const page = await fresh()
+      const out = []
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS)
+          for (const state of RUN_STATES) {
+            await frame(page, width, scheme)
+            await page.goto(
+              `${srv.base}/layout-preview/collect/runs${state ? `?state=${state}` : ""}`,
+              { waitUntil: "networkidle0" },
+            )
+            expect(
+              await runsShown(page, state),
+              `${state} ${width} ${scheme}`,
+            ).toEqual({ title: true, notError: true, state: true })
+            out.push({ state, width, scheme, ...(await judge(page)) })
+            if (SHOTS)
+              await page.screenshot({
+                path: join(
+                  SHOTS,
+                  `runs-${state || "default"}-${scheme}-${width}.png`,
+                ),
+                fullPage: true,
+              })
+          }
+      expect(out).toHaveLength(
+        SCHEMES.length * WIDTHS.length * RUN_STATES.length,
+      )
+      expect(
+        out.filter((r) => r.overflow || r.axe.length || r.render.length),
+      ).toEqual([])
+      // 조회자: 바꾸는 동작은 비활성 · 내려받기는 그대로 · 「지금 수집」 주요 단추 없음.
+      // 머리 보조 동작은 둘까지 보이고 나머지는 「더보기」 메뉴(kriedombu-ui 머리 규칙 — 시안 B와 같은 순서)
+      await frame(page, 1280, "light")
+      await page.goto(
+        `${srv.base}/layout-preview/collect/runs?state=forbidden`,
+        {
+          waitUntil: "networkidle0",
+        },
+      )
+      const visible = await page.$$eval("main button", (bs) =>
+        bs.map((b) => ({ t: b.textContent?.trim(), off: b.disabled })),
+      )
+      for (const t of ["지금 수집", "기간 다시 수집"])
+        expect(visible.find((b) => b.t === t)?.off, t).toBe(true)
+      for (const b of await page.$$("main button"))
+        if ((await b.evaluate((x) => x.textContent?.trim())) === "더보기") {
+          await b.click()
+          break
+        }
+      await page.waitForSelector('[role="menuitem"]')
+      const items = await page.$$eval('[role="menuitem"]', (ms) =>
+        ms.map((m) => ({
+          t: m.textContent?.trim(),
+          off: m.getAttribute("aria-disabled") === "true",
+        })),
+      )
+      expect(items).toEqual([
+        { t: "처음부터 다시 받기", off: true },
+        { t: "내려받기", off: false },
+      ])
     },
   )
 })

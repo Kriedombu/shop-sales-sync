@@ -1,0 +1,284 @@
+"use client"
+// SC-3 실행 목록 — 시안 B의 「실행」 칸(평면 칸 · 표 flush) + 거르기 한 줄(ID · 계기 · 상태 — 주소에 남음) · 쪽 넘김(A3 · 20줄)
+// 열: 시작 · 계기(사람 행동 줄은 누가 — 무엇 · 곳) · 작업 · 가져옴 · 새로 · 중복 · 재시도 · 소요(REQ-45) · 상태(REQ-44) · 더보기
+// 더보기(⋯): ID 복사 · 링크 복사(REQ-41) · 실행 취소(돌고 있는 실행 · 관리자 — SC-3.3 · 오른쪽 끝)
+import { usePathname, useRouter } from "next/navigation"
+import {
+  ButtonLink,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  FilterBar,
+  FilterPick,
+  Pagination,
+  RowMenu,
+  SearchField,
+  SectionHead,
+  Skeleton,
+  SkeletonGroup,
+  Stack,
+  StatusBadge,
+  type Column,
+  type StatusTone,
+} from "kriedombu-ui"
+import { COPY } from "@/app/copy"
+import {
+  RUN_STATES,
+  RUN_TRIGGERS,
+  runSearch,
+  type RunFilter,
+  type RunState,
+} from "@/lib/data/runs"
+import type { RunsView, RunView } from "./collect-view"
+
+const C = COPY.screens.collect
+const T = C.table
+
+const TONE: Record<RunState | "action", StatusTone> = {
+  running: "info",
+  wait: "warning",
+  ok: "success",
+  partial: "warning",
+  fail: "danger",
+  cancelled: "neutral",
+  action: "neutral",
+}
+
+const badge = (s: RunState | "action") => (
+  <StatusBadge tone={TONE[s]}>{T.states[s]}</StatusBadge>
+)
+/** 상태 열의 fit — 가장 긴 배지에 맞춘다 */
+const STATE_FIT = ([...RUN_STATES, "action"] as const).map((s) => (
+  <StatusBadge key={s} tone={TONE[s]}>
+    {T.states[s]}
+  </StatusBadge>
+))
+
+const num = (
+  r: RunView,
+  k: "jobs" | "fetched" | "inserted" | "deduped" | "retries",
+) => (r.type === "run" ? r[k].toLocaleString("ko-KR") : T.dash)
+
+export function RunsBlock({
+  runs,
+  filter,
+  viewer,
+  onCancel,
+  onCopied,
+}: {
+  runs: RunsView | { error: true }
+  filter: RunFilter
+  viewer: boolean
+  onCancel: (run: RunView) => void
+  onCopied: (ok: boolean) => void
+}) {
+  const router = useRouter()
+  const path = usePathname()
+  const go = (f: Partial<RunFilter>) =>
+    router.push(`${path}${runSearch({ ...filter, page: 1, ...f })}`, {
+      scroll: false,
+    })
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      onCopied(true)
+    } catch {
+      onCopied(false)
+    }
+  }
+
+  const cols: Column<RunView>[] = [
+    {
+      id: "started",
+      label: T.cols.started,
+      cell: (r) => r.at,
+      isRowHeader: true,
+      isNowrap: true,
+    },
+    { id: "trigger", label: T.cols.trigger, cell: (r) => r.trigger },
+    {
+      id: "jobs",
+      label: T.cols.jobs,
+      cell: (r) => num(r, "jobs"),
+      isNumeric: true,
+    },
+    {
+      id: "fetched",
+      label: T.cols.fetched,
+      cell: (r) => num(r, "fetched"),
+      isNumeric: true,
+    },
+    {
+      id: "inserted",
+      label: T.cols.inserted,
+      cell: (r) => num(r, "inserted"),
+      isNumeric: true,
+    },
+    {
+      id: "deduped",
+      label: T.cols.deduped,
+      cell: (r) => num(r, "deduped"),
+      isNumeric: true,
+    },
+    {
+      id: "retries",
+      label: T.cols.retries,
+      cell: (r) => num(r, "retries"),
+      isNumeric: true,
+    },
+    {
+      id: "took",
+      label: T.cols.took,
+      cell: (r) => (r.type === "run" ? r.took : T.dash),
+      isNowrap: true,
+    },
+    {
+      id: "state",
+      label: T.cols.state,
+      cell: (r) => badge(r.type === "run" ? r.state : "action"),
+      fit: STATE_FIT,
+    },
+    {
+      id: "menu",
+      label: T.cols.menu,
+      pin: "end",
+      cell: (r) =>
+        r.type === "run" ? (
+          <RowMenu
+            label={T.menu.label(r.at)}
+            items={[
+              { id: "copy-id", label: T.menu.copyId },
+              { id: "copy-link", label: T.menu.copyLink },
+              ...(r.open > 0
+                ? [
+                    {
+                      id: "cancel",
+                      label: T.menu.cancel,
+                      isDanger: true,
+                      isDisabled: viewer,
+                    },
+                  ]
+                : []),
+            ]}
+            onAction={(id) => {
+              if (id === "copy-id") void copy(r.id)
+              else if (id === "copy-link")
+                void copy(
+                  `${window.location.origin}/collect${runSearch({ q: r.id })}`,
+                )
+              else if (id === "cancel" && !viewer) onCancel(r)
+            }}
+          />
+        ) : null,
+    },
+  ]
+
+  const filtered =
+    filter.trigger !== "all" || filter.status !== "all" || filter.q !== ""
+
+  return (
+    <Stack gap="item">
+      <SectionHead
+        title={C.runs}
+        description={
+          "error" in runs || runs.total <= 20 ? undefined : T.many(runs.total)
+        }
+      />
+      <FilterBar label={T.filters}>
+        <SearchField
+          label={T.search}
+          placeholder={T.searchPlaceholder}
+          value={filter.q}
+          onSearch={(q) => go({ q: q.trim() })}
+        />
+        <FilterPick
+          label={T.triggerFilter.label}
+          clearable={false}
+          value={filter.trigger}
+          onChange={(v) =>
+            go({ trigger: (v ?? "all") as RunFilter["trigger"] })
+          }
+          options={[
+            { value: "all", label: T.triggerFilter.all },
+            ...RUN_TRIGGERS.map((t) => ({
+              value: t,
+              label: T.triggerFilter[t],
+            })),
+          ]}
+        />
+        <FilterPick
+          label={T.stateFilter.label}
+          clearable={false}
+          value={filter.status}
+          onChange={(v) => go({ status: (v ?? "all") as RunFilter["status"] })}
+          options={[
+            { value: "all", label: T.stateFilter.all },
+            ...RUN_STATES.map((s) => ({ value: s, label: T.states[s] })),
+          ]}
+        />
+      </FilterBar>
+      {"error" in runs ? (
+        <ErrorState
+          variant="block"
+          title={T.error}
+          description={COPY.screens.settings.errorHelp}
+          onRetry={() => router.refresh()}
+          live
+        />
+      ) : runs.total === 0 ? (
+        <EmptyState
+          title={T.none}
+          description={filtered ? T.noneHelp : undefined}
+          level={3}
+          {...(filtered
+            ? {
+                actions: (
+                  <ButtonLink href={path} variant="secondary">
+                    {T.clear}
+                  </ButtonLink>
+                ),
+              }
+            : {})}
+        />
+      ) : (
+        <>
+          <DataTable
+            label={T.label}
+            variant="flush"
+            columns={cols}
+            rows={runs.rows /* 실행 ID(uuid)와 행동 ID(수)는 겹치지 않는다 */}
+            minWidth={880}
+          />
+          <Pagination
+            page={runs.page}
+            size={20}
+            total={runs.total}
+            hrefFor={(n) => `${path}${runSearch({ ...filter, page: n })}`}
+            label={T.pages}
+          />
+        </>
+      )}
+    </Stack>
+  )
+}
+
+/** 로딩(loading.tsx) — 오늘 실행 · 실행 목록의 뼈대(SkeletonGroup: 읽는 글 하나 · 조각은 장식 — ChecksLoading과 같은 까닭으로 표 isLoading은 쓰지 않음) */
+export function RunsLoading() {
+  return (
+    <>
+      <Stack gap="item">
+        <SectionHead title={C.today.title} />
+        <SkeletonGroup label={C.today.loading}>
+          <Skeleton shape="box" />
+        </SkeletonGroup>
+      </Stack>
+      <Stack gap="item">
+        <SectionHead title={C.runs} />
+        <SkeletonGroup label={T.loading}>
+          <Skeleton lines={5} />
+        </SkeletonGroup>
+      </Stack>
+    </>
+  )
+}

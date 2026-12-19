@@ -2,8 +2,12 @@
 // SC-3 수집 로그의 「확인 필요」 칸 — 고른 시안 B(app/design/sian/screens/collect.tsx의 그 칸: 평면 칸 · 표 flush)
 // 판 충돌 줄: 곳 · 외부 ID · 판 정보 · 지금 판과 새 판의 금액 · 알아챈 시각 / 빠졌을 수 있음 줄: 기간 · 첫 · 끝 건수
 // 상태: 빈(확인할 것 없음) · 로딩(loading.tsx) · 오류(이 칸만 다시 시도) · 많음(한 쪽 20줄 · 쪽 넘김) · 긴 문자열(말줄임 + 툴팁)
+// 확인함(REQ-46 · 결정 8-1 ①): 줄마다 「확인함」 단추 → 누가 · 언제. 조회자는 「확인 전」 글만(바꾸는 동작 없음)
 import { useRouter } from "next/navigation"
+import { useState, useTransition } from "react"
 import {
+  Alert,
+  Button,
   CellText,
   DataTable,
   EmptyState,
@@ -17,8 +21,15 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import type { CheckRow, ChecksPage } from "@/lib/data/checks"
+import { ack } from "./actions"
 
 const C = COPY.screens.collect.checks
+
+/** 줄 ID(conflict-<uuid> · gap-<사건 번호>) → 확인함 입력 */
+const ackInput = (id: string) =>
+  id.startsWith("conflict-")
+    ? { conflictId: id.slice("conflict-".length) }
+    : { eventId: id.slice("gap-".length) }
 
 const CHECK_COLS: Column<CheckRow>[] = [
   {
@@ -60,20 +71,63 @@ const CHECK_COLS: Column<CheckRow>[] = [
   { id: "at", label: C.cols.at, cell: (r) => r.at, isNowrap: true },
 ]
 
-const CHECKS_MIN_WIDTH = 760
+const CHECKS_MIN_WIDTH = 900
 
 export function ChecksBlock({
   checks,
   hrefFor,
+  viewer,
+  unchecked,
 }: {
   checks: ChecksPage | { error: true }
   hrefFor: (page: number) => string
+  viewer: boolean
+  /** 확인하지 않은 줄 수(모든 쪽) */
+  unchecked: number
 }) {
   const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [, start] = useTransition()
+  const press = (id: string) => {
+    setBusy(id)
+    setFailed(false)
+    start(async () => {
+      const r = await ack(ackInput(id))
+      setBusy(null)
+      if (!r.ok) return setFailed(true)
+      router.refresh()
+    })
+  }
+  const ackCol: Column<CheckRow> = {
+    id: "ack",
+    label: C.cols.ack,
+    isNowrap: true,
+    cell: (r) =>
+      r.acked ? (
+        C.acked(r.acked.by, r.acked.at)
+      ) : viewer ? (
+        C.notAcked
+      ) : (
+        <Button
+          size="xs"
+          variant="secondary"
+          isPending={busy === r.id}
+          aria-label={C.ackLabel(r.where)}
+          onPress={() => press(r.id)}
+        >
+          {C.ack}
+        </Button>
+      ),
+  }
   const head = (
     <SectionHead
       title={C.title}
-      description={"error" in checks || checks.total === 0 ? undefined : C.kept}
+      description={
+        "error" in checks || checks.total === 0
+          ? undefined
+          : `${C.unchecked(unchecked)} · ${C.kept}`
+      }
     />
   )
   if ("error" in checks)
@@ -99,10 +153,13 @@ export function ChecksBlock({
   return (
     <Stack gap="item">
       {head}
+      {failed ? (
+        <Alert live="status" tone="danger" title={C.ackFailed} />
+      ) : null}
       <DataTable
         label={C.label}
         variant="flush"
-        columns={CHECK_COLS}
+        columns={[...CHECK_COLS, ackCol]}
         rows={checks.rows}
         minWidth={CHECKS_MIN_WIDTH}
       />

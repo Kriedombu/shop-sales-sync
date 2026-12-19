@@ -9,9 +9,15 @@ export async function getJob(s: Pick<Session, "db">, id: string) {
   return s.db.collect_job.findUnique({ where: { id } })
 }
 
-/** 수집 화면 머리가 이름을 아는 실행 종류. 먼저 순서 8의 resync · file은 그 화면 단계(8-D)에서 이름표와 함께 더한다 —
- *  지금 앱에는 그 실행을 만드는 버튼이 없다(Server Actions는 화면 단계에서 연결) */
-const HEAD_KINDS = ["cron", "manual", "recollect", "rerun"] as const
+/** 수집 화면 머리가 이름을 아는 실행 종류(trigger_kind 전부 — 이름표는 app/copy.ts screens.collect.trigger) */
+const HEAD_KINDS = [
+  "cron",
+  "manual",
+  "recollect",
+  "rerun",
+  "resync",
+  "file",
+] as const
 
 export type RunSummary = {
   kind: (typeof HEAD_KINDS)[number]

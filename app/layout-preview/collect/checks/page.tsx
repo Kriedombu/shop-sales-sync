@@ -23,6 +23,8 @@ const conflict = (
   revision: 2,
   revised_at: null,
   gap: null,
+  acked_at: null,
+  acked_by: null,
   ...o,
 })
 const gap = (id: number, source: string, brand: string): Raw => ({
@@ -43,6 +45,8 @@ const gap = (id: number, source: string, brand: string): Raw => ({
     first_total: 412,
     last_total: 382,
   },
+  acked_at: null,
+  acked_by: null,
 })
 
 const BASE: Raw[] = [
@@ -69,6 +73,8 @@ const BASE: Raw[] = [
     current_won: "432600",
     incoming_won: "495500",
     revision: 3,
+    acked_at: new Date("2026-12-18T23:40:00Z"),
+    acked_by: "김운영",
   }),
 ]
 
@@ -124,6 +130,45 @@ export default async function ChecksPreview({
   if (state === "loading") return <Loading />
   return (
     <CollectView
+      viewer={false}
+      today="2026-12-19"
+      next={dateTimeText("2026-12-19T09:00:00Z")}
+      alerts={{
+        failed: { count: 0, where: null, error: null },
+        paused: 0,
+        sources: [
+          { value: "mall_p", label: "모의몰 P" },
+          { value: "media_m", label: "매체 M" },
+        ],
+        unchecked: 3,
+      }}
+      filter={{ page: 1, trigger: "all", status: "all", q: "" }}
+      runs={{
+        rows: [
+          {
+            type: "run",
+            id: "6f1c2a40-0000-4000-8000-000000000001",
+            at: dateTimeText("2026-12-18T21:00:04Z"),
+            trigger: "예약",
+            jobs: 12,
+            fetched: 12040,
+            inserted: 11982,
+            deduped: 58,
+            retries: 0,
+            took: "3분 12초",
+            state: "ok",
+            open: 0,
+          },
+        ],
+        total: 1,
+        page: 1,
+        filter: { page: 1, trigger: "all", status: "all", q: "" },
+      }}
+      hours={Array.from({ length: 12 }, (_, i) => ({
+        hour: String(i * 2).padStart(2, "0"),
+        jobs: i === 3 ? 12 : 0,
+        tone: i === 3 ? ("success" as const) : null,
+      }))}
       active={0}
       checks={pageOf(state)}
       last={{

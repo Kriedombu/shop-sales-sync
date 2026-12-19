@@ -1,15 +1,73 @@
-// SC-3 수집 로그(docs/spec/screens.md). 머리(「지금 수집」 · 진행)는 먼저 순서 5 · 「확인 필요」는 먼저 순서 6
-// · 실행 목록 · 상세 본문은 먼저 순서 8
+// SC-3 수집 로그(docs/spec/screens.md · 시안 B app/design/sian/screens/collect.tsx · 먼저 순서 8)
+// 머리(다음 예약 · 지금 수집 · 기간 다시 수집 · 처음부터 다시 받기 · 내려받기) → 경고 띠(끝내 실패 · 멈춘 연결) →
+// 오늘 실행 막대 → 실행 목록(거르기 · 사람 행동 줄 · 쪽 넘김) → 확인 필요. 칸마다 따로 읽어 못 읽은 칸만 다시 시도
 import { dateTimeText } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import { requireSession } from "@/lib/auth/guard"
 import { checksPageOf, listChecks, type ChecksPage } from "@/lib/data/checks"
 import { latestRun } from "@/lib/data/jobs"
-import { CollectView } from "./collect-view"
+import {
+  collectAlerts,
+  listRuns,
+  nextSchedule,
+  runFilterOf,
+  todayHours,
+  type RunRow,
+} from "@/lib/data/runs"
+import { kstToday } from "@/lib/sales/query"
+import { CollectView, type RunView } from "./collect-view"
 
 export const dynamic = "force-dynamic"
-// 「지금 수집」 Server Action이 이 경로에서 돈다 — after() 처리도 같은 함수 한도(300초) 안
+// 「지금 수집」 · 다시 수집 Server Action이 이 경로에서 돈다 — after() 처리도 같은 함수 한도(300초) 안
 export const maxDuration = 300
+
+const T = COPY.screens.collect.table
+
+/** 소요 시간 글 — 3분 12초 · 41초 · 1시간 4분 */
+function tookText(ms: number) {
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}초`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}분 ${s % 60}초`
+  return `${Math.floor(m / 60)}시간 ${m % 60}분`
+}
+
+/** 서버에서 화면 글로 — 브라우저 시간대와 무관하게 같은 글 */
+function viewOf(r: RunRow): RunView {
+  const at = dateTimeText(r.at)
+  if (r.type === "action")
+    return {
+      type: "action",
+      id: r.id,
+      at,
+      trigger: T.actionText(r.who, T.action[r.kind], r.target),
+    }
+  const name = T.triggerFilter[r.trigger]
+  return {
+    type: "run",
+    id: r.id,
+    at,
+    trigger: r.who ? T.by(name, r.who) : name,
+    jobs: r.jobs,
+    fetched: r.fetched,
+    inserted: r.inserted,
+    deduped: r.deduped,
+    retries: r.retries,
+    took:
+      r.state === "running" || r.state === "wait"
+        ? T.runningTook(tookText(r.tookMs))
+        : tookText(r.tookMs),
+    state: r.state,
+    open: r.open,
+  }
+}
+
+const failSoft =
+  (what: string) =>
+  (e: unknown): { error: true } => {
+    console.error(`${what} 읽기 실패`, e)
+    return { error: true }
+  }
 
 export default async function CollectPage({
   searchParams,
@@ -17,18 +75,33 @@ export default async function CollectPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const s = await requireSession("/collect")
-  const page = checksPageOf((await searchParams).checks)
-  const [{ last, active }, checks] = await Promise.all([
+  const sp = await searchParams
+  const filter = runFilterOf(sp)
+  const page = checksPageOf(sp.checks)
+  const [{ last, active }, alerts, runs, hours, checks] = await Promise.all([
     latestRun(s),
+    collectAlerts(s),
+    listRuns(s, filter).catch(failSoft("실행 목록")),
+    todayHours(s).catch(failSoft("오늘 실행")),
     // 「확인 필요」를 못 읽어도 머리는 보인다(이 칸만 다시 시도)
-    listChecks(s, page).catch((e: unknown): { error: true } => {
-      console.error("확인 필요 읽기 실패", e)
-      return { error: true }
-    }) as Promise<ChecksPage | { error: true }>,
+    listChecks(s, page).catch(failSoft("확인 필요")) as Promise<
+      ChecksPage | { error: true }
+    >,
   ])
   return (
     <CollectView
+      viewer={s.role === "viewer"}
+      today={kstToday()}
+      next={dateTimeText(nextSchedule())}
       active={active}
+      alerts={alerts}
+      filter={filter}
+      runs={
+        "error" in runs
+          ? runs
+          : { ...runs, rows: runs.rows.map(viewOf), filter: runs.filter }
+      }
+      hours={hours}
       checks={checks}
       last={
         last && {
