@@ -42,11 +42,12 @@ import {
   type Column,
   type StatTile,
 } from "kriedombu-ui"
-import { COPY } from "@/app/copy"
+import { COPY, sourceName } from "@/app/copy"
 import {
   MAX_DAYS,
   comparePeriod,
   presetsOf,
+  SALES_TABLES,
   ratio2,
   toSearch,
   type SalesQuery,
@@ -64,6 +65,7 @@ import type {
   TrendView,
 } from "@/lib/sales/view"
 import type { TileId } from "@/lib/settings/rules"
+import { download, exportHref, savePng } from "./export-actions"
 import { TilePicker } from "./tile-picker"
 
 const C = COPY.screens.sales
@@ -142,10 +144,6 @@ const STATE_FIT = (Object.keys(STATE_TONE) as SourceState[]).map((s) => (
   <StateBadge key={s} s={s} />
 ))
 const Provisional = () => <StatusBadge tone="info">{C.provisional}</StatusBadge>
-
-/** 곳 이름 + 바꿀 수 없는 기준(시안 B 「모의몰 O(정산일 기준)」) */
-const sourceName = (r: { source: string; name: string }) =>
-  C.sourceNote[r.source] ? `${r.name}(${C.sourceNote[r.source]})` : r.name
 
 const MONEY: readonly TileId[] = [
   "sales",
@@ -553,6 +551,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
   const today = data.today
   const [picking, setPicking] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [pngFailed, setPngFailed] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
 
   const href = (patch: Partial<SalesQuery>) =>
@@ -737,6 +736,14 @@ export function SalesView({ data }: { data: SalesViewData }) {
       />
     ) : null
   const notices = [
+    pngFailed ? (
+      <Alert
+        key="png"
+        tone="danger"
+        title={C.export.pngFailed}
+        description={C.export.pngFailedHelp}
+      />
+    ) : null,
     data.queryError ? (
       <Alert
         key="q"
@@ -782,7 +789,45 @@ export function SalesView({ data }: { data: SalesViewData }) {
         ? `${data.periodText}(${C.days(data.days)}) · ${brandName} · ${C.noData}`
         : description,
   }
+  const X = C.export
+  const tableItems = (format: "csv" | "xlsx", name: string) =>
+    SALES_TABLES.map((t) => ({
+      id: `${format}:${t}`,
+      label: X.item(X.tables[t], name),
+    }))
+  // 내보내기(시안 B 머리 보조 동작 첫째 · REQ-21) — 표마다 CSV · 엑셀, 화면 전체 PDF · 그림
+  const exportAction = {
+    label: X.open,
+    menu: [
+      { id: "csv", label: X.csv, items: tableItems("csv", "CSV") },
+      { id: "xlsx", label: X.xlsx, items: tableItems("xlsx", "엑셀") },
+      {
+        id: "screen",
+        label: X.screen,
+        items: [
+          { id: "pdf", label: X.pdf },
+          { id: "png", label: X.png },
+        ],
+      },
+    ],
+    onAction: (id: string) => {
+      setPngFailed(false)
+      if (id === "pdf") return window.print()
+      if (id === "png") {
+        void savePng(`sales-${q.from}-${q.to}.png`).then((ok) =>
+          setPngFailed(!ok),
+        )
+        return
+      }
+      const [format, table] = id.split(":") as [
+        "csv" | "xlsx",
+        (typeof SALES_TABLES)[number],
+      ]
+      download(exportHref(table, format, q, today))
+    },
+  }
   const actions = [
+    exportAction,
     {
       label: C.pick.open,
       onPress: (o: HTMLElement | null) => {
@@ -952,10 +997,12 @@ export function SalesView({ data }: { data: SalesViewData }) {
             label={C.channels.label}
             variant="flush"
             columns={chCols(today)}
-            rows={withId(
-              [...rows].sort((a, b) => b.sales - a.sales),
-              (r) => r.source,
-            )}
+            rows={
+              withId(
+                rows,
+                (r) => r.source,
+              ) /* 순서는 읽기 층(byLargest — 파일과 같음) */
+            }
             minWidth={760}
           />
         ))}
@@ -966,10 +1013,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
             label={C.ads.label}
             variant="flush"
             columns={adCols(today)}
-            rows={withId(
-              [...rows].sort((a, b) => b.adCost - a.adCost),
-              (r) => r.source,
-            )}
+            rows={withId(rows, (r) => r.source)}
             minWidth={820}
           />
         ))}

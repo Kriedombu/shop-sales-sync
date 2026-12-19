@@ -13,7 +13,7 @@ const enc = (/** @type {string} */ s) => new TextEncoder().encode(s)
 describe("CSV", () => {
   it("BOM · 따옴표 · 따옴표 안 쉼표 · CRLF · 빈 줄은 건너뛰되 줄 번호는 셈", async () => {
     const csv =
-      '﻿적용 시작일,대상,값,바꾼 사람\r\n2026-12-01,모의몰 P,10.5%,"가, 나"\r\n\r\n2026-12-01,"모의몰 ""C""","1,000원",\r\n'
+      '\uFEFF적용 시작일,대상,값,바꾼 사람\r\n2026-12-01,모의몰 P,10.5%,"가, 나"\r\n\r\n2026-12-01,"모의몰 ""C""","1,000원",\r\n'
     expect(await readCostSheet("costs.csv", enc(csv))).toEqual({
       ok: true,
       lines: [

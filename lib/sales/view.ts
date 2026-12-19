@@ -7,6 +7,7 @@ import { listChecks } from "../data/checks"
 import { DEFAULT_TILES, type Tile, type TileId } from "../settings/rules"
 import { readTiles } from "../settings/write"
 import {
+  byLargest,
   daysBetween,
   kstToday,
   parseSalesQuery,
@@ -63,6 +64,9 @@ export type SummaryView = {
 }
 
 export type TrendView = {
+  /** 묶음의 ISO 날짜 범위(내보내기 파일 · 시험) */
+  from: string
+  to: string
   /** 그래프 축 글(「12.11」 · 「12.08 주」 · 「12.01 - 12.17」) */
   label: string
   /** 그 묶음의 날짜 범위 글(툴팁 · 표) */
@@ -184,6 +188,79 @@ const toMetric = (m: R.Metric): MetricView => ({
 
 const STALE_MS = 24 * 3600_000
 
+type Db = Session["db"]
+/** 표의 시각 — 「12.18 오후 6:03」(다른 해면 연도 · 시안 B 표 꼴) */
+const whenOf = (today: string) => (t: string | null) =>
+  t ? dateTimeText(t, { style: "short", today }) : null
+
+// 표 넷 — 화면(loadSales)과 내보내기(lib/export/sales.ts)가 같은 함수로 숫자를 만든다(파일 숫자 = 화면 숫자 · T-53)
+export const tableTrend = (db: Db, query: SalesQuery, today: string) =>
+  R.trend(db, query, today).then((rows) =>
+    rows.map((r): TrendView => ({
+      from: r.from,
+      to: r.to,
+      label: bucketLabel(query.group, r.from, r.to, today),
+      range:
+        r.from === r.to
+          ? dateText(r.from, { style: "short", today })
+          : dateRangeText(r.from, r.to, { style: "short", today }),
+      sales: n(r.sales),
+      adCost: n(r.adCost),
+      provisional: r.provisional,
+      compareSales: r.compareSales === null ? null : n(r.compareSales),
+    })),
+  )
+
+export const tableChannels = (db: Db, query: SalesQuery, today: string) => {
+  const when = whenOf(today)
+  return R.channels(db, query, today).then((rows) =>
+    byLargest(
+      rows.map((r): ChannelView => ({
+        source: r.source,
+        name: r.name,
+        sales: n(r.sales),
+        orders: n(r.orders),
+        status: r.status,
+        lastSuccessAt: when(r.lastSuccessAt),
+        reflected: r.reflectedThrough,
+      })),
+      (r) => r.sales,
+    ),
+  )
+}
+
+export const tableAds = (db: Db, query: SalesQuery, today: string) => {
+  const when = whenOf(today)
+  return R.ads(db, query, today).then((rows) =>
+    byLargest(
+      rows.map((r): AdView => ({
+        source: r.source,
+        name: r.name,
+        adCost: n(r.adCost),
+        impressions: n(r.impressions),
+        clicks: n(r.clicks),
+        reportedRoas: r.reportedRoas,
+        provisional: r.provisional,
+        status: r.status,
+        lastSuccessAt: when(r.lastSuccessAt),
+        reflected: r.reflectedThrough,
+      })),
+      (r) => r.adCost,
+    ),
+  )
+}
+
+export const tableProducts = (db: Db, query: SalesQuery) =>
+  R.products(db, query).then((rows) =>
+    rows.map((r): ProductView => ({
+      key: r.key,
+      name: r.name,
+      sales: n(r.sales),
+      orders: n(r.orders),
+      quantity: n(r.quantity),
+    })),
+  )
+
 /** 화면 값 한 벌 — 칸마다 따로 읽어 하나가 실패해도 다른 칸은 보인다 */
 export async function loadSales(
   s: Session,
@@ -196,9 +273,6 @@ export async function loadSales(
   if (!fallback.ok) throw new Error("기본 조건을 만들지 못함")
   const query = parsed.ok ? parsed.value : fallback.value
   const db = s.db
-  /** 표의 시각 — 「12.18 오후 6:03」(다른 해면 연도 · 시안 B 표 꼴) */
-  const when = (t: string | null) =>
-    t ? dateTimeText(t, { style: "short", today }) : null
 
   const [
     hasAny,
@@ -250,65 +324,10 @@ export async function loadSales(
         }),
       ),
     ),
-    part(
-      "추이",
-      R.trend(db, query, today).then((rows) =>
-        rows.map((r): TrendView => ({
-          label: bucketLabel(query.group, r.from, r.to, today),
-          range:
-            r.from === r.to
-              ? dateText(r.from, { style: "short", today })
-              : dateRangeText(r.from, r.to, { style: "short", today }),
-          sales: n(r.sales),
-          adCost: n(r.adCost),
-          provisional: r.provisional,
-          compareSales: r.compareSales === null ? null : n(r.compareSales),
-        })),
-      ),
-    ),
-    part(
-      "채널별",
-      R.channels(db, query, today).then((rows) =>
-        rows.map((r): ChannelView => ({
-          source: r.source,
-          name: r.name,
-          sales: n(r.sales),
-          orders: n(r.orders),
-          status: r.status,
-          lastSuccessAt: when(r.lastSuccessAt),
-          reflected: r.reflectedThrough,
-        })),
-      ),
-    ),
-    part(
-      "매체별",
-      R.ads(db, query, today).then((rows) =>
-        rows.map((r): AdView => ({
-          source: r.source,
-          name: r.name,
-          adCost: n(r.adCost),
-          impressions: n(r.impressions),
-          clicks: n(r.clicks),
-          reportedRoas: r.reportedRoas,
-          provisional: r.provisional,
-          status: r.status,
-          lastSuccessAt: when(r.lastSuccessAt),
-          reflected: r.reflectedThrough,
-        })),
-      ),
-    ),
-    part(
-      "상품별",
-      R.products(db, query).then((rows) =>
-        rows.map((r): ProductView => ({
-          key: r.key,
-          name: r.name,
-          sales: n(r.sales),
-          orders: n(r.orders),
-          quantity: n(r.quantity),
-        })),
-      ),
-    ),
+    part("추이", tableTrend(db, query, today)),
+    part("채널별", tableChannels(db, query, today)),
+    part("매체별", tableAds(db, query, today)),
+    part("상품별", tableProducts(db, query)),
     part(
       "수집 상태",
       Promise.all([R.collectState(db), listChecks(s, 1)]).then(

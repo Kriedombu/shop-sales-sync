@@ -3,7 +3,7 @@
 // 주소 /layout-preview/sales?state= 기본(없음 — 성공 + 경고 · 잠정 · 목표 진도) · empty · loading · error · forbidden · many · long · nocost
 // 거절(세션 만료)은 견본이 없다 — 실제 화면이 로그인으로 넘긴다(test/e2e). 성공은 「해당 없음」(보기만 하는 화면)
 import { dateText } from "kriedombu-ui"
-import { addDays, parseSalesQuery } from "@/lib/sales/query"
+import { addDays, byLargest, parseSalesQuery } from "@/lib/sales/query"
 import { DEFAULT_TILES } from "@/lib/settings/rules"
 import { periodTextOf, type SalesViewData } from "@/lib/sales/view"
 import { SalesLoading, SalesView } from "@/app/(app)/sales-view"
@@ -34,6 +34,8 @@ function sample(state: string | undefined): SalesViewData {
     const d = addDays(q.from, i)
     const base = 1_180_000_000 + ((i * 37) % 11) * 31_000_000
     return {
+      from: d,
+      to: d,
       label: dateText(d, { style: "short", today: TODAY }),
       range: dateText(d, { style: "short", today: TODAY }),
       sales: base,
@@ -121,67 +123,76 @@ function sample(state: string | undefined): SalesViewData {
     channels: err
       ? fail
       : ok(
-          (
-            [
-              ["mall-c", "모의몰 C", part(0.255), 21_504, "ok"],
+          // 줄 순서는 실제 읽기 층과 같은 byLargest(매출 큰 순)
+          byLargest(
+            (
               [
-                "mall-l",
-                long ? `모의몰 L · ${LONG_BRAND}` : "모의몰 L",
-                part(0.166),
-                14_021,
-                "failed",
-              ],
-              ["mall-o", "모의몰 O", part(0.231), 19_483, "retry"],
-              [
-                "mall-p",
-                "모의몰 P",
-                sales - part(0.255) - part(0.166) - part(0.231),
-                29_289,
-                "ok",
-              ],
-            ] as const
-          ).map(([source, name, sales, orders, status]) => ({
-            source,
-            name,
-            sales,
-            orders,
-            status,
-            lastSuccessAt:
-              source === "mall-l" ? "12.15 오후 6:09" : "12.19 오전 6:15",
-            reflected:
-              source === "mall-o"
-                ? "2026-12-16"
-                : source === "mall-l"
-                  ? "2026-12-15"
-                  : "2026-12-18",
-          })),
+                ["mall-c", "모의몰 C", part(0.255), 21_504, "ok"],
+                [
+                  "mall-l",
+                  long ? `모의몰 L · ${LONG_BRAND}` : "모의몰 L",
+                  part(0.166),
+                  14_021,
+                  "failed",
+                ],
+                ["mall-o", "모의몰 O", part(0.231), 19_483, "retry"],
+                [
+                  "mall-p",
+                  "모의몰 P",
+                  sales - part(0.255) - part(0.166) - part(0.231),
+                  29_289,
+                  "ok",
+                ],
+              ] as const
+            ).map(([source, name, sales, orders, status]) => ({
+              source,
+              name,
+              sales,
+              orders,
+              status,
+              lastSuccessAt:
+                source === "mall-l" ? "12.15 오후 6:09" : "12.19 오전 6:15",
+              reflected:
+                source === "mall-o"
+                  ? "2026-12-16"
+                  : source === "mall-l"
+                    ? "2026-12-15"
+                    : "2026-12-18",
+            })),
+            (r) => r.sales,
+          ),
         ),
-    ads: ok([
-      {
-        source: "ad-g",
-        name: "매체 G",
-        adCost: 201_402_000,
-        impressions: 4_820_114,
-        clicks: 91_402,
-        reportedRoas: "31.20",
-        provisional: true,
-        status: "ok",
-        lastSuccessAt: "12.19 오전 6:15",
-        reflected: "2026-12-17",
-      },
-      {
-        source: "ad-m",
-        name: "매체 M",
-        adCost: 147_803_330,
-        impressions: 2_104_820,
-        clicks: 40_218,
-        reportedRoas: "23.10",
-        provisional: false,
-        status: "ok",
-        lastSuccessAt: "12.19 오전 6:14",
-        reflected: "2026-12-18",
-      },
-    ]),
+    ads: ok(
+      byLargest(
+        [
+          {
+            source: "ad-g",
+            name: "매체 G",
+            adCost: 201_402_000,
+            impressions: 4_820_114,
+            clicks: 91_402,
+            reportedRoas: "31.20",
+            provisional: true,
+            status: "ok",
+            lastSuccessAt: "12.19 오전 6:15",
+            reflected: "2026-12-17",
+          },
+          {
+            source: "ad-m",
+            name: "매체 M",
+            adCost: 147_803_330,
+            impressions: 2_104_820,
+            clicks: 40_218,
+            reportedRoas: "23.10",
+            provisional: false,
+            status: "ok",
+            lastSuccessAt: "12.19 오전 6:14",
+            reflected: "2026-12-18",
+          },
+        ],
+        (r) => r.adCost,
+      ),
+    ),
     products: ok([
       {
         key: "A1-01",

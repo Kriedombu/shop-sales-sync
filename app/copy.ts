@@ -189,6 +189,23 @@ export const COPY = {
         title: "질문하기",
         body: "숫자에 대해 묻고 근거 숫자 · 기간 · 쓴 지표와 함께 답을 받는 자리입니다. 뒤 순서 12에서 만듭니다.",
       },
+      export: {
+        open: "내보내기",
+        csv: "표 — CSV",
+        xlsx: "표 — 엑셀",
+        screen: "화면 전체",
+        pdf: "PDF — 인쇄 창에서 「PDF로 저장」",
+        png: "그림(PNG)",
+        tables: {
+          channels: "채널별",
+          ads: "매체별",
+          daily: "일 · 주 · 월",
+          products: "상품별",
+        },
+        item: (table: string, format: string) => `${table} ${format}`,
+        pngFailed: "그림을 만들지 못했습니다",
+        pngFailedHelp: "잠시 뒤 다시 시도하거나 PDF로 내보내세요.",
+      },
       chart: {
         title: "매출 추이",
         series: "매출",
@@ -416,6 +433,9 @@ export const COPY = {
         label: (tab: string) => `${tab} 엑셀 · CSV로 넣기`,
         acceptLabel: "CSV · 엑셀(.xlsx)",
         help: "첫 줄 머리: 대상 · 값 · 적용 시작일(YYYY-MM-DD) — 내보낸 파일 꼴 그대로 넣을 수 있습니다.",
+        export: "내보내기",
+        exportLabel: (tab: string) => `${tab} 내보내기`,
+        exportItem: (format: string) => `${format}로 내려받기`,
         pending: "파일을 읽고 넣는 중…",
         done: (n: number) => `파일에서 ${n}줄을 넣었습니다.`,
         failed: "파일을 넣지 못했습니다 — 하나도 넣지 않았습니다",
@@ -617,3 +637,9 @@ export const COPY = {
     notFound: "찾을 수 없습니다.",
   },
 } as const
+
+/** 곳 이름 + 바꿀 수 없는 기준(시안 B 「모의몰 O(정산일 기준)」) — 화면 표와 내보낸 파일이 같은 글(T-53) */
+export const sourceName = (r: { source: string; name: string }) => {
+  const note = COPY.screens.sales.sourceNote[r.source]
+  return note ? `${r.name}(${note})` : r.name
+}

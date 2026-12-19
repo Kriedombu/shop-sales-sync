@@ -51,6 +51,17 @@ async function logAction(
     VALUES (${who.operatorId}, clock_timestamp(), ${requestId}, ${kind}, ${JSON.stringify(detail)}::jsonb)`
 }
 
+/** 내보내기 한 번 — 사람 행동 기록 `export` 한 줄(REQ-46 · docs/spec/api.md 「내보내기 주소」). 조회자도 한다(읽기만) */
+export async function recordExport(
+  who: Who,
+  requestId: string,
+  detail: Record<string, unknown>,
+) {
+  await who.db.$transaction((tx) =>
+    logAction(tx, who, requestId, "export", detail),
+  )
+}
+
 /** 비용 한 줄을 넣거나(같은 종류 · 대상 · 적용 시작일이면) 고친다. 대상: 수수료율은 판매 곳 · 원가율 · 배송비는 브랜드 */
 export async function setCost(
   who: Who,

@@ -135,7 +135,7 @@ describe("S7 비용 · 목표(SC-7 · T-50 · T-63 · W7-2)", () => {
       const good = join(TMP, "cogs.csv")
       await writeFile(
         good,
-        "﻿대상,값,적용 시작일\r\n브랜드 A1,35,2026-12-01\r\nb2,42%,2026-12-01\r\n",
+        "\uFEFF대상,값,적용 시작일\r\n브랜드 A1,35,2026-12-01\r\nb2,42%,2026-12-01\r\n",
       )
       const input = await page.waitForSelector(
         '[data-slot="file-button"] input[type="file"], input[type="file"]',

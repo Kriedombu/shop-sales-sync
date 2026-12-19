@@ -17,6 +17,7 @@ import {
   EmptyState,
   FileButton,
   Field,
+  Menu,
   FilterBar,
   FormSection,
   FormFrame,
@@ -35,6 +36,7 @@ import {
   type EditableRow,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { download } from "../../export-actions"
 import {
   HISTORY_PAGE,
   type CostKind,
@@ -322,18 +324,37 @@ function CostTabView({
         title={k.title}
         description={`${C.tableDescription} ${C.file.help}`}
         action={
-          <FileButton
-            aria-label={C.file.label(k.tab)}
-            buttonLabel={C.file.button}
-            variant="secondary"
-            accept=".csv,.xlsx"
-            acceptLabel={C.file.acceptLabel}
-            maxSize={900_000}
-            isDisabled={viewer}
-            isPending={importing}
-            pendingText={C.file.pending}
-            onFilesChange={upload}
-          />
+          <ButtonGroup>
+            {/* 내보내기 — 넣기와 같은 꼴(머리 「대상 · 값 · 적용 시작일」 · 모든 줄). 조회자도 함(REQ-47) */}
+            <Menu
+              label={C.file.exportLabel(k.tab)}
+              trigger={<Button variant="secondary">{C.file.export}</Button>}
+              sections={[
+                {
+                  id: "format",
+                  items: [
+                    { id: "csv", label: C.file.exportItem("CSV") },
+                    { id: "xlsx", label: C.file.exportItem("엑셀") },
+                  ],
+                },
+              ]}
+              onAction={(format) =>
+                download(`/api/export/costs?kind=${kind}&format=${format}`)
+              }
+            />
+            <FileButton
+              aria-label={C.file.label(k.tab)}
+              buttonLabel={C.file.button}
+              variant="secondary"
+              accept=".csv,.xlsx"
+              acceptLabel={C.file.acceptLabel}
+              maxSize={900_000}
+              isDisabled={viewer}
+              isPending={importing}
+              pendingText={C.file.pending}
+              onFilesChange={upload}
+            />
+          </ButtonGroup>
         }
       >
         {sheet}

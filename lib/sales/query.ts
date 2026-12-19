@@ -7,6 +7,13 @@ export const COMPARES = ["prev", "yoy", "none"] as const
 export const GROUPS = ["day", "week", "month"] as const
 export const VATS = ["incl", "excl"] as const
 export const STATUSES = ["normal", "cancelled"] as const
+/** 내보내기 표(docs/spec/api.md 「내보내기 주소」) — 화면의 표 넷과 같은 이름 */
+export const SALES_TABLES = ["channels", "ads", "daily", "products"] as const
+export type SalesTable = (typeof SALES_TABLES)[number]
+/** 표 줄 순서 — 채널별은 매출 큰 순 · 매체별은 광고비 큰 순(같으면 들어온 순서 = 곳 코드 순 · 시안 B).
+ *  화면 · 파일 · 상태 견본이 모두 이 함수로(T-53 파일 숫자 = 화면 숫자) */
+export const byLargest = <T>(rows: readonly T[], v: (r: T) => number) =>
+  [...rows].sort((a, b) => v(b) - v(a))
 
 export type SalesQuery = {
   from: string

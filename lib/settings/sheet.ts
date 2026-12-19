@@ -30,7 +30,7 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = []
   let cell = ""
   let quoted = false
-  const s = text.replace(/^﻿/, "")
+  const s = text.replace(/^\uFEFF/, "")
   for (let i = 0; i < s.length; i++) {
     const ch = s[i]
     if (quoted) {
@@ -66,7 +66,10 @@ const text = (c: Cell) =>
       : c.toISOString().slice(0, 10)
     : c === null || c === undefined
       ? ""
-      : String(c).trim()
+      : unguard(String(c).trim())
+
+/** 내보내기가 식 막기로 붙인 앞 '를 뗀다(lib/export/file.ts safeText — '= '+ '- '@ 꼴만) */
+const unguard = (s: string) => (/^'[=+\-@]/.test(s) ? s.slice(1) : s)
 
 /** 값 칸: 숫자 칸은 그대로 · 글이면 「%」 · 「원」 · 천 단위 쉼표를 떼고 숫자로(안 되면 글 그대로 → 쓰기 층이 format) */
 function valueOf(c: Cell): number | string {
