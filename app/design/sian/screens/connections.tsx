@@ -2,7 +2,8 @@
 
 // 시안 SC-6 연결 목록 · 상세 — 구조는 와이어프레임(app/design/wire/connections/*) 그대로
 // 목록: 제목 줄(연결 추가 · 파일 올리기) → 검색 · 거르기 → 연결 표(상태 배지 · 마지막 · 다음 수집)
-// 상세: 머리(이름 · 소스 → 목적지 · 상태 배지 · 지금 수집 · 멈추기 · 다시 연결) → 밑줄 탭(P10-1) 개요 · 기록 · 설정
+// 상세: 머리(이름 · 소스 → 목적지 · 상태 배지 · 지금 수집 · 멈추기 · 다시 연결) → 밑줄 탭(P10-1) 개요 · 수집 기록 · 설정
+// 수집 기록 · 설정 탭 내용은 W8(SC-6.3 · SC-6.4 — w8-connections.tsx)
 // 상태 8종(?state=)은 SC-2 · SC-3과 같은 원칙(빈 → 첫 동작 하나 · 거절 → 「찾을 수 없습니다」 · 오류 → 그 칸만 다시 시도
 // · 권한 없음 → 바꾸는 동작 비활성 + 까닭 · 많음 → 한 쪽 20줄 · 긴 문자열 → 표 칸 한 줄 자름)
 import { useSearchParams } from "next/navigation"
@@ -11,7 +12,6 @@ import {
   Bars,
   ButtonLink,
   DataTable,
-  DetailList,
   DetailPage,
   EmptyState,
   FilterPick,
@@ -33,12 +33,10 @@ import {
   CONNECTIONS_TOTAL,
   HOURS,
   LONG,
-  RUNS,
-  RUNS_20,
-  RUNS_TOTAL,
   type State,
 } from "../data"
 import type { ViewState } from "../states"
+import { ConnHistory, ConnSettings } from "./w8-connections"
 import {
   Block,
   Cut,
@@ -52,7 +50,6 @@ import {
 } from "./parts"
 
 type Cn = Omit<(typeof CONNECTIONS)[number], "state"> & { state: State }
-type Run = Omit<(typeof RUNS)[number], "state"> & { state: State }
 
 export function ConnectionsScreen({
   base,
@@ -213,40 +210,24 @@ export function ConnectionDetailScreen({
   base,
   table,
   state,
+  tab: fixedTab,
+  done,
 }: {
   base: string
   table: "card" | "flush"
   state: ViewState
+  /** W8 — 탭마다 따로 찍는 주소(/connections/detail/history · /settings) */
+  tab?: "overview" | "history" | "settings"
+  /** W8 창 · 서랍의 성공 — 창이 닫힌 뒤 이 쪽 위에 보일 알림(없으면 이 쪽의 성공) */
+  done?: { title: string; description: string }
 }) {
   const B = `${base}/connections/detail`
-  const tab = useSearchParams()?.get("tab") ?? null
+  const queryTab = useSearchParams()?.get("tab") ?? null
+  const tab = fixedTab ?? queryTab
   const viewer = state === "forbidden"
   const empty = state === "empty"
   const many = state === "many"
   const long = state === "long"
-  const runCols: Column<Run>[] = [
-    {
-      id: "started",
-      label: "시작",
-      cell: (r) => r.started,
-      isRowHeader: true,
-      isNowrap: true,
-    },
-    {
-      id: "trigger",
-      label: "계기",
-      cell: (r) => <Cut max="12rem">{r.trigger}</Cut>,
-    },
-    { id: "fetched", label: "가져옴", cell: (r) => r.fetched, isNumeric: true },
-    { id: "inserted", label: "새로", cell: (r) => r.inserted, isNumeric: true },
-    { id: "took", label: "소요", cell: (r) => r.took, isNowrap: true },
-    {
-      id: "state",
-      label: "상태",
-      cell: (r) => <StateBadge state={r.state} />,
-      fit: STATE_FIT,
-    },
-  ]
 
   if (state === "rejected")
     return (
@@ -357,6 +338,12 @@ export function ConnectionDetailScreen({
       notice={
         viewer ? (
           <ViewerNotice what="지금 수집 · 멈추기 · 다시 연결" />
+        ) : state === "success" && done ? (
+          <Alert
+            tone="success"
+            title={done.title}
+            description={done.description}
+          />
         ) : state === "success" ? (
           <Alert
             tone="success"
@@ -385,53 +372,13 @@ export function ConnectionDetailScreen({
             { id: "overview", label: "개요", content: overview },
             {
               id: "history",
-              label: "기록",
-              content: (
-                <Stack gap="card">
-                  <DataTable
-                    label="이 연결의 실행"
-                    variant={table}
-                    columns={runCols}
-                    rows={many ? RUNS_20 : empty ? [] : RUNS}
-                    empty={
-                      <EmptyState
-                        variant="line"
-                        title="아직 끝난 실행이 없습니다"
-                      />
-                    }
-                    minWidth={600}
-                  />
-                  {many ? (
-                    <Pagination
-                      page={1}
-                      size={20}
-                      total={RUNS_TOTAL}
-                      hrefFor={(p) => `${B}?state=many&page=${p}`}
-                      label="실행 쪽"
-                    />
-                  ) : null}
-                </Stack>
-              ),
+              label: "수집 기록",
+              content: <ConnHistory base={base} table={table} state={state} />,
             },
             {
               id: "settings",
               label: "설정",
-              content: (
-                <DetailList
-                  items={[
-                    {
-                      label: "자격 증명",
-                      value: "API 키 •••• 4F2A(12월 1일 넣음)",
-                    },
-                    { label: "주기", value: "하루 두 번 — 06시 · 18시" },
-                    { label: "저절로 멈춤", value: "연속 3번 실패하면 멈춤" },
-                    {
-                      label: "처음부터 다시 받기",
-                      value: "지난 90일을 다시 받습니다",
-                    },
-                  ]}
-                />
-              ),
+              content: <ConnSettings base={base} table={table} state={state} />,
             },
           ]}
         />

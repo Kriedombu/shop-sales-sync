@@ -5,6 +5,7 @@
 //   → .shots/sian-states/{시안}-{화면}-{상태}-{폭}.png(상태 8종 — 커밋하지 않음 · 판정 아티팩트에 씀)
 // `pnpm palette:shots`(인자 palette)는 ⑤ 팔레트 후보 /design/palette/{p1,p1-dark,…}/*를 같은 검사로 찍는다
 //   → docs/palette/{팔레트}-{화면}-{폭}.png · results.json · measure.json · .shots/palette-states/(상태 8종은 1280만 — 색은 폭으로 바뀌지 않고 배치는 ④에서 3폭으로 판정함)
+// `pnpm sian:w8:shots`(인자 w8)는 먼저 순서 8의 W8 시안(단계 범위 남은 18개 + 연결 상세 탭 줄)을 같은 방식으로 → docs/sian-w8/ · .shots/sian-w8-states/
 // `pnpm sian:w7:shots`(인자 w7)는 먼저 순서 7의 W7 시안(SC-7 · SC-9 · SC-1 — 시안 B · 팔레트 2 밝음 · 어두움)을 찍는다
 //   → docs/sian-w7/{팔레트}-{화면}-{폭}.png · results.json · .shots/sian-w7-states/(상태 8종은 밝음만 · 3폭 — 배치를 판정하므로)
 //   앞 회차에 판정받은 docs/sian · docs/palette는 건드리지 않는다
@@ -19,12 +20,17 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const KIND = /** @type {"sian" | "palette" | "w7" | "login"} */ (
-  ["palette", "w7", "login"].includes(process.argv[2] ?? "")
+const KIND = /** @type {"sian" | "palette" | "w7" | "w8" | "login"} */ (
+  ["palette", "w7", "w8", "login"].includes(process.argv[2] ?? "")
     ? process.argv[2]
     : "sian"
 )
-const DIR = KIND === "w7" ? "sian-w7" : KIND === "login" ? "sian-login" : KIND
+const DIR =
+  KIND === "w7" || KIND === "w8"
+    ? `sian-${KIND}`
+    : KIND === "login"
+      ? "sian-login"
+      : KIND
 const OUT = join(ROOT, `docs/${DIR}`)
 const STATES_OUT = join(ROOT, `.shots/${DIR}-states`)
 const PORT = 3192
@@ -33,14 +39,14 @@ const WIDTHS = [360, 768, 1280]
 const SIANS =
   KIND === "palette"
     ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
-    : KIND === "w7" || KIND === "login"
+    : KIND === "w7" || KIND === "w8" || KIND === "login"
       ? ["p2", "p2-dark"]
       : ["a", "b", "c"]
 const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
 /** 상태 8종을 찍는 폭 — 팔레트는 색만 견주므로 1280 하나 · W7은 배치를 판정하므로 3폭(밝음만) */
 const STATE_WIDTHS = KIND === "palette" ? [1280] : WIDTHS
 /** 상태 8종을 찍는 시안 · 팔레트 */
-const STATE_SIANS = KIND === "w7" ? ["p2"] : SIANS
+const STATE_SIANS = KIND === "w7" || KIND === "w8" ? ["p2"] : SIANS
 const STATES = [
   "empty",
   "loading",
@@ -54,7 +60,7 @@ const STATES = [
 /** 한 번에 여는 탭 수 — 스팀덱 WSL 메모리 7.8GiB · 브라우저 동시 3이 안전(STEAMDECK.md §2) */
 const CONCURRENCY = 3
 
-/** @typedef {{ id: string, path: string, wire?: string, login?: boolean, noStates?: boolean, firstView?: boolean }} Screen */
+/** @typedef {{ id: string, path: string, wire?: string, login?: boolean, bare?: boolean, noStates?: boolean, firstView?: boolean }} Screen */
 
 /** @type {Screen[]} */
 const W7_SCREENS = [
@@ -75,6 +81,101 @@ const W7_SCREENS = [
   // 로그인은 앱 셸 밖(/design/palette/login/{팔레트}) · 상태 8종 없음(명세 SC-1)
   { id: "sc1-login", path: "", login: true, noStates: true },
   { id: "sc1-login-grouped", path: "/grouped", login: true, noStates: true },
+]
+
+/** 먼저 순서 8의 W8 시안 — 단계 범위의 남은 부분 18개(창 · 서랍은 첫 화면만 · 셸 밖 둘은 /design/palette/bare/{팔레트}) */
+/** @type {Screen[]} */
+const W8_SCREENS = [
+  {
+    id: "sc1-invite",
+    path: "/invite",
+    bare: true,
+    wire: "/design/wire/invite",
+  },
+  { id: "sc2-ask", path: "/ask", firstView: true, wire: "/design/wire/ask" },
+  {
+    id: "sc2-tiles",
+    path: "/tiles",
+    firstView: true,
+    wire: "/design/wire/tiles",
+  },
+  {
+    id: "sc3-recollect",
+    path: "/collect/recollect",
+    firstView: true,
+    wire: "/design/wire/collect/recollect",
+  },
+  {
+    id: "sc3-resync",
+    path: "/collect/resync",
+    firstView: true,
+    wire: "/design/wire/collect/resync",
+  },
+  {
+    id: "sc3-cancel",
+    path: "/collect/cancel",
+    firstView: true,
+    wire: "/design/wire/collect/cancel",
+  },
+  {
+    id: "sc3-download",
+    path: "/collect/download",
+    firstView: true,
+    wire: "/design/wire/collect/download",
+  },
+  {
+    id: "sc4-events",
+    path: "/collect/job/events",
+    wire: "/design/wire/collect/job/events",
+  },
+  { id: "sc5-faults", path: "/faults", wire: "/design/wire/faults" },
+  {
+    id: "sc6-add",
+    path: "/connections/new",
+    wire: "/design/wire/connections/new",
+  },
+  {
+    id: "sc6-add-credentials",
+    path: "/connections/new/credentials",
+    wire: "/design/wire/connections/new/credentials",
+  },
+  {
+    id: "sc6-connection",
+    path: "/connections/detail",
+    wire: "/design/wire/connections/detail",
+  },
+  {
+    id: "sc6-history",
+    path: "/connections/detail/history",
+    wire: "/design/wire/connections/detail/history",
+  },
+  {
+    id: "sc6-settings",
+    path: "/connections/detail/settings",
+    wire: "/design/wire/connections/detail/settings",
+  },
+  {
+    id: "sc6-upload",
+    path: "/connections/file/upload",
+    wire: "/design/wire/connections/file/upload",
+  },
+  {
+    id: "sc6-manual",
+    path: "/connections/file/manual",
+    wire: "/design/wire/connections/file/manual",
+  },
+  {
+    id: "sc8-settings",
+    path: "/notifications",
+    wire: "/design/wire/notifications",
+  },
+  { id: "sc8-inbox", path: "/alerts", wire: "/design/wire/alerts" },
+  {
+    id: "sc8-mock-inbox",
+    path: "/mock-inbox",
+    bare: true,
+    wire: "/design/wire/mock-inbox",
+  },
 ]
 
 /** 로그인 배치 여러 벌(사용자 2026-12-19 「로그인 페이지 레이아웃만 좀 바꾸고 싶은데, 여러 시안 보여줘」) */
@@ -117,10 +218,20 @@ const BASE_SCREENS = [
 ]
 
 const SCREENS =
-  KIND === "w7" ? W7_SCREENS : KIND === "login" ? LOGIN_SCREENS : BASE_SCREENS
+  KIND === "w7"
+    ? W7_SCREENS
+    : KIND === "w8"
+      ? W8_SCREENS
+      : KIND === "login"
+        ? LOGIN_SCREENS
+        : BASE_SCREENS
 /** @param {Screen} sc @param {string} s */
 const urlOf = (sc, s) =>
-  sc.login ? `${ROUTE}/login/${s}${sc.path}` : `${ROUTE}/${s}${sc.path}`
+  sc.login
+    ? `${ROUTE}/login/${s}${sc.path}`
+    : sc.bare
+      ? `${ROUTE}/bare/${s}${sc.path}`
+      : `${ROUTE}/${s}${sc.path}`
 
 async function startServer() {
   await assertPortFree(PORT)

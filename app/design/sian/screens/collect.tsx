@@ -88,10 +88,13 @@ export default function CollectScreen({
   base,
   table,
   state,
+  done,
 }: {
   base: string
   table: "card" | "flush"
   state: ViewState
+  /** W8 창 · 서랍의 성공 — 창이 닫힌 뒤 이 쪽 위에 보일 알림(없으면 이 쪽의 성공) */
+  done?: { title: string; description: string }
 }) {
   const B = `${base}/collect`
   const many = state === "many"
@@ -158,7 +161,9 @@ export default function CollectScreen({
   )
   const notice =
     state === "empty" || state === "loading" ? undefined : state ===
-      "success" ? (
+        "success" && done ? (
+      <Alert tone="success" title={done.title} description={done.description} />
+    ) : state === "success" ? (
       <Alert
         tone="success"
         title="수집을 시작했습니다"

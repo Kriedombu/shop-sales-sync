@@ -145,10 +145,13 @@ export default function SalesScreen({
   base,
   table,
   state,
+  done,
 }: {
   base: string
   table: "card" | "flush"
   state: ViewState
+  /** W8 창 · 서랍의 성공 — 창이 닫힌 뒤 이 쪽 위에 보일 알림(없으면 이 쪽의 성공) */
+  done?: { title: string; description: string }
 }) {
   const collect = `${base}/collect`
   const many = state === "many"
@@ -194,7 +197,9 @@ export default function SalesScreen({
   )
   const notice =
     state === "empty" || state === "loading" ? undefined : state ===
-      "success" ? (
+        "success" && done ? (
+      <Alert tone="success" title={done.title} description={done.description} />
+    ) : state === "success" ? (
       <NotApplicable
         state={state}
         reason="통합 매출은 보기만 하는 화면이라 끝났다고 알릴 동작이 없습니다. 아래는 기본 화면입니다."

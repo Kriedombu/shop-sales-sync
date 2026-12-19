@@ -11,6 +11,7 @@ import {
   Bell,
   CircleDot,
   Cable,
+  Inbox,
   ListChecks,
   Palette,
   ToggleLeft,
@@ -43,7 +44,13 @@ function navOf(
   query: string,
 ): SideNavGroup[] {
   return [
-    { items: [{ href: B, label: "통합 매출", icon: <BarChart3 /> }] },
+    {
+      // 알림함 자리 — kui AdminFrame에 머리말 동작 · 메뉴 수 자리가 없어 옆 메뉴 항목으로 근사(W8-1 1안 · 협업 K-5)
+      items: [
+        { href: B, label: "통합 매출", icon: <BarChart3 /> },
+        { href: `${B}/alerts`, label: "알림 3", icon: <Inbox /> },
+      ],
+    },
     {
       title: "수집",
       items: [
@@ -80,6 +87,24 @@ function navOf(
 }
 
 function crumbsOf(B: string, rest: string): Crumb[] {
+  if (rest.startsWith("/collect/job/events"))
+    return [
+      { label: "수집 로그", href: `${B}/collect` },
+      { label: "작업 상세", href: `${B}/collect/job` },
+      { label: "사건 줄" },
+    ]
+  if (rest.startsWith("/connections/new"))
+    return [{ label: "연결", href: `${B}/connections` }, { label: "연결 추가" }]
+  if (rest.startsWith("/connections/file/upload"))
+    return [
+      { label: "연결", href: `${B}/connections` },
+      { label: "파일 올리기" },
+    ]
+  if (rest.startsWith("/connections/file/manual"))
+    return [{ label: "연결", href: `${B}/connections` }, { label: "손 입력" }]
+  if (rest.startsWith("/faults")) return [{ label: "사고 스위치" }]
+  if (rest.startsWith("/alerts")) return [{ label: "알림" }]
+  if (rest.startsWith("/notifications")) return [{ label: "알림 · 보고" }]
   if (rest.startsWith("/collect/job"))
     return [
       { label: "수집 로그", href: `${B}/collect` },
