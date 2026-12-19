@@ -148,7 +148,8 @@ function targets(state: string): TargetLineView[] {
   return Array.from({ length: 24 }, (_, i) => ({
     ...rows[i % 4],
     id: `m${i}`,
-    month: `2027-${String((i % 12) + 1).padStart(2, "0")}`,
+    // 브랜드 × 달마다 한 줄(실제 목표의 열쇠) — 12달 × 두 브랜드
+    month: `2027-${String(Math.floor(i / 2) + 1).padStart(2, "0")}`,
     brand: BRANDS[i % 2].id,
     brandName: BRANDS[i % 2].name,
     actual: null,
