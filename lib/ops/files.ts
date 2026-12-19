@@ -5,6 +5,7 @@ import { createHash } from "node:crypto"
 import { writeRows } from "../collect/queue.mjs"
 import { orderGroups } from "../collect/sources.mjs"
 import { addDays, isDay, kstDay, kstStart } from "../collect/time.mjs"
+import { FILE_FIELDS, MANUAL_ROWS_LIMIT } from "../data/connections-query"
 import type { FieldError } from "../settings/rules"
 import { readGrid, text, valueOf, type Cell } from "../settings/sheet"
 import {
@@ -28,7 +29,7 @@ export const FILE_HEADERS = {
   clicks: "클릭",
 } as const
 export const FILE_ROWS_MAX = 2000
-export const MANUAL_ROWS_MAX = 200
+export const MANUAL_ROWS_MAX = MANUAL_ROWS_LIMIT
 /** 넣을 수 있는 가장 옛날(오늘을 넣어 60일 — 수집 범위와 같음) */
 export const FILE_MAX_AGE_DAYS = 60
 export const KEY_MAX = 100
@@ -322,4 +323,103 @@ export async function uploadSourceFile(
       file.name,
     ),
   )
+}
+
+/** 종류마다 읽는 머리(그 밖의 머리는 「넣지 않음」) */
+const FIELDS: Record<Kind, readonly (keyof typeof FILE_HEADERS)[]> = FILE_FIELDS
+
+/** 미리 보기 첫 줄 수 */
+export const PREVIEW_LINES = 5
+
+export type FilePreview = {
+  /** 파일 머리마다 넣을 칸(없으면 넣지 않음) */
+  head: { header: string; field: keyof typeof FILE_HEADERS | null }[]
+  /** 머리 · 줄 수 문제(있으면 넣을 수 없음) */
+  sheet: "header" | "empty" | "rows" | null
+  /** 넣을 줄(빈 줄 뺌) */
+  total: number
+  /** 첫 다섯 줄 — 파일 줄 번호 · 칸 글 그대로 */
+  sample: {
+    line: number
+    cells: Partial<Record<keyof typeof FILE_HEADERS, string>>
+  }[]
+  /** 틀린 줄(E36 · E37) — 파일 줄 번호 · 칸 · 까닭 코드 */
+  errors: { line: number; field: string; code: string }[]
+}
+
+/**
+ * 파일 미리 보기(SC-6.5 ② 머리 확인 · 미리 보기 — 넣지 않음 · 기록 0): uploadSourceFile과 같은 읽기 · 검사.
+ * 읽지 못함(꼴 · 크기 · 읽기)은 INVALID + sheet · 머리 · 줄 수 문제는 preview.sheet
+ */
+export async function previewSourceFile(
+  who: Who,
+  accountId: unknown,
+  file: { name: string; bytes: Uint8Array },
+  now = Date.now(),
+): Promise<OpsResult<FilePreview> & { sheet?: FileSheetError }> {
+  const acc = await fileAccount(who, accountId)
+  if (!acc) return notFound()
+  const g = await readGrid(file.name, file.bytes)
+  if (!g.ok) return { ...invalid([]), sheet: g.error }
+  const fields = FIELDS[acc.kind]
+  const head = (g.grid[0] ?? []).map(text).map((header) => {
+    const hit = fields.find((k) => FILE_HEADERS[k] === header)
+    return { header, field: hit ?? null }
+  })
+  const f = fileRowsOf(g.grid)
+  if (!f.ok)
+    return ok({
+      head,
+      sheet: f.error,
+      total: 0,
+      sample: [],
+      errors: [],
+    })
+  const sample = f.rows.slice(0, PREVIEW_LINES).map((r, i) => ({
+    line: f.lines[i],
+    cells: Object.fromEntries(
+      fields.map((k) => {
+        const v = r[k === "amount" ? "amountWon" : k]
+        return [k, v === undefined || v === null ? "" : String(v)]
+      }),
+    ),
+  }))
+  const c = checkRows(f.rows, acc.kind, now)
+  return ok({
+    head,
+    sheet: null,
+    total: f.rows.length,
+    sample,
+    errors:
+      "errors" in c
+        ? c.errors.map((e) => ({
+            line: f.lines[e.row ?? 0],
+            field: e.field === "amountWon" ? "amount" : e.field,
+            code: e.code,
+          }))
+        : [],
+  })
+}
+
+/** 견본 파일(SC-6.5 「견본 파일 내려받기」) — 머리는 종류의 칸 그대로 · 줄은 어제 · 그제(오늘 기준 60일 안이라 그대로 올려도 들어감) */
+export function fileSample(kind: Kind, today: string) {
+  const d1 = addDays(today, -1)
+  const d2 = addDays(today, -2)
+  const fields = FIELDS[kind]
+  const rows =
+    kind === "sales"
+      ? [
+          [d2, "매장-성수", 1250000, 42],
+          [d1, "매장-성수", 980000, 35],
+          [d1, "팝업-판교", 430000, 12],
+        ]
+      : [
+          [d2, "전단-12월", 150000, 12000, 340],
+          [d1, "전단-12월", 120000, 9800, 290],
+        ]
+  return {
+    sheet: kind === "sales" ? "매출" : "광고비",
+    headers: fields.map((k) => FILE_HEADERS[k]),
+    rows,
+  }
 }

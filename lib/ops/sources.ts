@@ -1,7 +1,8 @@
 // 연결 쪽 쓰기(SC-6 — 먼저 순서 8 · 결정 8-3 · 8-6 ①): 멈춤 · 다시 켜기 · 저절로 멈춤 기준 · 시험 연결 · 다시 연결 ·
-// 파일로 넣는 곳 더하기. 시험 연결은 트랜잭션 밖에서 모의 서버를 한 번 부르고, 저장은 그 뒤 한 트랜잭션(E38)
+// 파일로 넣는 곳 더하기 · 비밀 다시 만들기(모의 곳). 시험 연결은 트랜잭션 밖에서 모의 서버를 한 번 부르고, 저장은 그 뒤 한 트랜잭션(E38)
 import { REQUEST_TIMEOUT_MS } from "../collect/config.mjs"
 import { probe, PROBE_SOURCES } from "../collect/probe.mjs"
+import { AUTO_PAUSE_MAX, AUTO_PAUSE_MIN } from "../data/connections-query"
 import type { FieldError } from "../settings/rules"
 import {
   conflict,
@@ -14,10 +15,10 @@ import {
   type OpsResult,
   type Who,
 } from "./common"
+import { adminCall, FaultAdminError, mockAdmin, type MockAdmin } from "./faults"
 
 /** 저절로 멈춤 기준의 범위(data-model CHECK와 같음) */
-export const AUTO_PAUSE_MIN = 1
-export const AUTO_PAUSE_MAX = 10
+export { AUTO_PAUSE_MAX, AUTO_PAUSE_MIN }
 /** 파일 곳 이름 길이 */
 export const FILE_NAME_MAX = 30
 
@@ -261,4 +262,44 @@ export async function addFileSource(
     })
     return ok({ accountId: r[0].id })
   })
+}
+
+/**
+ * 비밀 다시 만들기(먼저 순서 8-G · 협업 J-26): 모의 곳의 판매자 센터가 새 비밀을 한 번 준다 — 다시 연결 화면이 칸에 채움.
+ * 우리 DB의 자격 증명은 바꾸지 않는다(다시 연결 · 시험 연결이 맞아야 저장). 앞 비밀은 모의 곳에서 바로 못 씀.
+ * 파일 곳 · 자격 증명 없음은 칸 오류 · 없는 ID · 다른 고객사 ID는 NOT_FOUND · 모의 서버에 닿지 못하면 FaultAdminError
+ * 기록 source.secret 한 줄(비밀은 남기지 않음)
+ */
+export async function issueSecret(
+  who: Who,
+  requestId: string,
+  input: unknown,
+  io: MockAdmin = mockAdmin(),
+): Promise<OpsResult<{ clientId: string; secret: string }>> {
+  const accountId = accountIdOf(input)
+  if (!isUuid(accountId)) return notFound()
+  const rows: { transport: string; client_id: string | null }[] = await who.db
+    .$queryRaw`
+      SELECT s.transport::text AS transport, c.client_id FROM source_account a
+      JOIN source s ON s.code = a.source_code
+      LEFT JOIN source_credential c ON c.account_id = a.id
+      WHERE a.id = ${accountId}::uuid`
+  if (!rows[0]) return notFound()
+  const clientId = rows[0].client_id
+  if (rows[0].transport !== "api" || !clientId)
+    return invalid([{ field: "accountId", code: "unknown" }], "file_source")
+  const r = await adminCall<{ clientId?: string; secret?: string }>(
+    io,
+    "POST",
+    "/mock/_admin/credentials",
+    { tenant: who.tenant, clientId },
+  )
+  if (r.status === 404) return notFound()
+  if (r.status !== 200 || typeof r.body?.secret !== "string")
+    throw new FaultAdminError(r.status)
+  const secret = r.body.secret
+  await who.db.$transaction((tx) =>
+    logAction(tx, who, requestId, "source.secret", { accountId }),
+  )
+  return ok({ clientId, secret })
 }

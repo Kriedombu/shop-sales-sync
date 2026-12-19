@@ -56,6 +56,25 @@ export function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith("/settings/members"))
     return [{ label: S.members.title }]
   if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
+  if (pathname.startsWith("/connections/")) {
+    // 연결 › 연결 추가 · 연결 › 연결 상세 › 다시 연결 · 파일 올리기 · 손 입력(와이어프레임 W8 머리)
+    const [id, sub] = pathname.slice("/connections/".length).split("/")
+    const list = { label: S.connections.title, href: "/connections" }
+    if (id === "new") return [list, { label: S.connections.addFlow.title }]
+    const detail = S.connections.detail.title
+    const subs: Record<string, string> = {
+      reconnect: S.connections.detail.reconnect,
+      upload: S.connections.detail.upload,
+      manual: S.connections.detail.manual,
+    }
+    return sub && subs[sub]
+      ? [
+          list,
+          { label: detail, href: `/connections/${encodeURIComponent(id)}` },
+          { label: subs[sub] },
+        ]
+      : [list, { label: detail }]
+  }
   if (pathname.startsWith("/connections"))
     return [{ label: S.connections.title }]
   if (pathname.startsWith("/collect/jobs/")) {

@@ -142,3 +142,12 @@ export const secondsText = (iso: string) =>
     .toISOString()
     .slice(0, 19)
     .replace("T", " ")
+
+/** 소요 시간 글 — 3분 12초 · 41초 · 1시간 4분(수집 로그 · 연결 상세 기록 탭) */
+export function tookText(ms: number) {
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}초`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}분 ${s % 60}초`
+  return `${Math.floor(m / 60)}시간 ${m % 60}분`
+}

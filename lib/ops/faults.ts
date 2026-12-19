@@ -51,30 +51,42 @@ export class FaultAdminError extends Error {
   }
 }
 
-async function call(
+/** 관리 주소 한 번(사고 스위치 · 비밀 다시 만들기가 함께 씀) — 본문이 JSON이 아니면 null */
+export async function adminCall<B>(
   io: MockAdmin,
-  init: { method: "GET"; tenant: string } | { method: "POST"; body: object },
-) {
-  const url =
-    init.method === "GET"
-      ? `${io.base}/mock/_admin/faults?tenant=${encodeURIComponent(init.tenant)}`
-      : `${io.base}/mock/_admin/faults`
-  const r = await io.fetch(url, {
-    method: init.method,
+  method: "GET" | "POST",
+  path: string,
+  body?: object,
+): Promise<{ status: number; body: B | null }> {
+  const r = await io.fetch(`${io.base}${path}`, {
+    method,
     headers: {
       Authorization: `Bearer ${io.key}`,
-      ...(init.method === "POST" ? { "Content-Type": "application/json" } : {}),
+      ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
     },
-    ...(init.method === "POST" ? { body: JSON.stringify(init.body) } : {}),
+    ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
     signal: AbortSignal.timeout(io.timeoutMs ?? FAULT_ADMIN_TIMEOUT_MS),
     cache: "no-store",
   })
-  const body = (await r.json().catch(() => null)) as {
-    faults?: FaultState[]
-    error?: string
-  } | null
-  return { status: r.status, body }
+  return {
+    status: r.status,
+    body: (await r.json().catch(() => null)) as B | null,
+  }
 }
+
+type FaultsBody = { faults?: FaultState[]; error?: string }
+
+const call = (
+  io: MockAdmin,
+  init: { method: "GET"; tenant: string } | { method: "POST"; body: object },
+) =>
+  init.method === "GET"
+    ? adminCall<FaultsBody>(
+        io,
+        "GET",
+        `/mock/_admin/faults?tenant=${encodeURIComponent(init.tenant)}`,
+      )
+    : adminCall<FaultsBody>(io, "POST", "/mock/_admin/faults", init.body)
 
 /** 지금 켜진 스위치(그 고객사) — 모의 서버에 닿지 못하면 FaultAdminError · 네트워크 오류 */
 export async function readFaults(

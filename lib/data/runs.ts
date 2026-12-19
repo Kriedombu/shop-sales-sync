@@ -41,6 +41,10 @@ export const ACTION_KINDS = [
   "source.threshold",
   "source.reconnect",
   "source.connect",
+  "source.auto_paused",
+  "source.secret",
+  "file.upload",
+  "file.rows",
   "fault.set",
   "fault.clear",
 ] as const

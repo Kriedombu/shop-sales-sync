@@ -151,18 +151,39 @@ export async function resyncSources(
   })
 }
 
-/** 지금 수집(SC-3 머리) — 돌고 있는 지금 수집이 있으면 그 작업을 돌려줌(E22) */
+/**
+ * 지금 수집(SC-3 머리 · SC-6.2 머리) — 돌고 있는 지금 수집이 있으면 그 작업을 돌려줌(E22).
+ * input.account(계정 ID)를 주면 그 계정 하나만(연결 상세 — 먼저 순서 8-G). 파일 곳 · 모르는 계정은 칸 오류 ·
+ * 다른 고객사 계정은 RLS로 보이지 않아 NOT_FOUND · 멈춘 계정이면 all_paused(E33)
+ */
 export async function collectNow(
   who: Who,
   requestId: string,
+  input?: unknown,
 ): Promise<OpsResult<Enqueued & { runningIds: string[] }>> {
+  let accountIds: string[] | null = null
+  if (input !== undefined) {
+    const i = (input ?? {}) as Record<string, unknown>
+    if (!isUuid(i.account))
+      return invalid([{ field: "account", code: "format" }])
+    const rows: { transport: string }[] = await who.db.$queryRaw`
+      SELECT s.transport::text AS transport FROM source_account sa
+      JOIN source s ON s.code = sa.source_code WHERE sa.id = ${i.account}::uuid`
+    if (rows.length === 0) return notFound()
+    if (rows[0].transport !== "api")
+      return invalid([{ field: "account", code: "unknown" }], "file_source")
+    accountIds = [i.account]
+  }
   try {
     const r = await enqueue(who.db, {
       kind: "manual",
       requestId,
       operatorId: who.operatorId,
+      accountIds,
       rejectAllPaused: true,
-      action: { kind: "collect.now" },
+      action: accountIds
+        ? { kind: "collect.now", detail: { account: accountIds[0] } }
+        : { kind: "collect.now" },
     })
     return ok({
       triggerId: r.triggerId,

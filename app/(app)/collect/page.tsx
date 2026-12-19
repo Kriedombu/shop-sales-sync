@@ -19,22 +19,13 @@ import {
 import { kstToday } from "@/lib/sales/query"
 import { CollectView, type RunView } from "./collect-view"
 import type { DrawerJob } from "./job-drawer"
-import { jobViewOf } from "./job-view"
+import { jobViewOf, tookText } from "./job-view"
 
 export const dynamic = "force-dynamic"
 // 「지금 수집」 · 다시 수집 Server Action이 이 경로에서 돈다 — after() 처리도 같은 함수 한도(300초) 안
 export const maxDuration = 300
 
 const T = COPY.screens.collect.table
-
-/** 소요 시간 글 — 3분 12초 · 41초 · 1시간 4분 */
-function tookText(ms: number) {
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}초`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}분 ${s % 60}초`
-  return `${Math.floor(m / 60)}시간 ${m % 60}분`
-}
 
 /** 사람 행동 줄의 「무엇」 — 사고 스위치는 켬 · 끔과 사고 번호까지 */
 function actionWhat(r: Extract<RunRow, { type: "action" }>) {
@@ -44,6 +35,14 @@ function actionWhat(r: Extract<RunRow, { type: "action" }>) {
   }
   if (r.kind === "fault.clear")
     return T.faultClear(Number(r.detail.cleared ?? 0))
+  if (r.kind === "source.auto_paused")
+    return T.autoPaused(Number(r.detail.failures ?? 0))
+  if (r.kind === "file.upload" || r.kind === "file.rows")
+    return T.fileRows(
+      T.action[r.kind],
+      Number(r.detail.rows ?? 0),
+      Number(r.detail.inserted ?? 0),
+    )
   return T.action[r.kind]
 }
 

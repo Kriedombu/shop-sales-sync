@@ -216,6 +216,61 @@ describe("지금 수집 · 기간 다시 수집 · 처음부터 다시 받기(SC
     expect([...two.data.runningIds].sort()).toEqual([...one.data.jobIds].sort())
   })
 
+  it("연결 상세의 지금 수집: 그 계정 하나만 · 기록에 계정 · 파일 곳 · 꼴 · 없는 계정 · 멈춘 계정은 거절 0건(8-G)", async () => {
+    const p1 = await accountId(URL_A, "b1", "mall-p")
+    const r = await collectNow(admin, rid(), { account: p1 })
+    if (!r.ok) throw new Error(JSON.stringify(r))
+    expect(r.data.jobIds).toHaveLength(1)
+    const j = await q(
+      URL_A,
+      "SELECT account_id::text AS a FROM collect_job WHERE id = $1::uuid",
+      [r.data.jobIds[0]],
+    )
+    expect(j).toEqual([{ a: p1 }])
+    const a = await q(
+      URL_A,
+      "SELECT detail->>'account' AS a FROM operator_action WHERE kind = 'collect.now'",
+    )
+    expect(a).toEqual([{ a: p1 }])
+    const f = await addFileSource(admin, rid(), {
+      name: "매장",
+      kind: "sales",
+      brand: "b1",
+    })
+    if (!f.ok) throw new Error(JSON.stringify(f))
+    const jobs = await count("SELECT count(*)::int AS n FROM collect_job")
+    const before = await actions()
+    expect(
+      await collectNow(admin, rid(), { account: f.data.accountId }),
+    ).toEqual({
+      ok: false,
+      code: "INVALID",
+      errors: [{ field: "account", code: "unknown" }],
+      reason: "file_source",
+    })
+    expect(await collectNow(admin, rid(), { account: "x" })).toMatchObject({
+      ok: false,
+      code: "INVALID",
+      errors: [{ field: "account", code: "format" }],
+    })
+    expect(
+      await collectNow(admin, rid(), {
+        account: "00000000-0000-4000-8000-000000000000",
+      }),
+    ).toEqual({ ok: false, code: "NOT_FOUND" })
+    const p2 = await accountId(URL_A, "b2", "mall-p")
+    await pauseSource(admin, rid(), { accountId: p2 })
+    const paused = await actions()
+    expect(await collectNow(admin, rid(), { account: p2 })).toEqual({
+      ok: false,
+      code: "CONFLICT",
+      reason: "all_paused",
+    })
+    expect(await count("SELECT count(*)::int AS n FROM collect_job")).toBe(jobs)
+    expect(await actions()).toEqual(paused)
+    expect(before["collect.now"]).toBe(1)
+  })
+
   it("고른 곳이 모두 멈춤 → CONFLICT all_paused · 「깨웠다」 · 기록 0건(E33)", async () => {
     for (const b of ["b1", "b2"])
       await pauseSource(admin, rid(), {
