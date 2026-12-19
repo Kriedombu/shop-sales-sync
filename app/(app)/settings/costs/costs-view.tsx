@@ -146,6 +146,16 @@ function CostTabView({
       : {},
   )
   const [failed, setFailed] = useState(seed === "rejected")
+  // 새로 고침으로 지금 값이 바뀌면 입력칸만 새 값으로 맞춘다(react.dev 「Adjusting some state
+  // when a prop changes」). key로 통째로 다시 붙이면 진행 중인 넣기의 안내 · 검색어까지 사라진다
+  const sig = JSON.stringify(data.lines)
+  const [prevSig, setPrevSig] = useState(sig)
+  if (sig !== prevSig) {
+    setPrevSig(sig)
+    setCells(initial)
+    setErrors({})
+    setFailed(false)
+  }
   const [q, setQ] = useState("")
   const [saving, startSave] = useTransition()
   const [importing, startImport] = useTransition()
@@ -535,6 +545,13 @@ function TargetsTabView({
       <Alert tone="success" title={T.saved(thisMonth)} />
     ) : null,
   )
+  // 새로 고침으로 목표가 바뀌면 고른 브랜드 · 월의 입력칸만 새 값으로 — 저장 안내는 남긴다
+  const sig = JSON.stringify(rows)
+  const [prevSig, setPrevSig] = useState(sig)
+  if (sig !== prevSig) {
+    setPrevSig(sig)
+    setForm(fill(form.brand, form.month))
+  }
   const [saving, startSave] = useTransition()
   const err = (field: string, why: string) =>
     errors.some((e) => e.field === field)
@@ -825,7 +842,6 @@ export function CostsView({
             label: C.kinds[kind].tab,
             content: data.kinds.ok ? (
               <CostTabView
-                key={JSON.stringify(data.kinds.data[kind].lines)}
                 kind={kind}
                 data={data.kinds.data[kind]}
                 today={data.today}
@@ -844,7 +860,6 @@ export function CostsView({
             label: C.targetsTab,
             content: (
               <TargetsTabView
-                key={JSON.stringify(data.targets.ok ? data.targets.data : null)}
                 data={data}
                 rows={data.targets.ok ? data.targets.data : null}
                 viewer={viewer}

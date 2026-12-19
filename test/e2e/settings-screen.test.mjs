@@ -71,6 +71,36 @@ const seen = (page, text) =>
     text,
   )
 
+/** 글이 사라질 때까지 @param {import("puppeteer").Page} page @param {string} text */
+const gone = (page, text) =>
+  page.waitForFunction(
+    (t) => !document.body.innerText.includes(t),
+    { timeout: 30000 },
+    text,
+  )
+
+/**
+ * 느린 망: 새로 고침(RSC GET)은 refresh ms, 서버 액션(POST)은 action ms 늦게 보냄.
+ * 저장 · 넣기 안내가 뜬 뒤 새로 고침이 도착하는 틈을 매번 만든다 — 그 틈에 구역을 통째로 다시
+ * 붙이면(key) 안내 · 진행 중인 넣기의 결과가 사라지던 결함(7-H)이 매번 드러난다
+ * @param {import("puppeteer").Page} page @param {{ refresh: number, action: number }} ms
+ */
+async function slowNetwork(page, ms) {
+  await page.setRequestInterception(true)
+  page.on("request", (r) => {
+    if (r.isInterceptResolutionHandled()) return
+    const h = r.headers()
+    const wait =
+      r.method() === "GET" && h.rsc === "1"
+        ? ms.refresh
+        : r.method() === "POST" && h["next-action"]
+          ? ms.action
+          : 0
+    if (wait) setTimeout(() => void r.continue().catch(() => {}), wait)
+    else void r.continue()
+  })
+}
+
 /** 입력 칸 글을 바꿈 @param {import("puppeteer").Page} page @param {string} name @param {string} value */
 async function fill(page, name, value) {
   const el = await aria(page, name, "textbox").waitHandle()
@@ -132,6 +162,7 @@ describe("S7 비용 · 목표(SC-7 · T-50 · T-63 · W7-2)", () => {
     "CSV 넣기: 맞는 파일 → 「파일에서 2줄」 · 틀린 줄이 있는 파일 → 줄 번호 · 하나도 넣지 않음",
     async () => {
       const page = await as("demo-a", "/settings/costs?tab=cogs_rate")
+      await slowNetwork(page, { refresh: 700, action: 2500 })
       const good = join(TMP, "cogs.csv")
       await writeFile(
         good,
@@ -156,11 +187,9 @@ describe("S7 비용 · 목표(SC-7 · T-50 · T-63 · W7-2)", () => {
         bad,
         "대상,값,적용 시작일\n브랜드 A1,36,2026-12-10\n브랜드 Z9,40,2026-12-10\nb2,100,2026-12-10\n",
       )
-      // 새로 고침으로 표가 다시 그려진 뒤(지금 값 42%)의 파일 입력에 넣는다 — 앞 입력은 떼어짐
-      await seen(page, "42%")
+      // 새로 고침이 오기 전에 둘째 파일을 넣는다 — 넣는 동안 새로 고침이 도착해도 오류 안내가 남아야 함
       const before = await q(URL_A, "select count(*)::int n from cost_rate")
-      const input2 = await page.waitForSelector('input[type="file"]')
-      await input2?.uploadFile(bad)
+      await input?.uploadFile(bad)
       await seen(page, "파일을 넣지 못했습니다")
       await seen(page, "3줄: 대상을 찾을 수 없습니다")
       await seen(page, "4줄: 0 이상 100 미만으로")
@@ -176,10 +205,14 @@ describe("S7 비용 · 목표(SC-7 · T-50 · T-63 · W7-2)", () => {
     "목표 넣기: 매출 · 광고비 넣고 광고 대비 매출 비움 → 두 목표 · 기록 한 줄",
     async () => {
       const page = await as("demo-a", "/settings/costs?tab=targets")
+      await slowNetwork(page, { refresh: 700, action: 0 })
       await fill(page, "매출 목표", "120000000")
       await fill(page, "광고비 목표", "24000000")
       await aria(page, "목표 저장", "button").click()
       const month = kstToday().slice(0, 7)
+      await seen(page, `저장했습니다. ${month}부터 적용합니다.`)
+      // 새로 고침이 도착해 표가 그려진 뒤에도 저장 안내가 남음
+      await gone(page, "아직 넣은 목표가 없습니다")
       await seen(page, `저장했습니다. ${month}부터 적용합니다.`)
       expect(
         await q(
