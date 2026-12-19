@@ -46,6 +46,8 @@ export const COPY = {
         "ad-g": "UTC 날짜",
       } as Record<string, string>,
       days: (n: number) => `${n}일`,
+      /** 빈 상태 머리(시안 B 「… · 받은 데이터 없음」) */
+      noData: "받은 데이터 없음",
       empty: "아직 받은 데이터가 없습니다",
       emptyHelp:
         "수집 로그에서 지금 수집을 누르세요. 끝나면 이 화면에 숫자가 나옵니다.",
@@ -80,6 +82,9 @@ export const COPY = {
           `수집이 멈춘 곳: ${list}. 그 뒤 숫자가 빠져 있을 수 있습니다.`,
         failedSource: (name: string, through: string | null) =>
           through ? `${name}(${through}까지)` : name,
+        /** 곳 표를 읽지 못해 어느 곳인지 모를 때(오류 상태) */
+        failedSome:
+          "수집이 멈춘 곳이 있습니다. 그 뒤 숫자가 빠져 있을 수 있습니다.",
         checks: "확인할 것이 남았습니다. 수집 로그에서 보세요.",
         stale:
           "마지막 성공이 24시간보다 오래되었습니다. 그 뒤 숫자는 아직 없습니다.",
@@ -255,6 +260,9 @@ export const COPY = {
       daily: {
         title: "일 · 주 · 월",
         description: "주는 월요일 시작(한국 날짜)",
+        /** 가장 긴 기간을 골랐을 때(시안 B 많음 상태) */
+        descriptionMax: (max: number) =>
+          `${max}일 — 기간은 ${max}일까지 고를 수 있습니다 · 주는 월요일 시작`,
         group: "묶음 단위",
         groups: { day: "일", week: "주", month: "월" },
         label: (g: string) => `${g}별 매출과 광고비`,

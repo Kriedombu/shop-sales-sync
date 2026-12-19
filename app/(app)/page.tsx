@@ -5,7 +5,7 @@ import { Suspense } from "react"
 import type { Session } from "@/lib/auth/session-core"
 import { requireSession } from "@/lib/auth/guard"
 import type { Params } from "@/lib/sales/query"
-import { loadSales } from "@/lib/sales/view"
+import { loadingPeriodOf, loadSales } from "@/lib/sales/view"
 import { SalesLoading, SalesView } from "./sales-view"
 
 export const dynamic = "force-dynamic"
@@ -32,7 +32,10 @@ export default async function SalesPage({
   const search = searchOf(params)
   const s = await requireSession(search ? `/?${search}` : "/")
   return (
-    <Suspense key={search} fallback={<SalesLoading />}>
+    <Suspense
+      key={search}
+      fallback={<SalesLoading period={loadingPeriodOf(params)} />}
+    >
       <SalesBody s={s} params={params} />
     </Suspense>
   )

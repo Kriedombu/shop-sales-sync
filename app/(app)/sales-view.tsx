@@ -44,6 +44,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import {
+  MAX_DAYS,
   comparePeriod,
   presetsOf,
   ratio2,
@@ -719,7 +720,8 @@ export function SalesView({ data }: { data: SalesViewData }) {
                 .join(" · "),
             )
           : null,
-        !failed.length && st.checks > 0 ? C.warn.checks : null,
+        !failed.length && st.failed > 0 ? C.warn.failedSome : null,
+        !failed.length && !st.failed && st.checks > 0 ? C.warn.checks : null,
         st.stale ? C.warn.stale : null,
       ]
         .filter(Boolean)
@@ -751,24 +753,34 @@ export function SalesView({ data }: { data: SalesViewData }) {
         description={C.viewer.description}
       />
     ) : null,
-    warn ? <Stack key="w">{warn}</Stack> : null,
+    // 빈 상태에는 경고 띠를 두지 않는다(시안 B — 빈 상태가 수집 로그로 보냄)
+    warn && data.hasAny !== false ? <Stack key="w">{warn}</Stack> : null,
   ].filter(Boolean)
 
+  // 「반영 기준」 줄 — 곳 표를 다 읽었을 때만(일부만이면 틀린 기준이 됨). 늦은 곳은 멈춘 곳을 빼고(그건 경고 띠에)
+  const allSources = data.channels.ok && data.ads.ok
   const reflectedDays = sources
     .map((r) => r.reflected)
     .filter((x): x is string => x !== null)
     .sort()
-  const latest = reflectedDays.at(-1) ?? null
+  const latest = allSources ? (reflectedDays.at(-1) ?? null) : null
   const behind = latest
     ? sources
-        .filter((r) => r.reflected !== null && r.reflected < latest)
+        .filter(
+          (r) =>
+            r.status !== "failed" &&
+            r.reflected !== null &&
+            r.reflected < latest,
+        )
         .map((r) => `${r.name} ${shortDay(r.reflected as string, today)}`)
     : []
 
   const header = {
     title: C.title,
     description:
-      data.hasAny === false ? `${data.periodText} · ${brandName}` : description,
+      data.hasAny === false
+        ? `${data.periodText}(${C.days(data.days)}) · ${brandName} · ${C.noData}`
+        : description,
   }
   const actions = [
     {
@@ -979,7 +991,11 @@ export function SalesView({ data }: { data: SalesViewData }) {
       <Section
         id={SECTION.daily}
         title={C.daily.title}
-        description={C.daily.description}
+        description={
+          data.days >= MAX_DAYS
+            ? C.daily.descriptionMax(MAX_DAYS)
+            : C.daily.description
+        }
         action={
           <SegmentedControl
             label={C.daily.group}
@@ -1025,9 +1041,27 @@ export function SalesView({ data }: { data: SalesViewData }) {
 /** 불러오는 중 — 같은 차례의 칸 모양 자리(명세 「칸 모양 자리 표시」). 템플릿의 loading은 쓰지 않는다 — 본문을 aria-hidden으로만
  *  감싸 안의 초점 받는 요소(표 스켈레톤)를 막지 못함(axe aria-hidden-focus · 수집 로그 loading.tsx와 같은 까닭 · docs/시안.md 제약 8).
  *  지표 칸 · 표는 제 isLoading으로 aria-busy를 단다 */
-export function SalesLoading() {
+export function SalesLoading({
+  period,
+}: {
+  /** 주소 조건만으로 만든 기간(page.tsx loadingPeriodOf) — 시안 B처럼 머리 글 · 동작 자리를 그대로 둔다 */
+  period?: { period: string; days: number } | null
+}) {
   return (
-    <OverviewPage width="full" header={{ title: C.title }}>
+    <OverviewPage
+      width="full"
+      header={{
+        title: C.title,
+        description: period
+          ? `${period.period}(${C.days(period.days)})`
+          : undefined,
+      }}
+      // 불러오는 동안은 잠깐 못 씀(kui 규칙 29) — 자리가 흔들리지 않게 단추는 그대로
+      secondaryActions={[
+        { label: C.pick.open, onPress: () => {}, isDisabled: true },
+        { label: C.ask.open, onPress: () => {}, isDisabled: true },
+      ]}
+    >
       <Skeleton shape="line" width="60%" />
       <StatTiles label={T.label} tiles={[]} isLoading skeletonTiles={8} />
       <Split>

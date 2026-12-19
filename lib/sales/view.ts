@@ -167,6 +167,16 @@ function bucketLabel(
 /** 「12월」 — 목표는 달마다(ISO 「2026-12」에서 달 수만) */
 const monthName = (iso: string) => `${Number(iso.split("-")[1])}월`
 
+/** 불러오는 동안의 머리 글 — 주소 조건만으로(DB 없이) 「12월 12일 - 12월 18일(7일)」. 못 읽는 조건이면 기본 조건의 기간 */
+export function loadingPeriodOf(params: Params, now = Date.now()) {
+  const today = kstToday(now)
+  const p = parseSalesQuery(params, today)
+  const q = p.ok ? p : parseSalesQuery({}, today)
+  if (!q.ok) return null
+  const { from, to } = q.value
+  return { period: periodTextOf(from, to, today), days: daysBetween(from, to) }
+}
+
 const toMetric = (m: R.Metric): MetricView => ({
   value: typeof m.value === "bigint" ? n(m.value) : m.value,
   change: m.change,

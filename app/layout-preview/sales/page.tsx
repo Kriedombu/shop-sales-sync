@@ -229,6 +229,14 @@ export default async function SalesPreview({
   searchParams: Promise<{ state?: string }>
 }) {
   const { state } = await searchParams
-  if (state === "loading") return <SalesLoading />
+  if (state === "loading")
+    return (
+      <SalesLoading
+        period={{
+          period: periodTextOf("2026-12-12", "2026-12-18", TODAY),
+          days: 7,
+        }}
+      />
+    )
   return <SalesView data={sample(state)} />
 }
