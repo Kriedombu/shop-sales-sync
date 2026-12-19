@@ -5,6 +5,8 @@ import { COPY } from "@/app/copy"
 import {
   inviteMember as writeInvite,
   removeMember as writeRemove,
+  renewInvite as writeRenew,
+  revokeInvite as writeRevoke,
   setMemberRole as writeRole,
   type WriteResult,
 } from "@/lib/settings/write"
@@ -36,4 +38,14 @@ export const setMemberRole = action(async (s, requestId, input: unknown) =>
 
 export const removeMember = action(async (s, requestId, input: unknown) =>
   result(await writeRemove(s, requestId, input), requestId),
+)
+
+/** 대기 중 초대에 새 링크(앞 링크는 못 씀) */
+export const renewInvite = action(async (s, requestId, input: unknown) =>
+  result(await writeRenew(s, requestId, input), requestId),
+)
+
+/** 대기 중 초대 거두기 */
+export const revokeInvite = action(async (s, requestId, input: unknown) =>
+  result(await writeRevoke(s, requestId, input), requestId),
 )

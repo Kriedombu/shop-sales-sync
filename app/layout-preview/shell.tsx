@@ -4,7 +4,7 @@
 // 켜진 사고 스위치가 있으면 모든 화면 위에 띠(screens.md 상태 명세 「성공 + 경고」 SC-5 칸)
 import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
-import { BarChart3, ListChecks, ToggleLeft } from "lucide-react"
+import { BarChart3, ListChecks, Target, ToggleLeft, Users } from "lucide-react"
 import { AdminFrame, Banner, type Crumb, type SideNavGroup } from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { COPY } from "@/app/copy"
@@ -19,6 +19,21 @@ const NAV: SideNavGroup[] = [
       { href: `${BASE}/faults`, label: "사고 스위치", icon: <ToggleLeft /> },
     ],
   },
+  {
+    title: "설정",
+    items: [
+      {
+        href: `${BASE}/settings/costs`,
+        label: "비용 · 목표",
+        icon: <Target />,
+      },
+      {
+        href: `${BASE}/settings/members`,
+        label: "멤버 · 역할",
+        icon: <Users />,
+      },
+    ],
+  },
 ]
 
 function crumbsOf(pathname: string): Crumb[] {
@@ -30,6 +45,10 @@ function crumbsOf(pathname: string): Crumb[] {
     ]
   if (pathname.startsWith(`${BASE}/collect`)) return [{ label: "수집 로그" }]
   if (pathname.startsWith(`${BASE}/faults`)) return [{ label: "사고 스위치" }]
+  if (pathname.startsWith(`${BASE}/settings/costs`))
+    return [{ label: "비용 · 목표" }]
+  if (pathname.startsWith(`${BASE}/settings/members`))
+    return [{ label: "멤버 · 역할" }]
   return [{ label: "통합 매출" }]
 }
 

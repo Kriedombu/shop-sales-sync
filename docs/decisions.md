@@ -256,3 +256,13 @@
 - 지표 정의(REQ-32): 「기준」 아래 「지표 정의」 표(지표 칸 안에 정의 버튼 자리가 없음 — kui 결함 후보) · 매출 줄에 이 기간 취소 건수 · 금액(REQ-26)
 - 상태 견본도 시안 B와 나란히 맞춤: 빈 상태는 경고 띠 없이 · 로딩은 머리 글 · 동작 자리 그대로(잠깐 못 씀) · 오류에서 곳을 모르면 「수집이 멈춘 곳이 있습니다」 · 31일이면 일 · 주 · 월 설명
 - 🔴 7-F: SC-7을 만들면 `app/(app)/sales-view.tsx` `COSTS_HREF`를 /settings/costs로(지금은 만들지 않은 화면이라 정의로 · `test/unit/internal-links.test.mjs`)
+
+## D-026 SC-7 · SC-9 실제 화면 만들며 정한 것 (2026-12-19 · 먼저 순서 7-F)
+
+- 엑셀 라이브러리: `read-excel-file` 9.3.29 · `write-excel-file` 4.1.18(같은 저자 · MIT · 읽기 · 쓰기 — 7-G 내보내기도 씀). `exceljs` 4.4.0은 `pnpm audit`에서 취약점 3건(높음 1 — archiver · unzipper가 끄는 glob · rimraf)이라 뺌. `write-excel-file` 최신 4.1.20은 하루 전 판이라 pnpm 최소 공개 기간에 걸림 → 예외를 넣지 않고 기간을 넘긴 4.1.18로 고정
+- 비용 저장은 한꺼번에: 표의 저장 하나 · 엑셀 · CSV 넣기 모두 `setCosts`(한 트랜잭션 · 줄마다 까닭 · 하나라도 틀리면 0건 · 기록 한 줄) · 목표 양식은 `setTargets`(세 지표 한 트랜잭션). 화면이 부르지 않는 한 줄 액션(`setCost` · `setTarget`)은 내보내지 않음 — 빌드에 없는 액션은 조회자 거절 시험(D12)이 닿지 못한다(새 검사: D12 「manifest = use server 내보내기」)
+- 대기 중 초대: `invite.revoked_at` 이주 · 새 링크는 같은 줄의 토큰 해시 · 만료를 바꿈(앞 링크 못 씀) · 목록은 만료된 것도 보임(새 링크로 되살림)
+- SC-7 좁은 폭(D-023): 칸 폭이 고치는 표 최소 폭(612px)보다 좁으면 대상마다 작은 양식(적용 시작일 · 새 값)
+- 시안과 다른 것 하나: 판매 수수료 탭의 「브랜드」 거르기는 넣지 않음 — 수수료율은 판매 곳마다라 브랜드로 거를 줄이 없다(그림 판정에서 물음)
+- 초대 받기 화면 referrer는 `same-origin`(`no-referrer`면 폼 POST의 Origin이 null이 되어 출처 검사가 거절 — e2e로 잼)
+- 재발 막기: 「use client」 파일이 값으로 가져오는 모듈을 따라가 Prisma · `node:`에 닿으면 빨강(`test/unit/client-imports.test.mjs` — 화면이 lib/settings/view.ts 상수를 값으로 가져와 500이 된 사고)

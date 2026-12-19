@@ -32,10 +32,17 @@ export const DEFAULT_TILES: Tile[] = TILE_IDS.filter(
 export const SHIPPING_MAX_WON = 1_000_000
 export const INVITE_NAME_MAX = 40
 export const INVITE_TTL_DAYS = 7
+/** 비용을 한꺼번에 넣는 줄 수 한도(표 저장 · 엑셀 · CSV) */
+export const COST_ROWS_MAX = 500
+/** 한 쪽 줄 수 — 멤버 목록 · 비용 바뀐 내역(명세 「많음」 20줄씩) */
+export const MEMBERS_PAGE = 20
+export const HISTORY_PAGE = 20
 
 export type FieldError = {
   field: string
   code: "required" | "format" | "range" | "unknown" | "duplicate"
+  /** 한꺼번에 넣을 때 몇째 줄(0부터) — 화면은 1부터 보인다 */
+  row?: number
 }
 export type Parsed<T> =
   { ok: true; value: T } | { ok: false; errors: FieldError[] }

@@ -19,10 +19,12 @@ type InviteRow = {
   role: Role
   expires_at: Date
   used_at: Date | null
+  revoked_at: Date | null
 }
 
+/** 쓸 수 있는 초대: 쓰지 않음 · 거두지 않음 · 만료 전 */
 const usable = (r: InviteRow | undefined, now: Date): r is InviteRow =>
-  Boolean(r) && !r!.used_at && r!.expires_at > now
+  Boolean(r) && !r!.used_at && !r!.revoked_at && r!.expires_at > now
 
 /** 초대 화면이 보일 것 — 쓸 수 없으면 null(없음 · 만료 · 이미 씀을 가리지 않음) */
 export async function readInvite(
@@ -32,7 +34,7 @@ export async function readInvite(
   const parsed = parseCookieValue(value)
   if (!parsed || !isKnownTenant(parsed.tenant)) return null
   const rows: InviteRow[] = await prismaFor(parsed.tenant).$queryRaw`
-    SELECT id::text, display_name, role::text AS role, expires_at, used_at
+    SELECT id::text, display_name, role::text AS role, expires_at, used_at, revoked_at
     FROM invite WHERE token_hash = ${hashToken(parsed.token)}`
   const r = rows[0]
   if (!usable(r, now)) return null
@@ -49,7 +51,7 @@ export async function acceptInvite(
   const db = prismaFor(parsed.tenant)
   return db.$transaction(async (tx) => {
     const rows: InviteRow[] = await tx.$queryRaw`
-      SELECT id::text, display_name, role::text AS role, expires_at, used_at
+      SELECT id::text, display_name, role::text AS role, expires_at, used_at, revoked_at
       FROM invite WHERE token_hash = ${hashToken(parsed.token)} FOR UPDATE`
     const r = rows[0]
     if (!usable(r, now)) return null

@@ -47,6 +47,8 @@ describe("배치 견본(3-C)", () => {
       "/layout-preview/faults",
       "/layout-preview/faults/panels",
       "/layout-preview/collect/checks",
+      "/layout-preview/settings/costs",
+      "/layout-preview/settings/members",
     ]) {
       const res = await fetch(`${srv.base}${path}`, { redirect: "manual" })
       expect([path, res.status]).toEqual([path, 404])

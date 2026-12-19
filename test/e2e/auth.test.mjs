@@ -1,6 +1,6 @@
 // 먼저 순서 3 판정 표 D5-D11 · 시험 T-24 · T-25 · T-26 · T-27 · T-23 일부 — 실제 서버 요청으로
 import { createHash } from "node:crypto"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -241,7 +241,7 @@ async function writeCounts() {
     (
       await q(
         url,
-        "select (select count(*)::int from collect_job) j, (select count(*)::int from trigger_log) t, (select count(*)::int from invite) i, (select count(*)::int from operator_pref) p, (select count(*)::int from operator_action) a, (select count(*)::int from cost_rate) c, (select count(*)::int from sales_target) g, (select count(*)::int from operator where removed_at is not null) rm, (select string_agg(id || ':' || role, ',' order by id) from operator) roles",
+        "select (select count(*)::int from collect_job) j, (select count(*)::int from trigger_log) t, (select count(*)::int from invite) i, (select count(*)::int from invite where revoked_at is not null) rv, (select string_agg(encode(token_hash, 'hex'), ',' order by id) from invite) ih, (select count(*)::int from operator_pref) p, (select count(*)::int from operator_action) a, (select count(*)::int from cost_rate) c, (select count(*)::int from sales_target) g, (select count(*)::int from operator where removed_at is not null) rm, (select string_agg(id || ':' || role, ',' order by id) from operator) roles",
       )
     )[0]
   return { a: await one(env.DATABASE_URL_A), b: await one(env.DATABASE_URL_B) }
@@ -255,6 +255,37 @@ describe("D10 모든 Server Action을 세션 없이 직접 부름 (T-24)", () =>
     for (const a of actions)
       expect(await callAction(a), `액션 ${a.name}`).toContain("UNAUTHENTICATED")
     expect(await counts()).toEqual(before)
+  })
+})
+
+/** app 아래 「use server」 파일의 내보낸 액션 이름(설계 · 견본 빼고) */
+function serverActionExports() {
+  /** @param {string} dir @returns {string[]} */
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = join(dir, e.name)
+      if (e.isDirectory())
+        return ["design", "layout-preview", "mock"].includes(e.name)
+          ? []
+          : walk(p)
+      return /\.tsx?$/.test(e.name) ? [p] : []
+    })
+  return walk(join(ROOT, "app"))
+    .map((f) => readFileSync(f, "utf8"))
+    .filter((src) => /^\s*(\/\/[^\n]*\n|\s)*["']use server["']/.test(src))
+    .flatMap((src) =>
+      [...src.matchAll(/export\s+(?:const|async\s+function)\s+(\w+)/g)].map(
+        (m) => m[1],
+      ),
+    )
+}
+
+describe("D12 빌드 manifest = 「use server」 내보내기(화면이 부르지 않는 액션은 manifest에 없어 D12가 못 봄)", () => {
+  it("모든 내보낸 액션이 빌드 manifest에 있음", () => {
+    const names = new Set(buildActions().map((a) => a.name))
+    const exported = serverActionExports()
+    expect(exported.length).toBeGreaterThan(5)
+    expect(exported.filter((n) => !names.has(n))).toEqual([])
   })
 })
 

@@ -17,14 +17,19 @@ import { DEFAULT_TILES } from "../../lib/settings/rules"
 import {
   inviteMember,
   listCosts,
+  listInvites,
   listMembers,
   listTargets,
   readTiles,
   removeMember,
+  renewInvite,
+  revokeInvite,
   saveTiles,
   setCost,
+  setCosts,
   setMemberRole,
   setTarget,
+  setTargets,
 } from "../../lib/settings/write"
 import { newDb, pgConnect, q, resetSettings, until } from "../collect-kit.mjs"
 
@@ -516,5 +521,274 @@ describe("멤버 목록(SC-9)", () => {
     expect(rows.find((r) => r.id === m.operatorId)?.lastSeenAt).toBeInstanceOf(
       Date,
     )
+  })
+})
+
+describe("비용 한꺼번에(SC-7 표 저장 · 엑셀 · CSV 넣기 — W7-2 · D-022)", () => {
+  it("여러 줄을 한 트랜잭션에 · 대상은 코드나 이름 · 기록 한 줄", async () => {
+    const r = await setCosts(admin, "b1", {
+      kind: "fee_rate",
+      via: "file",
+      rows: [
+        { target: "mall-p", value: 10.5, effectiveFrom: "2026-12-01" },
+        { target: "모의몰 C", value: 12, effectiveFrom: "2026-12-01" },
+      ],
+    })
+    expect(r).toEqual({ ok: true, data: { count: 2 } })
+    expect(
+      (await listCosts(db)).map((c) => [c.target, c.value, c.effectiveFrom]),
+    ).toEqual([
+      ["mall-c", "12.0000", "2026-12-01"],
+      ["mall-p", "10.5000", "2026-12-01"],
+    ])
+    const log = await q(URL_A, "select kind, detail from operator_action")
+    expect(log).toEqual([
+      {
+        kind: "cost.set",
+        detail: {
+          kind: "fee_rate",
+          via: "file",
+          rows: [
+            { target: "mall-p", value: 10.5, effectiveFrom: "2026-12-01" },
+            { target: "mall-c", value: 12, effectiveFrom: "2026-12-01" },
+          ],
+        },
+      },
+    ])
+  })
+
+  it("한 줄이라도 틀리면 모두 넣지 않음 · 줄 번호와 까닭 · 같은 대상 · 날 두 번은 duplicate", async () => {
+    const before = await counts()
+    const r = await setCosts(admin, "b2", {
+      kind: "cogs_rate",
+      via: "file",
+      rows: [
+        { target: "b1", value: 40, effectiveFrom: "2026-12-01" },
+        { target: "브랜드 Z9", value: 40, effectiveFrom: "2026-12-01" },
+        { target: "b2", value: 100, effectiveFrom: "2026-12-01" },
+        { target: "브랜드 A1", value: 41, effectiveFrom: "2026-12-01" },
+      ],
+    })
+    expect(r).toMatchObject({ ok: false, code: "INVALID" })
+    if (r.ok) return
+    expect(r.errors).toEqual([
+      { row: 1, field: "target", code: "unknown" },
+      { row: 2, field: "value", code: "range" },
+      { row: 3, field: "target", code: "duplicate" },
+    ])
+    expect(await counts()).toEqual(before)
+  })
+
+  it("줄 0개 · 501줄 · 모르는 종류 → INVALID · 0건", async () => {
+    const before = await counts()
+    const row = { target: "b1", value: 3000, effectiveFrom: "2026-12-01" }
+    for (const input of [
+      { kind: "shipping_won", via: "table", rows: [] },
+      {
+        kind: "shipping_won",
+        via: "table",
+        rows: Array.from({ length: 501 }, (_, i) => ({
+          ...row,
+          effectiveFrom: `2026-${String((i % 12) + 1).padStart(2, "0")}-01`,
+        })),
+      },
+      { kind: "other", via: "table", rows: [row] },
+      { kind: "shipping_won", via: "mail", rows: [row] },
+    ])
+      expect((await setCosts(admin, "b3", input)).ok).toBe(false)
+    expect(await counts()).toEqual(before)
+  })
+})
+
+describe("목표 한꺼번에(SC-7 목표 넣기 양식)", () => {
+  it("세 지표를 한 트랜잭션에 · null은 지움 · 기록 한 줄", async () => {
+    await setTarget(admin, "g0", {
+      brand: "b1",
+      month: "2027-01",
+      metric: "roas",
+      value: 4,
+    })
+    const r = await setTargets(admin, "g1", {
+      brand: "b1",
+      month: "2027-01",
+      values: { sales: 120_000_000, ad_cost: 24_000_000, roas: null },
+    })
+    expect(r).toEqual({ ok: true, data: { ok: true } })
+    expect(
+      (await listTargets(db, "2027-01-01", 1))
+        .map((t) => [t.metric, Number(t.value)])
+        .sort(),
+    ).toEqual([
+      ["ad_cost", 24_000_000],
+      ["sales", 120_000_000],
+    ])
+    expect(
+      await q(
+        URL_A,
+        "select kind, detail from operator_action where request_id = 'g1'",
+      ),
+    ).toEqual([
+      {
+        kind: "target.set",
+        detail: {
+          brand: "b1",
+          month: "2027-01",
+          values: { sales: 120000000, ad_cost: 24000000, roas: null },
+        },
+      },
+    ])
+  })
+
+  it("한 칸이라도 틀리면 모두 저장하지 않음 · 칸 이름은 지표", async () => {
+    const before = await counts()
+    const r = await setTargets(admin, "g2", {
+      brand: "b1",
+      month: "2027-01",
+      values: { sales: 1.5, ad_cost: 1000, roas: 3.333 },
+    })
+    expect(r).toMatchObject({
+      ok: false,
+      code: "INVALID",
+      errors: [
+        { field: "sales", code: "range" },
+        { field: "roas", code: "range" },
+      ],
+    })
+    expect(
+      await setTargets(admin, "g3", {
+        brand: "b9",
+        month: "2027-13",
+        values: { sales: 1 },
+      }),
+    ).toMatchObject({ ok: false, code: "INVALID" })
+    expect(await counts()).toEqual(before)
+  })
+})
+
+describe("대기 중 초대 · 새 링크 · 거두기(SC-9 · W7 시안 판정 D-023)", () => {
+  /** @param {string} name */
+  async function invite(name) {
+    const r = await inviteMember(admin, `p-${name}`, { name, role: "viewer" })
+    if (!r.ok) throw new Error("초대 실패")
+    return r.data.url.split("/invite/")[1]
+  }
+
+  it("목록은 쓰지 않고 거두지 않은 초대(만료 포함 · 늦게 만든 것부터) · 만든 사람 이름", async () => {
+    await invite("첫째")
+    await invite("둘째")
+    const used = await invite("쓴 사람")
+    await acceptInvite(used)
+    await q(
+      URL_A,
+      "update invite set expires_at = now() - interval '1 second' where display_name = '첫째'",
+    )
+    const rows = await listInvites(db)
+    expect(rows.map((r) => [r.name, r.role, r.createdBy, r.expired])).toEqual([
+      ["둘째", "viewer", "고객사 A 운영 담당자", false],
+      ["첫째", "viewer", "고객사 A 운영 담당자", true],
+    ])
+  })
+
+  it("새 링크 → 앞 링크는 못 씀 · 새 링크로 들어옴 · 만료 7일 다시 · 기록에 토큰 없음", async () => {
+    const old = await invite("다시 받을 사람")
+    const [row] = await listInvites(db)
+    const now = new Date()
+    const r = await renewInvite(admin, "n1", { inviteId: row.id }, now)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const fresh = r.data.url.split("/invite/")[1]
+    expect(fresh).not.toBe(old)
+    expect(r.data.expiresAt).toBe(
+      new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+    )
+    expect(await readInvite(old)).toBeNull()
+    expect(await acceptInvite(old)).toBeNull()
+    expect(
+      JSON.stringify(await q(URL_A, "select detail from operator_action")),
+    ).not.toContain(fresh.slice(2))
+    expect(
+      await q(
+        URL_A,
+        "select kind, detail from operator_action where request_id = 'n1'",
+      ),
+    ).toEqual([
+      {
+        kind: "member.invite.renew",
+        detail: { inviteId: row.id, expiresAt: r.data.expiresAt },
+      },
+    ])
+    expect((await acceptInvite(fresh))?.value.startsWith("a.")).toBe(true)
+  })
+
+  it("거두기 → 링크로 못 들어옴 · 목록에서 빠짐 · 다시 거두기 · 새 링크는 NOT_FOUND", async () => {
+    const value = await invite("거둘 사람")
+    const [row] = await listInvites(db)
+    expect(await revokeInvite(admin, "v1", { inviteId: row.id })).toEqual({
+      ok: true,
+      data: { ok: true },
+    })
+    expect(await readInvite(value)).toBeNull()
+    expect(await acceptInvite(value)).toBeNull()
+    expect(await listInvites(db)).toEqual([])
+    const before = await counts()
+    expect(await revokeInvite(admin, "v2", { inviteId: row.id })).toMatchObject(
+      { ok: false, code: "NOT_FOUND" },
+    )
+    expect(await renewInvite(admin, "v3", { inviteId: row.id })).toMatchObject({
+      ok: false,
+      code: "NOT_FOUND",
+    })
+    expect(await counts()).toEqual(before)
+    expect(
+      await q(
+        URL_A,
+        "select kind, detail from operator_action where request_id = 'v1'",
+      ),
+    ).toEqual([{ kind: "member.invite.revoke", detail: { inviteId: row.id } }])
+  })
+
+  it("쓴 초대 · 없는 id · 꼴이 틀린 id · 다른 고객사 초대 → 거절 · 0건", async () => {
+    const used = await invite("이미 쓴 사람")
+    await acceptInvite(used)
+    const usedId = (await q(URL_A, "select id::text from invite"))[0].id
+    const dbB = newDb(URL_B, "sss-s-b")
+    extra.push(dbB)
+    const other = await inviteMember(
+      { db: dbB, operatorId: "demo-b", tenant: "b" },
+      "o",
+      { name: "B 사람", role: "viewer" },
+    )
+    if (!other.ok) throw new Error()
+    const otherId = (await q(URL_B, "select id::text from invite"))[0].id
+    const before = { a: await counts(URL_A), b: await counts(URL_B) }
+    for (const inviteId of [
+      usedId,
+      otherId,
+      "00000000-0000-0000-0000-000000000000",
+    ]) {
+      expect((await revokeInvite(admin, "x", { inviteId })).ok).toBe(false)
+      expect((await renewInvite(admin, "x", { inviteId })).ok).toBe(false)
+    }
+    for (const inviteId of ["", "nope", 7])
+      expect(await revokeInvite(admin, "x", { inviteId })).toMatchObject({
+        code: "INVALID",
+      })
+    expect({ a: await counts(URL_A), b: await counts(URL_B) }).toEqual(before)
+  })
+})
+
+describe("멤버 목록 거르기 · 쪽(SC-9 많음)", () => {
+  it("이름 검색 · 역할 · 20줄씩", async () => {
+    for (let i = 0; i < 21; i++)
+      await member(`검색 멤버 ${String(i).padStart(2, "0")}`, "viewer")
+    const all = await listMembers(db, 1, { q: "검색 멤버" })
+    expect([all.rows.length, all.total]).toEqual([20, 21])
+    expect((await listMembers(db, 2, { q: "검색 멤버" })).rows.length).toBe(1)
+    expect(
+      (await listMembers(db, 1, { role: "admin" })).rows.map((r) => r.id),
+    ).toEqual(["demo-a"])
+    expect((await listMembers(db, 1, { q: "멤버 07" })).total).toBe(1)
+    // LIKE 특수 글자는 글자 그대로
+    expect((await listMembers(db, 1, { q: "%" })).total).toBe(0)
   })
 })

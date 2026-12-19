@@ -1,10 +1,11 @@
 "use client"
 
-// 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴 셋: 통합 매출 · 수집 로그 · 사고 스위치
+// 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 수집(수집 로그 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
+// 설정의 연결 · 알림은 화면을 만들 때 더한다(만들지 않은 화면 링크는 test/unit/internal-links.test.mjs가 막음)
 // 머리말 사용자 메뉴: 담당자 · 「고객사 X · 지원자 개인 데모」 · 로그아웃(POST /api/session/logout — 이 세션만 없앰)
 import { useRef, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
-import { BarChart3, ListChecks, ToggleLeft } from "lucide-react"
+import { BarChart3, ListChecks, Target, ToggleLeft, Users } from "lucide-react"
 import { AdminFrame, type Crumb, type SideNavGroup } from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { COPY } from "@/app/copy"
@@ -19,9 +20,19 @@ const NAV: SideNavGroup[] = [
       { href: "/collect/faults", label: S.faults.title, icon: <ToggleLeft /> },
     ],
   },
+  {
+    title: COPY.frame.navSettings,
+    items: [
+      { href: "/settings/costs", label: S.costs.title, icon: <Target /> },
+      { href: "/settings/members", label: S.members.title, icon: <Users /> },
+    ],
+  },
 ]
 
 export function crumbsOf(pathname: string): Crumb[] {
+  if (pathname.startsWith("/settings/costs")) return [{ label: S.costs.title }]
+  if (pathname.startsWith("/settings/members"))
+    return [{ label: S.members.title }]
   if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
   if (pathname.startsWith("/collect/jobs/"))
     return [

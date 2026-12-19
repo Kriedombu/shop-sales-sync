@@ -171,9 +171,9 @@ const TILE_HREF: Record<TileId, string> = {
   target: "#sc2-notes",
   reported_roas: "#sc2-ads",
 }
-/** 비용 · 목표가 없는 칸의 갈 곳 — 명세는 SC-7(비용 · 목표) 링크. SC-7 화면은 먼저 순서 7-F에서 만든다 — 그때까지는 그 지표의 정의로
- *  (만들지 않은 화면으로 가면 404이고 Next 미리 불러오기가 끝나지 않음 · test/unit/internal-links.test.mjs). 🔴 7-F에서 「/settings/costs」로 */
-const COSTS_HREF = "#sc2-notes"
+/** 비용 · 목표가 없는 칸의 갈 곳 — 명세 SC-7(비용 · 목표) 링크. 목표는 그 화면의 목표 탭 */
+const COSTS_HREF = "/settings/costs"
+const TARGETS_HREF = "/settings/costs?tab=targets"
 export const SECTION = {
   channels: "sc2-channels",
   ads: "sc2-ads",
@@ -257,7 +257,7 @@ function targetTile(
     return {
       value: C.none,
       hint: role === "admin" ? T.noTarget : T.noTargetViewer,
-      href: role === "admin" ? COSTS_HREF : TILE_HREF.target,
+      href: role === "admin" ? TARGETS_HREF : TILE_HREF.target,
       primary: null,
     }
   return {

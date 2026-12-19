@@ -8,7 +8,13 @@ import { loginButton, startServer } from "./server.mjs"
 
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-const APP_PATHS = ["/", "/collect", "/collect/faults"]
+const APP_PATHS = [
+  "/",
+  "/collect",
+  "/collect/faults",
+  "/settings/costs",
+  "/settings/members",
+]
 const TENANT_A = loginButton("demo-a")
 const USER_MENU = 'button[aria-label^="사용자 메뉴"]'
 
@@ -150,7 +156,9 @@ describe("D15 로그인 화면 · 보호된 틀", () => {
         /** @type {string[]} */ (r.axe).length ||
         /** @type {unknown[]} */ (r.render).length,
     )
-    expect(out).toHaveLength(SCHEMES.length * (WIDTHS.length * 4 + 1))
+    expect(out).toHaveLength(
+      SCHEMES.length * (WIDTHS.length * (APP_PATHS.length + 1) + 1),
+    )
     expect(bad).toEqual([])
   })
 
