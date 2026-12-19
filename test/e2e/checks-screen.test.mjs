@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
+import { openPage } from "./open-page.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -100,7 +101,7 @@ async function collect(
 }
 
 async function fresh() {
-  return (await browser.createBrowserContext()).newPage()
+  return openPage(await browser.createBrowserContext())
 }
 
 async function login(

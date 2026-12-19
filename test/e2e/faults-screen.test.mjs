@@ -8,6 +8,8 @@ import axe from "axe-core"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { q } from "../collect-kit.mjs"
+import { openPage } from "./open-page.mjs"
+import { press } from "./press.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -98,7 +100,7 @@ async function turnOn(
 }
 
 async function fresh() {
-  return (await browser.createBrowserContext()).newPage()
+  return openPage(await browser.createBrowserContext())
 }
 
 async function login(
@@ -170,31 +172,6 @@ const waitText = (
   /** @type {import("puppeteer").Page} */ page,
   /** @type {string} */ t,
 ) => page.waitForFunction((x) => document.body.innerText.includes(x), {}, t)
-
-/** 이름으로 단추 누르기(창 안이면 within) */
-async function press(
-  /** @type {import("puppeteer").Page} */ page,
-  /** @type {string} */ name,
-  /** @type {string} */ within = "body",
-) {
-  const ok = await page.evaluate(
-    (n, w) => {
-      const root = document.querySelector(w)
-      const all = [...(root?.querySelectorAll("button") ?? [])]
-      // 확인 창 단추는 처리 중 글이 숨어 함께 들어 있다(「모두 끄기모두 끄기끄는 중」) — 앞부분으로
-      const b = all.find(
-        (x) => x.textContent?.trim().startsWith(n) && !x.disabled,
-      )
-      b?.click()
-      return b
-        ? true
-        : `${root?.getAttribute("role")} ${all.map((x) => `[${x.textContent?.trim()}|${x.disabled}]`).join(" ")}`
-    },
-    name,
-    within,
-  )
-  expect(ok, `단추 「${name}」`).toBe(true)
-}
 
 describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
   it(

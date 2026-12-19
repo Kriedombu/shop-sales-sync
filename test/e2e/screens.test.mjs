@@ -3,6 +3,7 @@
 import axe from "axe-core"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { openPage } from "./open-page.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -49,7 +50,7 @@ afterAll(async () => {
 
 /** 쿠키를 나누지 않는 새 창(로그인한 창과 손님 창이 섞이지 않게) */
 async function fresh() {
-  return (await browser.createBrowserContext()).newPage()
+  return openPage(await browser.createBrowserContext())
 }
 
 /** @param {import("puppeteer").Page} page */

@@ -14,6 +14,7 @@ import {
 } from "vitest"
 import puppeteer from "puppeteer"
 import { q, resetQueue, until } from "../collect-kit.mjs"
+import { openPage } from "./open-page.mjs"
 import { login, loginButton, startServer } from "./server.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -331,7 +332,7 @@ describe("C28 브라우저에서 「지금 수집」 (N2 · T-42 재료)", () =>
     expect(f.status).toBe(200)
     const browser = await puppeteer.launch({ headless: true })
     try {
-      const page = await (await browser.createBrowserContext()).newPage()
+      const page = await openPage(await browser.createBrowserContext())
       await page.goto(`${base}/login`, { waitUntil: "networkidle0" })
       await Promise.all([
         page.waitForNavigation({ waitUntil: "networkidle0" }),

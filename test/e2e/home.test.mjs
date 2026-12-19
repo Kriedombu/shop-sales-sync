@@ -1,6 +1,7 @@
 // 로그인 화면 → 데모 계정 버튼 → 첫 화면을 실제 Chrome(Puppeteer)으로 누르고 kriedombu-ui 렌더 검사(checkRender)를 건다
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { openPage } from "./open-page.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -18,7 +19,7 @@ afterAll(async () => {
 
 describe("로그인 → 첫 화면", () => {
   it("로그인 없이 첫 화면을 열면 로그인으로 · 버튼을 누르면 첫 화면 · 렌더 검사 위반 없음", async () => {
-    const page = await browser.newPage()
+    const page = await openPage(browser)
     const res = await page.goto(srv.base, { waitUntil: "networkidle0" })
     expect(res?.status()).toBe(200)
     expect(new URL(page.url()).pathname).toBe("/login")

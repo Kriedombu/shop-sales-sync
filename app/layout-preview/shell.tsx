@@ -1,12 +1,15 @@
 "use client"
 
-// 배치 견본의 셸 — AdminFrame(어드민 셸). 메뉴 셋: 통합 매출 · 수집 로그 · 사고 스위치
+// 배치 견본의 셸 — AdminFrame(어드민 셸). 메뉴: 통합 매출 · 알림 · 수집 로그 · 사고 스위치 · 연결 · 설정
+// 모의 수신함 견본은 앱 셸 밖(실제 화면처럼 — 틀 없이 children만)
 // 켜진 사고 스위치가 있으면 모든 화면 위에 띠(screens.md 상태 명세 「성공 + 경고」 SC-5 칸)
 import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import {
   BarChart3,
+  Bell,
   Cable,
+  Inbox,
   ListChecks,
   Target,
   ToggleLeft,
@@ -18,7 +21,16 @@ import { COPY } from "@/app/copy"
 
 const BASE = "/layout-preview"
 const NAV: SideNavGroup[] = [
-  { items: [{ href: BASE, label: "통합 매출", icon: <BarChart3 /> }] },
+  {
+    items: [
+      { href: BASE, label: "통합 매출", icon: <BarChart3 /> },
+      {
+        href: `${BASE}/notifications`,
+        label: COPY.screens.notes.nav("2"),
+        icon: <Inbox />,
+      },
+    ],
+  },
   {
     title: "수집",
     items: [
@@ -34,6 +46,11 @@ const NAV: SideNavGroup[] = [
         href: `${BASE}/settings/costs`,
         label: "비용 · 목표",
         icon: <Target />,
+      },
+      {
+        href: `${BASE}/settings/notify`,
+        label: COPY.screens.notify.title,
+        icon: <Bell />,
       },
       {
         href: `${BASE}/settings/members`,
@@ -69,6 +86,10 @@ function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith(`${BASE}/connections`))
     return [{ label: COPY.screens.connections.title }]
   if (pathname.startsWith(`${BASE}/faults`)) return [{ label: "사고 스위치" }]
+  if (pathname.startsWith(`${BASE}/notifications`))
+    return [{ label: COPY.screens.notes.title }]
+  if (pathname.startsWith(`${BASE}/settings/notify`))
+    return [{ label: COPY.screens.notify.title }]
   if (pathname.startsWith(`${BASE}/settings/costs`))
     return [{ label: "비용 · 목표" }]
   if (pathname.startsWith(`${BASE}/settings/members`))
@@ -78,6 +99,7 @@ function crumbsOf(pathname: string): Crumb[] {
 
 export default function PreviewShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  if (pathname.startsWith(`${BASE}/mock-inbox`)) return children
   return (
     <NextNavLocation>
       <AdminFrame
@@ -92,10 +114,12 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
       >
         {/* 「확인 필요」 상태 견본(먼저 순서 6)은 실제 화면과 견주므로 3-C 견본 띠를 두지 않는다 */}
         {/* 사고 스위치 견본(8-F)은 실제 화면처럼 띠 없이 — 실제 띠(FaultBand)는 ?state=band */}
-        {/* 연결 견본(8-G)도 실제 화면처럼 띠 없이 */}
+        {/* 연결 견본(8-G) · 알림 견본(8-H)도 실제 화면처럼 띠 없이 */}
         {pathname.startsWith(`${BASE}/collect/checks`) ||
         pathname.startsWith(`${BASE}/collect/faults`) ||
-        pathname.startsWith(`${BASE}/connections`) ? null : (
+        pathname.startsWith(`${BASE}/connections`) ||
+        pathname.startsWith(`${BASE}/notifications`) ||
+        pathname.startsWith(`${BASE}/settings/notify`) ? null : (
           <Banner
             variant="strip"
             aria-label="사고 스위치"

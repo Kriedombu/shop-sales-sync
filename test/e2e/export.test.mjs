@@ -11,6 +11,7 @@ import { parseCsv } from "../../lib/settings/sheet"
 import { setCosts } from "../../lib/settings/write"
 import { newDb, q, resetQueue, resetSettings, until } from "../collect-kit.mjs"
 import { seedSales } from "../sales-seed.mjs"
+import { openPage } from "./open-page.mjs"
 import { login, loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -134,7 +135,7 @@ async function pageFor(account, dir) {
   const ctx = await browser.createBrowserContext({
     downloadBehavior: { policy: "allow", downloadPath: dir },
   })
-  const page = await ctx.newPage()
+  const page = await openPage(ctx)
   await page.setViewport({ width: 1280, height: 900 })
   await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
   await Promise.all([

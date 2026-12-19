@@ -26,7 +26,13 @@ import {
 } from "../../lib/notify/after-run.mjs"
 import { notify } from "../../lib/notify/notify.mjs"
 import {
+  listNotes,
+  notifySettings,
+  unreadCount,
+} from "../../lib/data/notifications"
+import {
   readNotifications,
+  saveNotifySettings,
   setNotifyRule,
   setWebhook,
 } from "../../lib/notify/settings"
@@ -880,6 +886,249 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
       false,
     )
     expect((await readNotifications(admin, { ids: [] })).ok).toBe(false)
+  })
+
+  it("SC-8.1 알림함 — 최근 50개 · 종류 갈래 · 15개씩 · 안 읽음은 사람마다 · 누르면 가는 곳", async () => {
+    await cleanRest()
+    for (const kind of ["anomaly", "report_daily", "report_weekly"])
+      await setNotifyRule(admin, rid(), {
+        kind,
+        enabled: true,
+        params: kind === "anomaly" ? { metric: "sales", pct: 30 } : { hour: 7 },
+      })
+    const JOB = "0b9d3c1e-6a2f-4e7b-9c1d-2f3a4b5c6d7e"
+    const ACC = "7f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f"
+    const SUBJECT = {
+      job_failed_final: { job: JOB, account: ACC, error_type: "auth" },
+      source_auto_paused: { account: ACC, job: JOB },
+      anomaly: { metric: "sales", brand: "b1", day: "2026-12-17", change: -42 },
+      report_daily: { from: "2026-12-17", to: "2026-12-17" },
+      report_weekly: { from: "2026-12-08", to: "2026-12-14" },
+    }
+    const KINDS = /** @type {const} */ ([
+      "job_failed_final",
+      "source_auto_paused",
+      "anomaly",
+      "report_daily",
+      "report_weekly",
+    ])
+    // 55개 — 종류를 돌아가며(가장 새것 50개에 종류마다 10개)
+    await db.$transaction(async (tx) => {
+      for (let i = 0; i < 55; i++)
+        await notify(tx, {
+          kind: KINDS[i % 5],
+          idemKey: `sc81-${i}`,
+          subject: SUBJECT[KINDS[i % 5]],
+          title: `t${i}`,
+          body: `b${i}`,
+        })
+    })
+    const all = await listNotes(admin, { filter: "all", shown: 15 })
+    expect([all.rows.length, all.total, all.all, all.unread]).toEqual([
+      15, 50, 55, 50,
+    ])
+    expect(all.rows.map((r) => r.title).slice(0, 3)).toEqual([
+      "t54",
+      "t53",
+      "t52",
+    ])
+    expect(
+      Object.fromEntries(all.rows.slice(0, 5).map((r) => [r.kind, r.href])),
+    ).toEqual({
+      report_weekly: "/?from=2026-12-08&to=2026-12-14",
+      report_daily: "/?from=2026-12-17&to=2026-12-17",
+      anomaly: "/?from=2026-12-17&to=2026-12-17&brand=b1",
+      source_auto_paused: `/connections/${ACC}`,
+      job_failed_final: `/collect?job=${JOB}`,
+    })
+    const by = async (/** @type {any} */ filter, shown = 50) => {
+      const p = await listNotes(admin, { filter, shown })
+      return [p.rows.length, p.total]
+    }
+    expect(await by("fail")).toEqual([20, 20])
+    expect(await by("anomaly")).toEqual([10, 10])
+    expect(await by("report", 15)).toEqual([15, 20])
+    expect(await by("all", 50)).toEqual([50, 50])
+    // 읽음은 내 것만 · 안 읽음 갈래 · 셸 수
+    expect(await unreadCount(admin)).toBe(50)
+    await readNotifications(admin, { ids: [all.rows[0].id, all.rows[1].id] })
+    expect(await unreadCount(admin)).toBe(48)
+    expect(await unreadCount(viewer)).toBe(50)
+    expect(await by("unread")).toEqual([48, 48])
+    const after = await listNotes(admin, { filter: "all", shown: 15 })
+    expect(after.rows.slice(0, 3).map((r) => r.unread)).toEqual([
+      false,
+      false,
+      true,
+    ])
+    // 모두 읽음 → 0 · 갈래 「안 읽음」은 빈 목록(전체 수는 그대로)
+    await readNotifications(admin, { all: true })
+    expect(await unreadCount(admin)).toBe(0)
+    const none = await listNotes(admin, { filter: "unread", shown: 15 })
+    expect([none.rows.length, none.total, none.all, none.unread]).toEqual([
+      0, 0, 55, 0,
+    ])
+  })
+
+  it("SC-8 설정 읽기 — 기본값 · 웹훅 · 보내지 못한 수(켠 받는 곳만)", async () => {
+    await cleanRest()
+    expect(await notifySettings(admin)).toEqual({
+      failure: true,
+      autoPaused: true,
+      anomaly: { enabled: false, metric: "sales", pct: 30 },
+      daily: { enabled: false, hour: 7 },
+      weekly: { enabled: false, hour: 7 },
+      webhook: null,
+      pending: 0,
+      failed: 0,
+    })
+    const url = `${MOCK}/mock/inbox/${await createInbox("a")}`
+    await setWebhook(admin, rid(), { url })
+    await db.$transaction(async (tx) => {
+      for (const k of ["p1", "p2", "f1"])
+        await notify(tx, {
+          kind: "job_failed_final",
+          idemKey: k,
+          subject: {},
+          title: k,
+          body: k,
+        })
+    })
+    await q(
+      URL_A,
+      "UPDATE webhook_delivery d SET status = 'failed' FROM notification n WHERE n.id = d.notification_id AND n.idem_key = 'f1'",
+    )
+    expect(await notifySettings(admin)).toMatchObject({
+      webhook: { url, enabled: true },
+      pending: 2,
+      failed: 1,
+    })
+    await setWebhook(admin, rid(), { url: null })
+    expect(await notifySettings(admin)).toMatchObject({
+      webhook: { url, enabled: false },
+      pending: 0,
+      failed: 0,
+    })
+  })
+
+  it("SC-8 한꺼번에 저장 — 바뀐 것만 기록 · 칸 오류는 칸 이름으로 · 거절은 변경 0", async () => {
+    await cleanRest()
+    const base = {
+      failure: true,
+      autoPaused: true,
+      anomaly: { enabled: false, metric: "sales", pct: 30 },
+      daily: { enabled: false, hour: 7 },
+      weekly: { enabled: false, hour: 7 },
+      webhook: { enabled: false, url: "" },
+    }
+    expect(await saveNotifySettings(admin, rid(), base)).toEqual({
+      ok: true,
+      data: { changed: 0 },
+    })
+    expect(await actions()).toEqual({})
+    const rules = () =>
+      q(
+        URL_A,
+        "SELECT kind::text, enabled, params FROM notification_rule ORDER BY kind::text",
+      )
+    const before = await rules()
+    const key = await createInbox("a")
+    const url = `${MOCK}/mock/inbox/${key}`
+    /** @type {[unknown, string[]][]} */
+    const bad = [
+      [{ ...base, anomaly: { ...base.anomaly, pct: 4 } }, ["anomaly.pct"]],
+      [{ ...base, anomaly: { ...base.anomaly, pct: 501 } }, ["anomaly.pct"]],
+      [{ ...base, anomaly: { ...base.anomaly, pct: 30.5 } }, ["anomaly.pct"]],
+      [
+        { ...base, anomaly: { ...base.anomaly, metric: "orders" } },
+        ["anomaly.metric"],
+      ],
+      [{ ...base, daily: { enabled: true, hour: 24 } }, ["daily.hour"]],
+      [{ ...base, weekly: { enabled: true, hour: -1 } }, ["weekly.hour"]],
+      [{ ...base, failure: "yes" }, ["failure"]],
+      [{ ...base, webhook: { enabled: true, url: "" } }, ["webhook.url"]],
+      [
+        {
+          ...base,
+          webhook: { enabled: true, url: "https://example.com/hook" },
+        },
+        ["webhook.url"],
+      ],
+      [
+        {
+          ...base,
+          webhook: {
+            enabled: true,
+            url: `${MOCK}/mock/inbox/b-${key.slice(2)}`,
+          },
+        },
+        ["webhook.url"],
+      ],
+      [
+        {
+          ...base,
+          anomaly: { enabled: true, metric: "x", pct: 0 },
+          daily: { enabled: true, hour: 99 },
+        },
+        ["anomaly.metric", "anomaly.pct", "daily.hour"],
+      ],
+      [null, ["failure", "autoPaused", "anomaly.enabled"]],
+    ]
+    for (const [input, fields] of bad) {
+      const r = await saveNotifySettings(admin, rid(), input)
+      expect(r.ok, JSON.stringify(input)).toBe(false)
+      const got = /** @type {any} */ (r).errors.map(
+        (/** @type {any} */ e) => e.field,
+      )
+      for (const f of fields) expect(got, JSON.stringify(input)).toContain(f)
+    }
+    expect(await rules()).toEqual(before)
+    expect(await actions()).toEqual({})
+    // 둘을 바꾸고 웹훅을 켬 → 규칙 둘 · 웹훅 하나
+    const next = {
+      ...base,
+      anomaly: { enabled: true, metric: "roas", pct: 50 },
+      daily: { enabled: true, hour: 9 },
+      webhook: { enabled: true, url },
+    }
+    expect(await saveNotifySettings(admin, rid(), next)).toEqual({
+      ok: true,
+      data: { changed: 3 },
+    })
+    expect(await actions()).toEqual({ "notify.rule": 2, "notify.webhook": 1 })
+    expect(await notifySettings(admin)).toMatchObject({
+      anomaly: { enabled: true, metric: "roas", pct: 50 },
+      daily: { enabled: true, hour: 9 },
+      weekly: { enabled: false, hour: 7 },
+      webhook: { url, enabled: true },
+    })
+    // 같은 값을 다시 → 기록 없음 · 웹훅만 끄면 주소는 남김
+    expect(await saveNotifySettings(admin, rid(), next)).toEqual({
+      ok: true,
+      data: { changed: 0 },
+    })
+    expect(
+      await saveNotifySettings(admin, rid(), {
+        ...next,
+        webhook: { enabled: false, url },
+      }),
+    ).toEqual({ ok: true, data: { changed: 1 } })
+    expect(await actions()).toEqual({ "notify.rule": 2, "notify.webhook": 2 })
+    expect(await q(URL_A, "SELECT url, enabled FROM webhook_endpoint")).toEqual(
+      [{ url, enabled: false }],
+    )
+    const logged = await q(
+      URL_A,
+      "SELECT detail FROM operator_action WHERE kind = 'notify.rule' ORDER BY id",
+    )
+    expect(logged.map((r) => r.detail)).toEqual([
+      {
+        kind: "anomaly",
+        enabled: true,
+        params: { metric: "roas", pct: 50 },
+      },
+      { kind: "report_daily", enabled: true, params: { hour: 9 } },
+    ])
   })
 })
 

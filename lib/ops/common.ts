@@ -56,3 +56,18 @@ export async function jobEvent(
     VALUES (${requestId}, ${who.tenant}, ${job.id}::uuid, ${job.lease_no}, ${type}::job_event_type, NULL,
       ${job.attempts}, ${JSON.stringify(detail)}::jsonb)`
 }
+
+/** JSON 값이 같은지(객체 키 순서 무관 — PostgreSQL jsonb는 키를 길이 · 글자 순으로 다시 늘어놓아 돌려준다) */
+export function sameJson(a: unknown, b: unknown): boolean {
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(canon)
+      : v !== null && typeof v === "object"
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+          )
+        : v
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b))
+}

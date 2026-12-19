@@ -5,6 +5,7 @@
 import axe from "axe-core"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { openPage } from "./open-page.mjs"
 import { checkPage } from "./render.mjs"
 import { startServer } from "./server.mjs"
 
@@ -69,7 +70,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
  */
 async function sweep(path, states) {
   const ctx = await browser.createBrowserContext()
-  const pages = await Promise.all(WIDTHS.map(() => ctx.newPage()))
+  const pages = await Promise.all(WIDTHS.map(() => openPage(ctx)))
   const out = []
   /** @type {string[]} */ const missing = []
   try {

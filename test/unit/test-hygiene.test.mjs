@@ -58,7 +58,34 @@ export function changeReadViolations(
   return bad
 }
 
+/** 위반: e2e가 단추 누르기(쪽 page를 받는 press)를 제 파일에 다시 만듦 — 공용 press.mjs(누르기 전 보임 · 켜짐을 기다림)를 쓴다(8-H).
+ *  HTTP 요청 도우미 press(cookie)는 단추가 아니라 뺀다 */
+export function pressViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  const PAGE_PRESS =
+    /async\s+function\s+press\s*\(\s*(\/\*\*\s*@type\s*\{import\("puppeteer"\)\.Page\}\s*\*\/\s*)?page\b/
+  return files
+    .filter(
+      ({ file, src }) => !file.endsWith("/press.mjs") && PAGE_PRESS.test(src),
+    )
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
+/** 위반: e2e가 새 쪽을 open-page.mjs 밖에서 엶 — 뒤 탭은 흘려 보낸 내용이 드러나지 않아(rAF 멈춤) 「불러오는 중」을 판정한다(8-H) */
+export function newPageViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  return files
+    .filter(
+      ({ file, src }) =>
+        !file.endsWith("/open-page.mjs") && /\.newPage\s*\(/.test(src),
+    )
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
 /** 위반: 로그인 폼을 글(aria-label)로 고름 */
+
 export function loginSelectorViolations(
   /** @type {{ file: string, src: string }[]} */ files,
 ) {
@@ -129,6 +156,40 @@ describe("시험 위생", () => {
 
   it("로그인 버튼은 계정 값으로 고름(loginButton)", () => {
     expect(loginSelectorViolations(read(["scripts", "test/e2e"]))).toEqual([])
+  })
+
+  it("e2e 새 쪽은 open-page.mjs로만(초점 흉내)", () => {
+    expect(newPageViolations(read(["test/e2e"]))).toEqual([])
+    expect(
+      newPageViolations([
+        { file: "/x/a.test.mjs", src: "const p = await ctx.newPage()" },
+        {
+          file: "/x/b.test.mjs",
+          src: "(await browser.createBrowserContext()).newPage()",
+        },
+        { file: "/x/open-page.mjs", src: "await owner.newPage()" },
+        { file: "/x/ok.test.mjs", src: "await openPage(ctx)" },
+      ]),
+    ).toEqual(["/x/a.test.mjs", "/x/b.test.mjs"])
+  })
+
+  it("e2e 단추 누르기는 공용 press.mjs만", () => {
+    expect(pressViolations(read(["test/e2e"]))).toEqual([])
+    expect(
+      pressViolations([
+        { file: "/x/bad.test.mjs", src: "async function press(\n  page," },
+        {
+          file: "/x/press.mjs",
+          src: "export async function press(page, name) {",
+        },
+        { file: "/x/ok.test.mjs", src: 'import { press } from "./press.mjs"' },
+        {
+          file: "/x/bad2.test.mjs",
+          src: 'async function press(\n  /** @type {import("puppeteer").Page} */ page,',
+        },
+        { file: "/x/http.test.mjs", src: "async function press(cookie) {" },
+      ]),
+    ).toEqual(["/x/bad.test.mjs", "/x/bad2.test.mjs"])
   })
 
   it("검사가 위반을 잡음(견본)", () => {

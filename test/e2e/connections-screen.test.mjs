@@ -14,6 +14,8 @@ import axe from "axe-core"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { accountId, q, resetQueue } from "../collect-kit.mjs"
+import { openPage } from "./open-page.mjs"
+import { press } from "./press.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -101,7 +103,7 @@ async function clean() {
 }
 
 async function fresh() {
-  return (await browser.createBrowserContext()).newPage()
+  return openPage(await browser.createBrowserContext())
 }
 
 async function login(
@@ -197,32 +199,6 @@ const buttonState = (
     name,
     within,
   )
-
-async function press(
-  /** @type {import("puppeteer").Page} */ page,
-  /** @type {string} */ name,
-  /** @type {string} */ within = "body",
-) {
-  const ok = await page.evaluate(
-    (n, w) => {
-      const all = [
-        ...(document.querySelector(w)?.querySelectorAll("button") ?? []),
-      ]
-      const b = all.find(
-        (x) =>
-          x.getClientRects().length > 0 &&
-          x.textContent?.trim().startsWith(n) &&
-          !x.disabled &&
-          x.getAttribute("aria-disabled") !== "true",
-      )
-      b?.click()
-      return b ? true : all.map((x) => `[${x.textContent?.trim()}]`).join(" ")
-    },
-    name,
-    within,
-  )
-  expect(ok, `단추 「${name}」`).toBe(true)
-}
 
 /** 보이는 입력 칸을 이름(라벨 앞부분)으로 찾아 값을 바꿈 */
 async function fill(
@@ -551,9 +527,9 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
       expect(await buttonState(viewer, "줄 더하기")).toEqual([true])
 
       const ctx = await browser.createBrowserContext()
-      const first = await ctx.newPage()
+      const first = await openPage(ctx)
       await login(first, "demo-a")
-      const pages = [first, await ctx.newPage(), await ctx.newPage()]
+      const pages = [first, await openPage(ctx), await openPage(ctx)]
       const PATHS = [
         "/connections",
         `/connections/${API}`,

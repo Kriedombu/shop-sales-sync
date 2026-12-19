@@ -10,6 +10,7 @@ import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { kstToday } from "../../lib/sales/query"
 import { q, resetSettings } from "../collect-kit.mjs"
+import { openPage } from "./open-page.mjs"
 import { checkPage } from "./render.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
@@ -48,7 +49,7 @@ afterAll(async () => {
 
 /** 쿠키를 나누지 않는 새 창에서 계정으로 로그인한 뒤 path로 @param {string} account @param {string} path */
 async function as(account, path) {
-  const page = await (await browser.createBrowserContext()).newPage()
+  const page = await openPage(await browser.createBrowserContext())
   await page.setViewport({ width: 1280, height: 900 })
   await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
   await Promise.all([
@@ -246,7 +247,7 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
       const url = await invite(admin, "새 조회 담당")
       expect(url).toMatch(/\/invite\/a\.[A-Za-z0-9_-]{43}$/)
       const path = new URL(url).pathname
-      const guest = await (await browser.createBrowserContext()).newPage()
+      const guest = await openPage(await browser.createBrowserContext())
       await guest.goto(`${srv.base}${path}`, { waitUntil: "networkidle0" })
       await seen(guest, "새 조회 담당")
       await seen(guest, "조회자")
@@ -259,7 +260,7 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
         waitUntil: "networkidle0",
       })
       await seen(guest, "관리자만 할 수 있습니다")
-      const other = await (await browser.createBrowserContext()).newPage()
+      const other = await openPage(await browser.createBrowserContext())
       await other.goto(`${srv.base}${path}`, { waitUntil: "networkidle0" })
       await seen(other, "이 초대 링크는 쓸 수 없습니다")
       // 관리자 화면에 새 멤버
@@ -282,7 +283,7 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
         await admin.$eval("code", (c) => c.textContent ?? ""),
       ).pathname
       expect(second).not.toBe(first)
-      const guest = await (await browser.createBrowserContext()).newPage()
+      const guest = await openPage(await browser.createBrowserContext())
       await guest.goto(`${srv.base}${first}`, { waitUntil: "networkidle0" })
       await seen(guest, "이 초대 링크는 쓸 수 없습니다")
       await guest.goto(`${srv.base}${second}`, { waitUntil: "networkidle0" })
@@ -314,7 +315,7 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
     async () => {
       const admin = await as("demo-a", "/settings/members")
       const url = await invite(admin, "바뀔 담당")
-      const guest = await (await browser.createBrowserContext()).newPage()
+      const guest = await openPage(await browser.createBrowserContext())
       await guest.goto(`${srv.base}${new URL(url).pathname}`, {
         waitUntil: "networkidle0",
       })

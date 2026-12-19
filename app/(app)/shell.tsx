@@ -2,13 +2,16 @@
 
 // 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 수집(수집 로그 · 연결 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
 // 켜진 사고 스위치가 있으면 본문 위 띠(SC-5) · 조회자는 사고 스위치 항목 이름에 「관리자만」
-// 알림은 화면을 만들 때 더한다(만들지 않은 화면 링크는 test/unit/internal-links.test.mjs가 막음)
+// 알림함은 맨 위 「알림 N」(안 읽은 수 · 9 넘으면 9+) — kui AdminFrame에 머리말 종 · 메뉴 수 자리가 없어 옆 메뉴 항목으로 근사(W8-1 1안 · 협업 K-5)
+// 설정에 「알림 · 보고」(조회자는 「관리자만」)
 // 머리말 사용자 메뉴: 담당자 · 「고객사 X · 지원자 개인 데모」 · 로그아웃(POST /api/session/logout — 이 세션만 없앰)
 import { useEffect, useState, useRef, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import {
   BarChart3,
+  Bell,
   Cable,
+  Inbox,
   ListChecks,
   Target,
   ToggleLeft,
@@ -23,12 +26,22 @@ import {
 } from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { COPY } from "@/app/copy"
+import { unreadText } from "@/lib/data/notifications-query"
 
 const S = COPY.screens
 /** 조회자는 사고 스위치 항목을 「관리자만」으로(SideNav에 흐린 항목이 없어 이름 글로 — 협업 K-8) */
-export function navOf(isViewer: boolean): SideNavGroup[] {
+export function navOf(isViewer: boolean, unread: number = 0): SideNavGroup[] {
   return [
-    { items: [{ href: "/", label: S.sales.title, icon: <BarChart3 /> }] },
+    {
+      items: [
+        { href: "/", label: S.sales.title, icon: <BarChart3 /> },
+        {
+          href: "/notifications",
+          label: S.notes.nav(unreadText(unread)),
+          icon: <Inbox />,
+        },
+      ],
+    },
     {
       title: COPY.frame.navCollect,
       items: [
@@ -45,6 +58,11 @@ export function navOf(isViewer: boolean): SideNavGroup[] {
       title: COPY.frame.navSettings,
       items: [
         { href: "/settings/costs", label: S.costs.title, icon: <Target /> },
+        {
+          href: "/settings/notify",
+          label: isViewer ? S.notify.navViewer : S.notify.title,
+          icon: <Bell />,
+        },
         { href: "/settings/members", label: S.members.title, icon: <Users /> },
       ],
     },
@@ -53,6 +71,9 @@ export function navOf(isViewer: boolean): SideNavGroup[] {
 
 export function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith("/settings/costs")) return [{ label: S.costs.title }]
+  if (pathname.startsWith("/settings/notify"))
+    return [{ label: S.notify.title }]
+  if (pathname.startsWith("/notifications")) return [{ label: S.notes.title }]
   if (pathname.startsWith("/settings/members"))
     return [{ label: S.members.title }]
   if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
@@ -130,6 +151,7 @@ export default function AppShell({
   tenantLabel,
   isViewer = false,
   faultsOn = [],
+  unread = 0,
   now,
   children,
 }: {
@@ -138,6 +160,8 @@ export default function AppShell({
   isViewer?: boolean
   /** 켜진 사고 스위치마다 저절로 꺼지는 시각(ISO) */
   faultsOn?: string[]
+  /** 내 안 읽은 알림 수(최근 50개 중) */
+  unread?: number
   /** 서버가 읽은 시각(띠의 첫 셈 — 수화 불일치 없음) */
   now?: string
   children: ReactNode
@@ -148,7 +172,7 @@ export default function AppShell({
     <NextNavLocation>
       <AdminFrame
         brand={{ name: COPY.appName }}
-        nav={navOf(isViewer)}
+        nav={navOf(isViewer, unread)}
         user={{
           name: operatorName,
           description: tenantLabel,
