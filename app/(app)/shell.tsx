@@ -44,11 +44,15 @@ export function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
   if (pathname.startsWith("/connections"))
     return [{ label: S.connections.title }]
-  if (pathname.startsWith("/collect/jobs/"))
+  if (pathname.startsWith("/collect/jobs/")) {
+    // 수집 로그 › 작업 상세(서랍 — ?job=) › 사건 줄(와이어프레임 SC-4.1 1번)
+    const id = pathname.slice("/collect/jobs/".length).split("/")[0]
     return [
       { label: S.collect.title, href: "/collect" },
-      { label: S.job.title },
+      { label: S.job.title, href: `/collect?job=${encodeURIComponent(id)}` },
+      { label: S.events.title },
     ]
+  }
   if (pathname.startsWith("/collect")) return [{ label: S.collect.title }]
   return [{ label: S.sales.title }]
 }

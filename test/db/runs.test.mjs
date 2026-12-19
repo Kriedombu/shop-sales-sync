@@ -27,7 +27,13 @@ import {
   runFilterOf,
   todayHours,
 } from "../../lib/data/runs"
-import { runsTable } from "../../lib/export/runs"
+import {
+  eventFilterOf,
+  getJobDetail,
+  listEvents,
+  stepsOf,
+} from "../../lib/data/job"
+import { eventsTable, runsTable } from "../../lib/export/runs"
 import { ackGap, ackJob, cancelRun, collectNow } from "../../lib/ops/runs"
 import { pauseSource } from "../../lib/ops/sources"
 import {
@@ -253,6 +259,7 @@ describe("머리 경고 · 오늘 실행 · 다음 예약", () => {
       count: 1,
       where: "모의몰 P · 브랜드 A1",
       error: "auth_invalid",
+      jobId: jp.id,
     })
     expect(before.paused).toBe(1)
     expect(before.unchecked).toBe(1)
@@ -364,5 +371,93 @@ describe("내려받기 표(runsTable · 결정 8-5 ①)", () => {
       false,
     )
     expect(old.rows).toEqual([])
+  })
+})
+
+describe("작업 상세 · 사건 줄(SC-4 · SC-4.1 · 8-E)", () => {
+  it("상세: 페이지별 결과 · 실패 줄 · 같은 실행의 작업 · 단계(받은 뒤 실패는 가져오기에서) · 재개 지점", async () => {
+    const p = await accountId(URL_A, "b1", "mall-p")
+    const c = await accountId(URL_A, "b1", "mall-c")
+    const t = await put([p, c])
+    const jobs = await takeAll()
+    const jp = jobs.find((j) => j.account_id === p)
+    if (!jp) throw new Error("작업 없음")
+    await writePage(db, ctx("w1"), jp, {
+      ...page(["a1", "a2"]),
+      cursorAfter: { page: 2 },
+    })
+    await fail(db, ctx("w1"), jp, { type: "http_5xx", final: true })
+    const d = await getJobDetail(admin, jp.id)
+    if (!d) throw new Error("상세 없음")
+    expect(d).toMatchObject({
+      id: jp.id,
+      triggerId: t,
+      status: "failed_final",
+      source: "모의몰 P",
+      brand: "브랜드 A1",
+      pagesDone: 1,
+      lastError: "http_5xx",
+      cursor: { page: 2 },
+      acked: null,
+    })
+    expect(d.steps.map((x) => x.state)).toEqual(["done", "error", "todo"])
+    expect(d.pages).toHaveLength(2)
+    expect(d.pages[0]).toMatchObject({
+      n: 1,
+      fetched: 2,
+      inserted: 2,
+      error: null,
+    })
+    expect(d.pages[1]).toMatchObject({ n: 2, error: "http_5xx" })
+    expect(d.siblings.map((x) => x.id).sort()).toEqual(
+      jobs.map((j) => j.id).sort(),
+    )
+    // 없는 · 틀린 ID는 null(남의 것인지 알리지 않음 — E14)
+    expect(
+      await getJobDetail(admin, "00000000-0000-0000-0000-000000000000"),
+    ).toBeNull()
+    expect(await getJobDetail(admin, "nope")).toBeNull()
+  })
+
+  it("단계: 기다림 · 받는 중(인증 · 가져오기) · 끝 · 받기 전 실패는 인증에서", () => {
+    const st = (/** @type {any} */ a, /** @type {number} */ n) =>
+      stepsOf(a, n).map((x) => x.state)
+    expect(st("queued", 0)).toEqual(["todo", "todo", "todo"])
+    expect(st("running", 0)).toEqual(["now", "todo", "todo"])
+    expect(st("running", 3)).toEqual(["done", "now", "todo"])
+    expect(st("done", 3)).toEqual(["done", "done", "done"])
+    expect(st("failed_final", 0)).toEqual(["error", "todo", "todo"])
+  })
+
+  it("사건 줄: 오래된 것이 위 · 종류 · 오류 유형 · 요청 ID 거르기 · 오류 유형 목록 · 내려받기 표는 추적 칸 아홉 + 내용", async () => {
+    const p = await accountId(URL_A, "b1", "mall-p")
+    await put([p])
+    const [j] = await takeAll()
+    await writePage(db, ctx("w1"), j, page(["e1"]))
+    await fail(db, ctx("w1"), j, { type: "http_5xx", final: false })
+    const all = await listEvents(admin, j.id, eventFilterOf({}))
+    expect(all.rows.map((r) => r.type)).toEqual([
+      "claimed",
+      "page_done",
+      "retry_scheduled",
+    ])
+    expect(all.rows[0]).toMatchObject({ tenant: "a", jobId: j.id, leaseNo: 1 })
+    expect(all.errors).toEqual(["http_5xx"])
+    const ids = async (/** @type {Record<string, string>} */ sp) =>
+      (await listEvents(admin, j.id, eventFilterOf(sp))).rows.map((r) => r.type)
+    expect(await ids({ group: "page" })).toEqual(["claimed", "page_done"])
+    expect(await ids({ group: "retry" })).toEqual(["retry_scheduled"])
+    expect(await ids({ error: "http_5xx" })).toEqual(["retry_scheduled"])
+    expect(await ids({ q: all.rows[1].requestId })).toContain("page_done")
+    expect(await ids({ q: "no-such-request" })).toEqual([])
+    const { page: _x, ...f } = eventFilterOf({})
+    void _x
+    const t = await eventsTable(admin, j.id, f)
+    expect(t.headers).toHaveLength(10)
+    expect(t.rows.map((r) => r[5])).toEqual([
+      "가져감",
+      "페이지 끝",
+      "재시도 예약",
+    ])
   })
 })

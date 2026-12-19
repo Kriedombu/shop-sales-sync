@@ -5,6 +5,7 @@ import { dateTimeText } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import { requireSession } from "@/lib/auth/guard"
 import { checksPageOf, listChecks, type ChecksPage } from "@/lib/data/checks"
+import { getJobDetail } from "@/lib/data/job"
 import { latestRun } from "@/lib/data/jobs"
 import {
   collectAlerts,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/data/runs"
 import { kstToday } from "@/lib/sales/query"
 import { CollectView, type RunView } from "./collect-view"
+import type { DrawerJob } from "./job-drawer"
+import { jobViewOf } from "./job-view"
 
 export const dynamic = "force-dynamic"
 // 「지금 수집」 · 다시 수집 Server Action이 이 경로에서 돈다 — after() 처리도 같은 함수 한도(300초) 안
@@ -59,6 +62,23 @@ function viewOf(r: RunRow): RunView {
         : tookText(r.tookMs),
     state: r.state,
     open: r.open,
+    jobId: r.jobId,
+  }
+}
+
+/** 주소의 ?job= → 서랍 내용(없음 · 남의 작업은 같은 「찾을 수 없음」 — E14 · 못 읽으면 서랍만 다시 시도) */
+async function drawerJob(
+  s: Awaited<ReturnType<typeof requireSession>>,
+  id: string | string[] | undefined,
+): Promise<DrawerJob | null> {
+  const v = Array.isArray(id) ? id[0] : id
+  if (!v) return null
+  try {
+    const d = await getJobDetail(s, v)
+    return d ? jobViewOf(d) : { notFound: true }
+  } catch (e) {
+    console.error("작업 상세 읽기 실패", e)
+    return { loadError: true }
   }
 }
 
@@ -78,16 +98,18 @@ export default async function CollectPage({
   const sp = await searchParams
   const filter = runFilterOf(sp)
   const page = checksPageOf(sp.checks)
-  const [{ last, active }, alerts, runs, hours, checks] = await Promise.all([
-    latestRun(s),
-    collectAlerts(s),
-    listRuns(s, filter).catch(failSoft("실행 목록")),
-    todayHours(s).catch(failSoft("오늘 실행")),
-    // 「확인 필요」를 못 읽어도 머리는 보인다(이 칸만 다시 시도)
-    listChecks(s, page).catch(failSoft("확인 필요")) as Promise<
-      ChecksPage | { error: true }
-    >,
-  ])
+  const [{ last, active }, alerts, runs, hours, checks, job] =
+    await Promise.all([
+      latestRun(s),
+      collectAlerts(s),
+      listRuns(s, filter).catch(failSoft("실행 목록")),
+      todayHours(s).catch(failSoft("오늘 실행")),
+      // 「확인 필요」를 못 읽어도 머리는 보인다(이 칸만 다시 시도)
+      listChecks(s, page).catch(failSoft("확인 필요")) as Promise<
+        ChecksPage | { error: true }
+      >,
+      drawerJob(s, sp.job),
+    ])
   return (
     <CollectView
       viewer={s.role === "viewer"}
@@ -103,6 +125,7 @@ export default async function CollectPage({
       }
       hours={hours}
       checks={checks}
+      job={job}
       last={
         last && {
           trigger: COPY.screens.collect.trigger[last.kind],

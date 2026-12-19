@@ -20,7 +20,6 @@ import { COPY } from "@/app/copy"
 import { runSearch, type RunFilter } from "@/lib/data/runs"
 import { download } from "../export-actions"
 import { cancelRun, recollect, resync } from "./actions"
-import type { RunView } from "./collect-view"
 
 const C = COPY.screens.collect
 
@@ -215,13 +214,16 @@ export function ResyncDialog({
   )
 }
 
+/** 취소할 실행 — 실행 줄(SC-3) · 작업 상세 서랍(SC-4)이 같은 창을 연다 */
+export type CancelTarget = { triggerId: string; run: string; open: number }
+
 /** SC-3.3 실행 취소 확인 */
 export function CancelDialog({
-  run,
+  target: run,
   onClose,
   onDone,
 }: {
-  run: RunView | null
+  target: CancelTarget | null
   onClose: () => void
   onDone: (d: Done) => void
 }) {
@@ -235,7 +237,7 @@ export function CancelDialog({
   const confirm = async () => {
     if (!run) return
     setPending(true)
-    const r = await cancelRun({ triggerId: run.id }).finally(() =>
+    const r = await cancelRun({ triggerId: run.triggerId }).finally(() =>
       setPending(false),
     )
     if (r.ok) {
@@ -263,13 +265,10 @@ export function CancelDialog({
       onConfirm={() => void confirm()}
       notes={R.notes}
     >
-      {run && run.type === "run" ? (
+      {run ? (
         <DetailList
           items={[
-            {
-              label: R.run,
-              value: `${run.at} · ${run.trigger} · ${C.table.cols.jobs} ${run.jobs}`,
-            },
+            { label: R.run, value: run.run },
             { label: R.open, value: R.openValue(run.open) },
           ]}
         />

@@ -2,10 +2,12 @@
 // 실제 화면(app/(app)/collect)과 같은 부품(CollectView · RunsBlock · loading.tsx)에 견본 데이터를 넣는다.
 // 주소 /layout-preview/collect/runs?state= 기본(없음 — 끝내 실패 · 멈춘 연결 띠 · 사람 행동 줄 포함) · empty · loading · error ·
 // many · long · forbidden(조회자). 창(기간 다시 수집 · 처음부터 · 취소 · 내려받기)은 실제 화면에서 눌러 연다(e2e)
+// 작업 상세 서랍(SC-4)은 &job= fail(기본 견본) · empty · running · many · long · acked · notfound · error — 조회자는 state=forbidden과 함께
 import { dateTimeText } from "kriedombu-ui"
 import { CollectView, type RunView } from "@/app/(app)/collect/collect-view"
 import Loading from "@/app/(app)/collect/loading"
 import type { CollectAlerts, HourBar, RunFilter } from "@/lib/data/runs"
+import { drawerSample } from "../job-samples"
 
 const AT = (min: number) =>
   dateTimeText(
@@ -30,6 +32,7 @@ const run = (
   took: `3분 ${String(12 + i).padStart(2, "0")}초`,
   state: "ok",
   open: 0,
+  jobId: `7a2d3b50-0000-4000-8000-${String(i).padStart(12, "0")}`,
   ...o,
 })
 
@@ -78,7 +81,12 @@ const HOURS: HourBar[] = Array.from({ length: 12 }, (_, i) => ({
 }))
 
 const ALERTS: CollectAlerts = {
-  failed: { count: 1, where: "모의몰 L · 브랜드 A2", error: "auth_invalid" },
+  failed: {
+    count: 1,
+    where: "모의몰 L · 브랜드 A2",
+    error: "auth_invalid",
+    jobId: "7a2d3b50-0000-4000-8000-000000000002",
+  },
   paused: 1,
   sources: [
     { value: "mall-p", label: "모의몰 P" },
@@ -97,9 +105,9 @@ const LONG_TRIGGER =
 export default async function RunsPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>
+  searchParams: Promise<{ state?: string; job?: string }>
 }) {
-  const { state } = await searchParams
+  const { state, job } = await searchParams
   if (state === "loading") return <Loading />
   const empty = state === "empty"
   const rows =
@@ -120,7 +128,7 @@ export default async function RunsPreview({
         empty
           ? {
               ...ALERTS,
-              failed: { count: 0, where: null, error: null },
+              failed: { count: 0, where: null, error: null, jobId: null },
               paused: 0,
             }
           : state === "long"
@@ -131,6 +139,7 @@ export default async function RunsPreview({
                   where:
                     "모의몰 L · 브랜드 A1(고객사 A 온라인 사업부 · 자사몰 외 위탁 판매 채널 묶음)",
                   error: "http_5xx",
+                  jobId: "7a2d3b50-0000-4000-8000-000000000002",
                 },
               }
             : ALERTS
@@ -150,6 +159,7 @@ export default async function RunsPreview({
       }
       hours={state === "error" ? { error: true } : HOURS}
       checks={{ rows: [], total: 0, page: 1 }}
+      job={drawerSample(job)}
       last={
         empty
           ? null

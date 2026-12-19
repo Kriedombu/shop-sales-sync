@@ -134,7 +134,7 @@ export default async function ChecksPreview({
       today="2026-12-19"
       next={dateTimeText("2026-12-19T09:00:00Z")}
       alerts={{
-        failed: { count: 0, where: null, error: null },
+        failed: { count: 0, where: null, error: null, jobId: null },
         paused: 0,
         sources: [
           { value: "mall_p", label: "모의몰 P" },
@@ -158,6 +158,7 @@ export default async function ChecksPreview({
             took: "3분 12초",
             state: "ok",
             open: 0,
+            jobId: "6f1c2a40-0000-4000-8000-0000000000a1",
           },
         ],
         total: 1,
@@ -169,6 +170,7 @@ export default async function ChecksPreview({
         jobs: i === 3 ? 12 : 0,
         tone: i === 3 ? ("success" as const) : null,
       }))}
+      job={null}
       active={0}
       checks={pageOf(state)}
       last={{

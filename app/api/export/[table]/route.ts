@@ -3,6 +3,7 @@
 // - 통합 매출 표(channels · ads · daily · products)는 화면과 같은 조건 글(from · to · brand · group · vat · compare · campaign · product · status)
 // - 비용 표(costs)는 kind=fee_rate|cogs_rate|shipping_won — 비용 넣기의 꼴 그대로
 // - 수집 로그(runs)는 from · to(92일까지 · 오늘까지) · 화면 거르기(trigger · status · q) · jobs=1이면 작업마다 한 줄(결정 8-5 ①)
+// - 사건 줄(events)은 job=<작업 ID> 하나 · 화면 거르기(group · error · q). 없거나 다른 고객사의 작업은 404(E14)
 // - 틀린 요청은 400 · 파일을 만들지 않고 기록도 남기지 않는다
 import { randomUUID } from "node:crypto"
 import { readSession } from "@/lib/auth/guard"
@@ -14,8 +15,9 @@ import {
   salesTable,
   type SalesTable,
 } from "@/lib/export/sales"
+import { eventFilterOf, getJobDetail } from "@/lib/data/job"
 import { runFilterOf } from "@/lib/data/runs"
-import { checkRange, runsTable } from "@/lib/export/runs"
+import { checkRange, eventsTable, runsTable } from "@/lib/export/runs"
 import { kstToday, parseSalesQuery, type Params } from "@/lib/sales/query"
 import { recordExport } from "@/lib/settings/write"
 
@@ -69,6 +71,13 @@ export async function GET(
       jobs: perJob,
       rows: file.rows.length,
     }
+  } else if (table === "events") {
+    const job = await getJobDetail(s, url.searchParams.get("job") ?? "")
+    if (!job) return Response.json({ code: "NOT_FOUND" }, { status: 404 })
+    const filter = eventFilterOf(Object.fromEntries(url.searchParams))
+    file = await eventsTable(s, job.id, filter)
+    name = `collect-events-${job.id.slice(0, 8)}.${fmt}`
+    detail = { table, format: fmt, job: job.id, rows: file.rows.length }
   } else if ((SALES_TABLES as readonly string[]).includes(table)) {
     const params: Params = {}
     for (const [k, v] of url.searchParams) if (k !== "format") params[k] = v

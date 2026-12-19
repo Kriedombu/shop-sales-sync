@@ -4,7 +4,7 @@
 // 경고 띠: 누른 결과 · 진행(3초마다 다시 읽음 — README N2) · 끝내 실패(확인 안 한 것만 — 결정 8-1 ①) · 멈춘 연결
 // 조회자: 바꾸는 동작은 보조 줄의 비활성 + 「관리자만 할 수 있습니다」(primaryAction은 비활성이 없다 — kui 규칙 29) · 내려받기는 그대로
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useTransition, type ReactNode } from "react"
 import {
   Alert,
@@ -27,6 +27,7 @@ import type {
   RunFilter,
   RunState,
 } from "@/lib/data/runs"
+import { runSearch } from "@/lib/data/runs"
 import { collectNow } from "./actions"
 import { ChecksBlock } from "./checks-block"
 import {
@@ -34,8 +35,10 @@ import {
   DownloadDialog,
   RecollectDialog,
   ResyncDialog,
+  type CancelTarget,
   type Done,
 } from "./collect-dialogs"
+import { JobDrawer, type DrawerJob } from "./job-drawer"
 import { RunsBlock } from "./runs-block"
 
 const C = COPY.screens.collect
@@ -55,6 +58,7 @@ export type RunView =
       took: string
       state: RunState
       open: number
+      jobId: string
     }
   | { type: "action"; id: string; at: string; trigger: string }
 
@@ -85,6 +89,8 @@ export type CollectViewProps = {
   runs: RunsView | { error: true }
   hours: HourBar[] | { error: true }
   checks: ChecksPage | { error: true }
+  /** 주소의 ?job= — 작업 상세 서랍(SC-4) */
+  job: DrawerJob | null
 }
 
 type Notice = {
@@ -95,7 +101,8 @@ type Notice = {
   atPress?: string | null
 }
 
-type Open = "recollect" | "resync" | "download" | { cancel: RunView } | null
+type Open =
+  "recollect" | "resync" | "download" | { cancel: CancelTarget } | null
 
 export function CollectView(p: CollectViewProps) {
   const { last, active, alerts, viewer } = p
@@ -104,6 +111,30 @@ export function CollectView(p: CollectViewProps) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [open, setOpen] = useState<Open>(null)
   const running = (last?.waiting ?? 0) > 0
+  const path = usePathname()
+  const [opening, startOpen] = useTransition()
+  const [picked, setPicked] = useState<string | null>(null)
+
+  /** 서랍 열기 · 옮기기 · 닫기 — 주소의 ?job=에 남긴다(링크 복사 · 뒤로 가기) */
+  const jobHref = (id: string | null) => {
+    const q = new URLSearchParams(runSearch(p.filter).slice(1))
+    if (id) q.set("job", id)
+    const s = q.toString()
+    return `${path}${s ? `?${s}` : ""}`
+  }
+  const openJob = (id: string) => {
+    setPicked(id)
+    startOpen(() => router.push(jobHref(id), { scroll: false }))
+  }
+  const closeJob = () => {
+    setPicked(null)
+    startOpen(() => router.push(jobHref(null), { scroll: false }))
+  }
+  const drawerJob = picked === null && opening ? null : p.job
+  const drawerLoading =
+    opening &&
+    picked !== null &&
+    !(p.job && "id" in p.job && p.job.id === picked)
 
   // 수집 중이면 3초마다 서버에서 다시 읽는다
   useEffect(() => {
@@ -181,9 +212,19 @@ export function CollectView(p: CollectViewProps) {
           alerts.failed.where ?? C.table.dash,
         )}
         description={
-          alerts.failed.error === "auth_invalid"
-            ? C.failed.auth
-            : C.failed.other
+          <>
+            {alerts.failed.error === "auth_invalid"
+              ? C.failed.auth
+              : C.failed.other}
+            {alerts.failed.jobId ? (
+              <>
+                {" "}
+                <Link href={jobHref(alerts.failed.jobId)} scroll={false}>
+                  {COPY.screens.job.openFailed}
+                </Link>
+              </>
+            ) : null}
+          </>
         }
       />
     ) : null
@@ -292,7 +333,17 @@ export function CollectView(p: CollectViewProps) {
             runs={p.runs}
             filter={p.filter}
             viewer={viewer}
-            onCancel={(run) => setOpen({ cancel: run })}
+            onCancel={(run) =>
+              run.type === "run" &&
+              setOpen({
+                cancel: {
+                  triggerId: run.id,
+                  run: `${run.at} · ${run.trigger} · ${C.table.cols.jobs} ${run.jobs}`,
+                  open: run.open,
+                },
+              })
+            }
+            onOpenJob={openJob}
             onCopied={(ok) =>
               setNotice(
                 ok
@@ -334,9 +385,22 @@ export function CollectView(p: CollectViewProps) {
         filter={p.filter}
       />
       <CancelDialog
-        run={open && typeof open === "object" ? open.cancel : null}
+        target={open && typeof open === "object" ? open.cancel : null}
         onClose={() => setOpen(null)}
         onDone={done}
+      />
+      <JobDrawer
+        job={drawerJob}
+        loading={drawerLoading}
+        viewer={viewer}
+        onClose={closeJob}
+        onPick={openJob}
+        onCancel={(j) =>
+          j.triggerId &&
+          setOpen({
+            cancel: { triggerId: j.triggerId, run: j.where, open: j.runOpen },
+          })
+        }
       />
     </ListPage>
   )

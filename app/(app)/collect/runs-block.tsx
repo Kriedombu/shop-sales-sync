@@ -65,12 +65,15 @@ export function RunsBlock({
   viewer,
   onCancel,
   onCopied,
+  onOpenJob,
 }: {
   runs: RunsView | { error: true }
   filter: RunFilter
   viewer: boolean
   onCancel: (run: RunView) => void
   onCopied: (ok: boolean) => void
+  /** 작업 상세 서랍(SC-4)으로 — 그 실행의 대표 작업(가장 나쁜 상태) */
+  onOpenJob: (jobId: string) => void
 }) {
   const router = useRouter()
   const path = usePathname()
@@ -148,6 +151,7 @@ export function RunsBlock({
           <RowMenu
             label={T.menu.label(r.at)}
             items={[
+              { id: "job", label: COPY.screens.job.open },
               { id: "copy-id", label: T.menu.copyId },
               { id: "copy-link", label: T.menu.copyLink },
               ...(r.open > 0
@@ -162,7 +166,8 @@ export function RunsBlock({
                 : []),
             ]}
             onAction={(id) => {
-              if (id === "copy-id") void copy(r.id)
+              if (id === "job") onOpenJob(r.jobId)
+              else if (id === "copy-id") void copy(r.id)
               else if (id === "copy-link")
                 void copy(
                   `${window.location.origin}/collect${runSearch({ q: r.id })}`,

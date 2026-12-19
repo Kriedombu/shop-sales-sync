@@ -69,6 +69,8 @@ export type RunRow =
       state: RunState
       /** 기다리거나 받는 중인 작업 수(취소할 수 있는 것) */
       open: number
+      /** 서랍으로 열 대표 작업 — 가장 나쁜 상태(끝내 실패 > 재시도 대기 > 받는 중 > 기다림 > 취소 > 끝) */
+      jobId: string
     }
   | {
       type: "action"
@@ -141,7 +143,9 @@ WITH runs AS (
     count(*) FILTER (WHERE j.status = 'done')::int AS done,
     count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed,
     count(*) FILTER (WHERE j.status = 'cancelled')::int AS cancelled,
-    max(j.finished_at) AS finished_at
+    max(j.finished_at) AS finished_at,
+    (array_agg(j.id::text ORDER BY CASE j.status WHEN 'failed_final' THEN 0 WHEN 'retry_wait' THEN 1
+      WHEN 'running' THEN 2 WHEN 'queued' THEN 3 WHEN 'cancelled' THEN 4 ELSE 5 END, j.id))[1] AS job_id
   FROM trigger_log t
   JOIN collect_job j ON j.trigger_id = t.id
   LEFT JOIN operator o ON o.id = t.operator_id
@@ -151,12 +155,12 @@ WITH runs AS (
 x AS (
   SELECT 'run' AS type, id, request_id, at, trigger, who, jobs, fetched, inserted, deduped, retries,
     (extract(epoch FROM (CASE WHEN active + waiting > 0 THEN clock_timestamp() ELSE coalesce(finished_at, at) END) - at) * 1000)::bigint AS took_ms,
-    ${STATE_SQL} AS state, active + waiting AS open,
+    ${STATE_SQL} AS state, active + waiting AS open, job_id,
     NULL::text AS kind, NULL::text AS target, NULL::jsonb AS detail
   FROM runs
   UNION ALL
   SELECT 'action', a.id::text, a.request_id, a.occurred_at, 'action', o.display_name, 0, 0, 0, 0, 0, 0::bigint, NULL, 0,
-    a.kind, s.display_name || ' · ' || b.name, a.detail
+    NULL, a.kind, s.display_name || ' · ' || b.name, a.detail
   FROM operator_action a
   JOIN operator o ON o.id = a.operator_id
   LEFT JOIN collect_job j ON j.id::text = a.detail->>'jobId'
@@ -185,6 +189,7 @@ type Raw = {
   took_ms: bigint | number
   state: RunState | null
   open: number
+  job_id: string | null
   kind: string | null
   target: string | null
   detail: Record<string, unknown> | null
@@ -215,6 +220,7 @@ function rowOf(r: Raw): RunRow {
     tookMs: Math.max(0, Number(r.took_ms)),
     state: r.state as RunState,
     open: r.open,
+    jobId: r.job_id as string,
   }
 }
 
@@ -316,7 +322,13 @@ export function nextSchedule(now = Date.now()): string {
 
 export type CollectAlerts = {
   /** 확인하지 않은 끝내 실패 작업 수와 가장 최근 것의 곳 · 브랜드 · 오류 종류 */
-  failed: { count: number; where: string | null; error: string | null }
+  failed: {
+    count: number
+    where: string | null
+    error: string | null
+    /** 가장 최근 것의 작업 ID(띠의 「작업 상세」 링크) */
+    jobId: string | null
+  }
   /** 멈춘 연결 수(사람이 멈춤 + 저절로 멈춤) */
   paused: number
   /** 연결이 하나라도 있는지(없으면 다시 수집 · 처음부터 다시 받기를 열 수 없다) */
@@ -332,12 +344,13 @@ export async function collectAlerts(
   const [f] = await s.db.$queryRawUnsafe<
     {
       n: number
+      id: string
       source: string | null
       brand: string | null
       err: string | null
     }[]
   >(
-    `SELECT count(*) OVER ()::int AS n, s.display_name AS source, b.name AS brand, j.last_error_type AS err
+    `SELECT count(*) OVER ()::int AS n, j.id::text, s.display_name AS source, b.name AS brand, j.last_error_type AS err
      FROM collect_job j
      JOIN source_account a ON a.id = j.account_id
      JOIN source s ON s.code = a.source_code
@@ -361,6 +374,7 @@ export async function collectAlerts(
       count: f?.n ?? 0,
       where: f?.source ? `${f.source} · ${f.brand}` : null,
       error: f?.err ?? null,
+      jobId: f?.id ?? null,
     },
     paused: p?.n ?? 0,
     sources: src.map((r) => ({ value: r.code, label: r.name })),

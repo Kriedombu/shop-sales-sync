@@ -14,6 +14,7 @@ import {
   cancelRun as writeCancel,
   collectNow as writeCollectNow,
   recollectRange as writeRecollect,
+  rerunJob as writeRerun,
   resyncSources as writeResync,
 } from "@/lib/ops/runs"
 import type { FieldError } from "@/lib/settings/rules"
@@ -122,4 +123,11 @@ export const ack = action(async (s, requestId, input: unknown) => {
   if (i.eventId !== undefined)
     return result(await ackGap(s, requestId, i), requestId)
   return result(await ackJob(s, requestId, i), requestId)
+})
+
+/** 다시 돌리기(SC-4 · REQ-09 · T-42) — 끝내 실패한 작업을 재시도 0 · 커서 그대로 대기로 → 같은 함수 안에서 처리 */
+export const rerun = action(async (s, requestId, input: unknown) => {
+  const r = await writeRerun(s, requestId, input)
+  if (r.ok) runAfter(s, requestId)
+  return result(r, requestId)
 })

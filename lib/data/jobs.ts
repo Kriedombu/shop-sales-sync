@@ -36,7 +36,8 @@ export async function latestRun(
   s: Pick<Session, "db">,
 ): Promise<{ last: RunSummary | null; active: number }> {
   const t = await s.db.trigger_log.findFirst({
-    where: { enqueued: { gt: 0 }, kind: { in: [...HEAD_KINDS] } },
+    // 작업을 가진 기록만 — 다시 돌리기(rerun)는 원래 실행의 작업을 되살려 제 작업이 없다(「0개 중 0개」로 보이지 않게)
+    where: { jobs: { some: {} }, kind: { in: [...HEAD_KINDS] } },
     orderBy: { received_at: "desc" },
     select: {
       kind: true,

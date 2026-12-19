@@ -4,6 +4,7 @@
 import { COPY } from "../../app/copy"
 import type { Session } from "../auth/session-core"
 import { addDays, isDay } from "../collect/time.mjs"
+import { allEvents, type EventFilter } from "../data/job"
 import { allRuns, type RunFilter, type RunRow } from "../data/runs"
 import type { Table } from "./file"
 
@@ -165,5 +166,44 @@ export async function runsTable(
         j.finished_at?.toISOString() ?? null,
       ]
     }),
+  }
+}
+
+const EVENT_HEADERS = [
+  "발생 시각(UTC)",
+  "요청 ID",
+  "고객사 ID",
+  "작업 ID",
+  "임대 번호",
+  "사건",
+  "오류 유형",
+  "재시도",
+  "복구 시각(UTC)",
+  "내용(JSON)",
+]
+
+/** 사건 줄(결정 8-5 ①) — 추적 칸 아홉 그대로 + 내용. 화면과 같은 거르기 · 오래된 것이 위 */
+export async function eventsTable(
+  s: Pick<Session, "db">,
+  jobId: string,
+  filter: Omit<EventFilter, "page">,
+): Promise<Table> {
+  const rows = await allEvents(s, jobId, filter)
+  const E = COPY.screens.events
+  return {
+    sheet: "사건",
+    headers: EVENT_HEADERS,
+    rows: rows.map((r) => [
+      r.at,
+      r.requestId,
+      r.tenant,
+      r.jobId,
+      r.leaseNo,
+      E.types[r.type] ?? r.type,
+      r.errorType,
+      r.attempts,
+      r.recoveredAt,
+      JSON.stringify(r.detail),
+    ]),
   }
 }

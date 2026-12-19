@@ -1,5 +1,6 @@
 // 먼저 순서 6 판정 표 V19(plan a6-plan.md · T-20 · T-42 일부) — 수집 로그의 「확인 필요」 칸
 // + 먼저 순서 8(8-D) 실행 목록 상태 견본(/layout-preview/collect/runs?state=) — 같은 판정 셋 · 줄 수 · 조회자 비활성
+// + 8-E 작업 상세 서랍(…/runs?job=) · 사건 줄 쪽(/layout-preview/collect/events?state=) 상태 견본
 // 실제 수집(모의 서버 사고)으로 판 충돌 · 「빠졌을 수 있음」을 만들고 고객사 A로 보면 두 줄이 보이고 고객사 B에는 0줄.
 // 상태 견본(/layout-preview/collect/checks?state=)과 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0.
 // CHECKS_SHOTS=<폴더>를 주면 같은 화면을 그림으로 남긴다(그림 판정 — 시안 B와 나란히)
@@ -408,6 +409,122 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
       expect(items).toEqual([
         { t: "처음부터 다시 받기", off: true },
         { t: "내려받기", off: false },
+      ])
+    },
+  )
+  it(
+    "작업 상세 서랍 상태 견본(끝내 실패 · 기다림 · 재시도 대기 · 많음 · 긴 문자열 · 확인함 · 없음 · 오류 · 조회자) × 3폭 × 밝게 · 어둡게",
+    { timeout: 300000 },
+    async () => {
+      const page = await fresh()
+      const JOBS = /** @type {[string, string, string][]} */ ([
+        ["fail", "", "연결 정보가 거절되었습니다"],
+        ["empty", "", "아직 받은 페이지가 없습니다"],
+        ["running", "", "재시도 대기"],
+        ["many", "", "41쪽"],
+        ["long", "", "위탁 판매 채널 묶음"],
+        ["acked", "", "김운영 ·"],
+        ["notfound", "", "작업을 찾을 수 없습니다"],
+        ["error", "", "작업 상세를 불러오지 못했습니다"],
+        ["fail", "forbidden", "관리자만 할 수 있습니다"],
+      ])
+      const out = []
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS)
+          for (const [job, state, expectText] of JOBS) {
+            await frame(page, width, scheme)
+            await page.goto(
+              `${srv.base}/layout-preview/collect/runs?job=${job}${state ? `&state=${state}` : ""}`,
+              { waitUntil: "networkidle0" },
+            )
+            await page.waitForSelector('[role="dialog"]')
+            const text = await page.$eval(
+              '[role="dialog"]',
+              (d) => /** @type {HTMLElement} */ (d).innerText,
+            )
+            expect(
+              text.includes(expectText),
+              `${job} ${state} ${width} ${scheme}`,
+            ).toBe(true)
+            out.push({ job, state, width, scheme, ...(await judge(page)) })
+            if (SHOTS)
+              await page.screenshot({
+                path: join(
+                  SHOTS,
+                  `job-${job}${state ? `-${state}` : ""}-${scheme}-${width}.png`,
+                ),
+              })
+          }
+      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * JOBS.length)
+      expect(
+        out.filter((r) => r.overflow || r.axe.length || r.render.length),
+      ).toEqual([])
+    },
+  )
+
+  it(
+    "사건 줄 쪽 상태 견본(기본 · 빈 · 로딩 · 없음 · 오류 · 많음 · 긴 문자열 · 조회자) × 3폭 × 밝게 · 어둡게: 추적 칸 아홉",
+    { timeout: 300000 },
+    async () => {
+      const page = await fresh()
+      const EV = /** @type {[string, string][]} */ ([
+        ["", "끝내 실패"],
+        ["empty", "아직 일어난 일이 없습니다"],
+        ["loading", "사건 줄"],
+        ["notfound", "작업을 찾을 수 없습니다"],
+        ["error", "사건 줄을 불러오지 못했습니다"],
+        ["many", "사건 137개"],
+        ["long", "retry-after-reconnect"],
+        ["forbidden", "관리자만 할 수 있습니다"],
+      ])
+      const out = []
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS)
+          for (const [state, expectText] of EV) {
+            await frame(page, width, scheme)
+            await page.goto(
+              `${srv.base}/layout-preview/collect/events${state ? `?state=${state}` : ""}`,
+              { waitUntil: "networkidle0" },
+            )
+            const text = await page.evaluate(() => document.body.innerText)
+            expect(
+              text.includes(expectText),
+              `${state} ${width} ${scheme}`,
+            ).toBe(true)
+            expect(text.includes("잠시 문제가 생겼습니다")).toBe(false)
+            out.push({ state, width, scheme, ...(await judge(page)) })
+            if (SHOTS)
+              await page.screenshot({
+                path: join(
+                  SHOTS,
+                  `events-${state || "default"}-${scheme}-${width}.png`,
+                ),
+                fullPage: true,
+              })
+          }
+      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * EV.length)
+      expect(
+        out.filter((r) => r.overflow || r.axe.length || r.render.length),
+      ).toEqual([])
+      // 추적 칸 아홉(명세 SC-4) — 열 머리 그대로
+      await frame(page, 1280, "light")
+      await page.goto(`${srv.base}/layout-preview/collect/events`, {
+        waitUntil: "networkidle0",
+      })
+      expect(
+        await page.$$eval('[aria-label="사건"] thead th', (ths) =>
+          ths.map((t) => t.textContent?.trim()),
+        ),
+      ).toEqual([
+        "발생 시각",
+        "사건",
+        "요청 ID",
+        "고객사",
+        "작업 ID",
+        "임대 번호",
+        "오류 유형",
+        "재시도",
+        "복구 시각",
       ])
     },
   )
