@@ -539,7 +539,7 @@ export async function listMembers(
   filter: { q?: string; role?: "admin" | "viewer" } = {},
 ): Promise<{ rows: MemberRow[]; total: number }> {
   const q = filter.q?.trim() ?? ""
-  const where = Prisma.sql`removed_at IS NULL
+  const where = Prisma.sql`removed_at IS NULL AND kind <> 'system'
     AND (${q} = '' OR strpos(lower(display_name), lower(${q})) > 0)
     AND (${filter.role ?? ""} = '' OR role::text = ${filter.role ?? ""})`
   const rows: MemberRow[] = await db.$queryRaw`

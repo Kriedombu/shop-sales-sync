@@ -197,17 +197,23 @@ describe("D13 표 · 고유 제약이 데이터 모델 문서와 같음", () => 
       cred: (await c.query("select count(*)::int n from source_credential"))
         .rows[0].n,
       ops: (
-        await c.query("select id, role::text from operator order by id")
-      ).rows.map((x) => `${x.id}:${x.role}`),
+        await c.query(
+          "select id, role::text, kind::text, removed_at is not null as gone from operator order by id",
+        )
+      ).rows.map((x) => `${x.id}:${x.role}:${x.kind}${x.gone ? ":뺌" : ""}`),
     }))
-    // 고객사마다 체험 계정 둘(관리자 · 조회자 — REQ-47)
+    // 고객사마다 체험 계정 둘(관리자 · 조회자 — REQ-47) + 저절로 멈춤 기록의 담당자 system(이주가 넣음 · 뺀 멤버 꼴)
     expect(a).toEqual({
       acc: 12,
       cred: 12,
-      ops: ["demo-a:admin", "demo-a-viewer:viewer"],
+      ops: [
+        "demo-a:admin:demo",
+        "demo-a-viewer:viewer:demo",
+        "system:viewer:system:뺌",
+      ],
     })
     const b = await q(env.DATABASE_URL_B, (c) =>
-      c.query("select id from operator order by id"),
+      c.query("select id from operator where kind <> 'system' order by id"),
     )
     expect(b.rows.map((/** @type {any} */ x) => x.id)).toEqual([
       "demo-b",

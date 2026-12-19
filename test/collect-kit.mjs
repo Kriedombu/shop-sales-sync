@@ -1,5 +1,10 @@
 // 수집 시험 공용 도우미(test/db · test/e2e) — 시험용 고객사 DB에 직접 붙는다
-import { CLEAR_COLLECTED_SQL, SETTINGS_TABLES } from "../lib/db/tables.mjs"
+import {
+  CLEAR_COLLECTED_SQL,
+  DEFAULT_NOTIFY_RULES_SQL,
+  RESET_PAUSE_SQL,
+  SETTINGS_TABLES,
+} from "../lib/db/tables.mjs"
 import { orderGroups } from "../lib/collect/sources.mjs"
 import { PrismaClient } from "@prisma/client"
 import pg from "pg"
@@ -42,7 +47,8 @@ export async function resetSettings(/** @type {string} */ url) {
     `TRUNCATE ${SETTINGS_TABLES.join(", ")} CASCADE;
      DELETE FROM session WHERE operator_id IN (SELECT id FROM operator WHERE kind = 'invited');
      DELETE FROM operator WHERE kind = 'invited';
-     UPDATE operator SET removed_at = NULL, last_seen_at = NULL`,
+     UPDATE operator SET removed_at = NULL, last_seen_at = NULL WHERE kind <> 'system';
+     ${DEFAULT_NOTIFY_RULES_SQL}`,
   )
 }
 
@@ -50,7 +56,7 @@ export async function resetSettings(/** @type {string} */ url) {
 export async function resetQueue(/** @type {string} */ url) {
   await q(
     url,
-    `${CLEAR_COLLECTED_SQL}; DELETE FROM mock.fault; DELETE FROM mock.cursor`,
+    `${CLEAR_COLLECTED_SQL}; ${RESET_PAUSE_SQL}; DELETE FROM mock.fault; DELETE FROM mock.cursor`,
   )
 }
 

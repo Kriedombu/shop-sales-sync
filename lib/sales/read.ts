@@ -22,6 +22,10 @@ type Period = { from: string; to: string }
 const brandIs = (q: Q) =>
   q.brand === "all" ? Prisma.sql`TRUE` : Prisma.sql`a.brand_id = ${q.brand}`
 
+/** 표에 줄을 둘 곳: API 곳은 늘 · 파일로 넣는 곳은 그 범위 브랜드에 계정이 있을 때만(결정 8-6 ①) */
+const shown = (q: Q) =>
+  Prisma.sql`(s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a WHERE a.source_code = s.code AND ${brandIs(q)}))`
+
 /** 매출 줄(날 · 브랜드 · 곳): amt · orders · cancelled(취소 주문 수) · cancelled_orig(취소 전 금액) */
 export function salesRows(q: Q, p: Period): Prisma.Sql {
   if (q.product) {
@@ -517,7 +521,7 @@ export type ChannelRow = {
   reflectedThrough: string | null
 }
 
-/** 채널별 표(판매 곳 넷 — 데이터가 없어도 줄은 있음) */
+/** 채널별 표(API 판매 곳 넷은 데이터가 없어도 줄 · 파일 곳은 계정이 있을 때) */
 export async function channels(
   db: PrismaClient,
   q: SalesQuery,
@@ -537,7 +541,7 @@ export async function channels(
       SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS sales,
         coalesce(sum(x.orders), 0)::bigint AS orders, coalesce(sum(x.cancelled), 0)::bigint AS cancelled
       FROM source s LEFT JOIN (${salesRows(q, p)}) x ON x.source_code = s.code
-      WHERE s.kind = 'sales' GROUP BY s.code, s.display_name ORDER BY s.code`,
+      WHERE s.kind = 'sales' AND ${shown(q)} GROUP BY s.code, s.display_name ORDER BY s.code`,
     accountStates(db, q),
   ])
   const st = bySource(states, today)
@@ -569,7 +573,7 @@ export type AdRow = {
   reflectedThrough: string | null
 }
 
-/** 매체별 표(매체 둘) */
+/** 매체별 표(API 매체 둘 · 파일 곳은 계정이 있을 때) */
 export async function ads(
   db: PrismaClient,
   q: SalesQuery,
@@ -593,7 +597,7 @@ export async function ads(
         coalesce(sum(x.reported), 0)::bigint AS reported,
         coalesce(bool_or(x.provisional), false) OR ${q.to}::date >= ${today}::date AS provisional
       FROM source s LEFT JOIN (${adRows(q, p)}) x ON x.source_code = s.code
-      WHERE s.kind = 'ad' GROUP BY s.code, s.display_name ORDER BY s.code`,
+      WHERE s.kind = 'ad' AND ${shown(q)} GROUP BY s.code, s.display_name ORDER BY s.code`,
     accountStates(db, q),
   ])
   const st = bySource(states, today)

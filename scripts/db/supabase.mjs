@@ -64,8 +64,8 @@ async function query(url, /** @type {string} */ sql) {
 
 /** 이 고객사의 담당자 ID들(고객사 표지) */
 const operatorsOf = (/** @type {string} */ url) =>
-  query(url, "select id from operator order by id").then((r) =>
-    r.map((x) => String(x.id)),
+  query(url, "select id from operator where kind <> 'system' order by id").then(
+    (r) => r.map((x) => String(x.id)),
   )
 
 /** @param {string} tenant */
