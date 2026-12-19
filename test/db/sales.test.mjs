@@ -144,6 +144,19 @@ describe("통합 매출 숫자 — 비용 없음", () => {
       4n,
       0n,
     ])
+    // 상품과 주문 상태를 함께(묶음 집계 길) — A1-01은 정상 1건(6000) · 취소 1건(원래 5000)
+    const a101c = await at({ product: "A1-01", status: "cancelled" })
+    expect([a101c.sales, a101c.orders, a101c.cancelledOrig]).toEqual([
+      0n,
+      1n,
+      5000n,
+    ])
+    const a101n = await at({ product: "A1-01", status: "normal" })
+    expect([a101n.sales, a101n.orders, a101n.cancelledCount]).toEqual([
+      6000n,
+      1n,
+      0n,
+    ])
     const c1 = await at({ campaign: "G1-C1" })
     expect([c1.adCost, c1.reported, c1.impressions]).toEqual([
       2000n,
