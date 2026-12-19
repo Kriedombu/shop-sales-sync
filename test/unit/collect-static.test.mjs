@@ -109,6 +109,72 @@ describe("C29 수집 코드 정적 검사", () => {
   })
 })
 
+/**
+ * 계정 watermark를 쓰는 곳 — lib/collect/queue.mjs mergeWatermark 하나만(8-J: 옛 기간 다시 수집 · 옛 날짜 파일이
+ * 「마지막으로 받은 기간 끝」을 앞날로 물려 「데이터 늦음」으로 보인 결함 — 쓰는 곳마다 `watermark ||`로 덮어썼다)
+ * @param {{ file: string, src: string }[]} files
+ */
+export function watermarkWriters(files) {
+  /** @type {string[]} */
+  const bad = []
+  for (const { file, src } of files) {
+    const body =
+      file.endsWith("lib/collect/queue.mjs") || file === "queue.mjs"
+        ? src.replace(/export async function mergeWatermark\([\s\S]*?\n}\n/, "")
+        : src
+    if (/SET\s+watermark\s*=/i.test(body))
+      bad.push(`${file}: watermark를 직접 씀`)
+  }
+  return bad
+}
+
+/** @param {string} dir @returns {{ file: string, src: string }[]} */
+function sourcesUnder(dir) {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && /\.(m?js|tsx?)$/.test(e.name))
+    .map((e) => {
+      const full = join(e.parentPath, e.name)
+      return {
+        file: full.slice(join(DIR, "../..").length + 1),
+        src: strip(readFileSync(full, "utf8")),
+      }
+    })
+}
+
+describe("watermark를 쓰는 곳은 mergeWatermark 하나 (8-J)", () => {
+  it("lib · app에 위반 없음(시험 DB 비우기 lib/db/tables.mjs는 뺌)", () => {
+    const root = join(DIR, "../..")
+    const files = [
+      ...sourcesUnder(join(root, "lib")),
+      ...sourcesUnder(join(root, "app")),
+    ].filter((f) => f.file !== "lib/db/tables.mjs")
+    expect(files.length).toBeGreaterThan(50)
+    expect(watermarkWriters(files)).toEqual([])
+  })
+
+  it("검사가 위반을 잡음(견본)", () => {
+    expect(
+      watermarkWriters([
+        {
+          file: "lib/ops/x.ts",
+          src: "await tx.$executeRaw`UPDATE source_account SET watermark = watermark || ${j}::jsonb`",
+        },
+        {
+          file: "lib/collect/queue.mjs",
+          src: "export async function mergeWatermark(tx) {\n  await tx.$executeRaw`UPDATE source_account SET watermark = ${m}::jsonb`\n}\nasync function f() { await tx.$executeRaw`UPDATE source_account SET watermark = '{}'` }",
+        },
+        {
+          file: "lib/collect/queue.mjs",
+          src: "export async function mergeWatermark(tx) {\n  await tx.$executeRaw`UPDATE source_account SET watermark = ${m}::jsonb`\n}\n",
+        },
+      ]),
+    ).toEqual([
+      "lib/ops/x.ts: watermark를 직접 씀",
+      "lib/collect/queue.mjs: watermark를 직접 씀",
+    ])
+  })
+})
+
 describe("시험 파일이 큐를 남기지 않음", () => {
   it("resetQueue를 쓰는 시험 파일은 afterAll에서도 큐를 비움(파일 순서는 지난 실행 기록으로 정해져 CI와 다를 수 있음)", () => {
     const root = join(import.meta.dirname, "..")

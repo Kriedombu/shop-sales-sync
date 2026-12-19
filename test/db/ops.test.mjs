@@ -13,7 +13,13 @@ import {
   it,
 } from "vitest"
 import { JobCancelled } from "../../lib/collect/errors.mjs"
-import { claim, enqueue, fail, writePage } from "../../lib/collect/queue.mjs"
+import {
+  claim,
+  enqueue,
+  fail,
+  finish,
+  writePage,
+} from "../../lib/collect/queue.mjs"
 import { addDays, kstDay } from "../../lib/collect/time.mjs"
 import { createInbox, receive } from "../../lib/mock/inbox.mjs"
 import {
@@ -767,6 +773,45 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
         },
       ),
     ).toEqual({ ok: false, code: "NOT_FOUND" })
+  })
+
+  it("T-76 반영 기준은 물러나지 않음: 옛 날짜 손 입력 · 옛 기간 다시 수집이 끝나도 「마지막으로 받은 기간 끝」 그대로 · 새 날짜면 나아감", async () => {
+    const wm = async (/** @type {string} */ id) =>
+      (
+        await q(
+          URL_A,
+          "SELECT watermark AS w FROM source_account WHERE id = $1",
+          [id],
+        )
+      )[0].w
+    // 파일 곳: 어제 줄 → 그제 줄을 넣어도 어제 그대로
+    const acc = await fileSource()
+    const put = (/** @type {string} */ day) =>
+      addManualRows(admin, rid(), {
+        accountId: acc,
+        rows: [{ day, amountWon: 1000, key: `k-${day}` }],
+      })
+    expect((await put(d2)).ok).toBe(true)
+    expect((await wm(acc)).last_window_to).toBe(d2)
+    expect((await put(d1)).ok).toBe(true)
+    expect((await wm(acc)).last_window_to).toBe(d2)
+    // API 곳: 수집이 끝날 때(finish)도 같음 — 옛 기간은 물리지 않고 새 기간은 나아감 · 다른 칸(마지막 성공 시각)은 고침
+    const p = await accountId(URL_A, "b1", "mall-p")
+    const done = async (/** @type {string} */ to) => {
+      const j = await running(p, "recollect")
+      await finish(db, ctx("w1"), j, {
+        last_success_at: `${to}T00:00:00.000Z`,
+        last_window_to: to,
+      })
+    }
+    await done(d2)
+    await done(d1)
+    expect(await wm(p)).toEqual({
+      last_success_at: `${d1}T00:00:00.000Z`,
+      last_window_to: d2,
+    })
+    await done(today)
+    expect((await wm(p)).last_window_to).toBe(today)
   })
 
   it("손 입력: 광고비 곳은 노출 · 클릭 · 줄 0-200 · 같은 내용 두 줄은 duplicate", async () => {

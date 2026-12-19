@@ -347,7 +347,13 @@ export function CollectView(p: CollectViewProps) {
             onCopied={(ok) =>
               setNotice(
                 ok
-                  ? { tone: "info", title: C.table.copied, atPress: undefined }
+                  ? // 성공 + atPress 없음 = 창이 남긴 결과처럼 다음 동작까지 보임(8-J 잼: info였을 때는 실행이
+                    // 돌 때만 고르는 「누른 결과」 자리로 가 끝난 실행 화면에서는 보이지 않았다)
+                    {
+                      tone: "success",
+                      title: C.table.copied,
+                      atPress: undefined,
+                    }
                   : {
                       tone: "danger",
                       title: C.table.copyFailed,

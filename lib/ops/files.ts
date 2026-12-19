@@ -2,7 +2,7 @@
 // raw_record에 넣는다 — trigger_log(kind file) + collect_job(kind file) 한 벌을 그 트랜잭션에서 만들고 바로 done.
 // 하나라도 틀리면 0줄(검사를 다 통과해야 트랜잭션을 연다) · 같은 줄을 다시 넣으면 고유 제약이 걸러 새 줄 0
 import { createHash } from "node:crypto"
-import { writeRows } from "../collect/queue.mjs"
+import { mergeWatermark, writeRows } from "../collect/queue.mjs"
 import { orderGroups } from "../collect/sources.mjs"
 import { addDays, isDay, kstDay, kstStart } from "../collect/time.mjs"
 import { FILE_FIELDS, MANUAL_ROWS_LIMIT } from "../data/connections-query"
@@ -239,12 +239,10 @@ async function insertRows(
         pages_done = 1, fetched = ${w.data.length}, inserted = ${w.inserted}, deduped = ${w.deduped},
         stale = ${w.v.stale}, conflicts = ${w.v.conflicts}
       WHERE id = ${job.id}::uuid`
-    await tx.$executeRaw`
-      UPDATE source_account SET watermark = watermark || ${JSON.stringify({
-        last_success_at: new Date().toISOString(),
-        last_window_to: days[days.length - 1],
-      })}::jsonb
-      WHERE id = ${accountId}::uuid`
+    await mergeWatermark(tx, accountId, {
+      last_success_at: new Date().toISOString(),
+      last_window_to: days[days.length - 1],
+    })
     const detail = {
       via,
       rows: rows.length,
