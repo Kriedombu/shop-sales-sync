@@ -33,6 +33,7 @@ import {
 import {
   addManualRows,
   FILE_MAX_AGE_DAYS,
+  fileSample,
   uploadSourceFile,
 } from "../../lib/ops/files"
 import {
@@ -649,6 +650,45 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
       { kind: "file", status: "done" },
     ])
     expect(await actions()).toEqual({ "file.upload": 2, "source.connect": 1 })
+  })
+
+  it("줄 키는 날짜마다(외부 ID = 날짜 + 줄 키 · D-031): 같은 행사 이름 · 다른 날은 두 줄 · 같은 날 같은 키는 duplicate · 견본 파일은 그대로 들어감", async () => {
+    const acc = await fileSource()
+    const two = await uploadSourceFile(admin, rid(), acc, {
+      name: "e.csv",
+      bytes: csv(
+        `날짜,줄 키,금액\n${d2},팝업-성수,1000\n${d1},팝업-성수,2000\n`,
+      ),
+    })
+    if (!two.ok) throw new Error(JSON.stringify(two))
+    expect(two.data).toMatchObject({ rows: 2, inserted: 2, deduped: 0 })
+    expect(
+      await q(
+        URL_A,
+        "SELECT business_day::text AS d, amount_won::int AS won FROM daily_total WHERE account_id = $1 ORDER BY 1",
+        [acc],
+      ),
+    ).toEqual([
+      { d: d1, won: 2000 },
+      { d: d2, won: 1000 },
+    ])
+    const dup = await uploadSourceFile(admin, rid(), acc, {
+      name: "f.csv",
+      bytes: csv(`날짜,줄 키,금액\n${d1},팝업-성수,1\n${d1},팝업-성수,2\n`),
+    })
+    expect(dup).toMatchObject({
+      ok: false,
+      errors: [{ field: "key", code: "duplicate", row: 1 }],
+      lines: [3],
+    })
+    // 화면의 견본 파일(어제 · 그제 — 같은 매장 이름이 두 날)은 고치지 않고 그대로 넣을 수 있다
+    const t = fileSample("sales", today)
+    const sample = await uploadSourceFile(admin, rid(), acc, {
+      name: "sample-sales.csv",
+      bytes: csv([t.headers, ...t.rows].map((r) => r.join(",")).join("\n")),
+    })
+    if (!sample.ok) throw new Error(JSON.stringify(sample))
+    expect(sample.data.rows).toBe(t.rows.length)
   })
 
   it("틀린 줄이 하나라도 있으면 0줄 · 파일 줄 번호 · 「깨웠다」 · 작업 · 기록 0건(T-59 · E37)", async () => {

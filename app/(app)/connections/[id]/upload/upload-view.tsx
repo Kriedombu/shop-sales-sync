@@ -6,6 +6,7 @@
 import { useState, useTransition } from "react"
 import {
   Alert,
+  Button,
   DataTable,
   EmptyState,
   ErrorSummary,
@@ -15,7 +16,6 @@ import {
   Stack,
   StatusBadge,
   Stepper,
-  TextLink,
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
@@ -24,6 +24,7 @@ import {
   type FileField as Field,
 } from "@/lib/data/connections-query"
 import type { FilePreview } from "@/lib/ops/files"
+import { download } from "../../../export-actions"
 import { previewFile, uploadFile } from "../../actions"
 import type { FileConn } from "../file-conn"
 import { FileGate, FileLoading } from "../file-gate"
@@ -36,6 +37,17 @@ type Head = FilePreview["head"][number] & { id: string }
 type Line = FilePreview["sample"][number] & { id: string }
 type Bad = FilePreview["errors"][number] & { id: string }
 type Done = { rows: number; inserted: number; deduped: number }
+/** 상태 견본(layout-preview)이 그리는 처음 상태 — 고른 파일 이름 · 미리 보기 · 읽기 오류 · 넣은 결과 · 넣기 실패 */
+export type UploadInitial = {
+  fileName?: string
+  preview?: FilePreview
+  sheet?: string
+  done?: Done
+  failed?: boolean
+}
+
+/** 틀린 줄 수(한 줄에 칸 오류가 여럿이어도 한 줄) */
+const badLines = (p: FilePreview) => new Set(p.errors.map((b) => b.line)).size
 
 const why = (b: { field: string; code: string }) =>
   U.why[`${b.field}:${b.code}`] ?? U.whyOther
@@ -43,23 +55,39 @@ const why = (b: { field: string; code: string }) =>
 export function UploadView({
   viewer,
   conn,
+  initial,
 }: {
   viewer: boolean
   conn: FileConn | null | { error: true }
+  initial?: UploadInitial
 }) {
   if (conn === null || "error" in conn || !conn.file)
     return <FileGate conn={conn} title={U.title(C.detail.title)} />
-  return <UploadForm viewer={viewer} conn={conn} />
+  return <UploadForm viewer={viewer} conn={conn} initial={initial} />
 }
 
-function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
+function UploadForm({
+  viewer,
+  conn,
+  initial = {},
+}: {
+  viewer: boolean
+  conn: FileConn
+  initial?: UploadInitial
+}) {
   const fields = FILE_FIELDS[conn.kind]
   const base = `/connections/${conn.id}`
   const [file, setFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<FilePreview | null>(null)
-  const [sheet, setSheet] = useState<string | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
-  const [done, setDone] = useState<Done | null>(null)
+  /** 견본의 고른 파일 이름(실제 화면은 고른 File) */
+  const [shownName, setShownName] = useState(initial.fileName ?? null)
+  const [preview, setPreview] = useState<FilePreview | null>(
+    initial.preview ?? null,
+  )
+  const [sheet, setSheet] = useState<string | null>(initial.sheet ?? null)
+  const [failed, setFailed] = useState<string | null>(
+    initial.failed ? U.errorHelp : null,
+  )
+  const [done, setDone] = useState<Done | null>(initial.done ?? null)
   const [reading, startRead] = useTransition()
   const [saving, startSave] = useTransition()
 
@@ -72,6 +100,7 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
   const pick = (files: File[]) => {
     const f = files[0] ?? null
     setFile(f)
+    setShownName(null)
     setPreview(null)
     setSheet(null)
     setFailed(null)
@@ -88,8 +117,9 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
       setSheet(x.sheet ? (U.sheet[x.sheet] ?? r.message) : r.message)
     })
   }
+  const chosen = file !== null || shownName !== null
   const ready =
-    file !== null &&
+    chosen &&
     preview !== null &&
     preview.sheet === null &&
     preview.errors.length === 0 &&
@@ -182,11 +212,11 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
         ? "done"
         : "now"
       : i === 0
-        ? file
+        ? chosen
           ? "done"
           : "now"
         : i === 1
-          ? !file
+          ? !chosen
             ? "todo"
             : sheet || (preview?.errors.length ?? 0) > 0
               ? "error"
@@ -241,9 +271,13 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
                       ? {}
                       : {
                           isDisabled: true,
-                          disabledReason: file
-                            ? U.bad(preview?.errors.length ?? 0)
-                            : U.noFile,
+                          disabledReason: !chosen
+                            ? U.noFile
+                            : reading || !preview
+                              ? U.reading
+                              : sheet
+                                ? U.sheetTitle
+                                : U.bad(badLines(preview)),
                         }),
                   },
             })}
@@ -270,16 +304,24 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
           isDisabled={viewer}
           isPending={reading}
           onFilesChange={pick}
+          {...(shownName ? { current: { name: shownName } } : {})}
           {...(sheet ? { isInvalid: true, errorMessage: sheet } : {})}
         />
+        {/* 내려받기는 링크가 아니라 단추(Next 링크는 /api/를 화면처럼 미리 불러옴 — internal-links 검사) */}
         <span>
-          <TextLink href={`/api/sample/${conn.kind}?format=csv`}>
+          <Button
+            variant="text"
+            onPress={() => download(`/api/sample/${conn.kind}?format=csv`)}
+          >
             {U.sample}
-          </TextLink>{" "}
+          </Button>{" "}
           ·{" "}
-          <TextLink href={`/api/sample/${conn.kind}?format=xlsx`}>
+          <Button
+            variant="text"
+            onPress={() => download(`/api/sample/${conn.kind}?format=xlsx`)}
+          >
             {U.sampleXlsx}
-          </TextLink>
+          </Button>
         </span>
         {!preview ? (
           <EmptyState variant="line" title={reading ? U.reading : U.empty} />
@@ -310,7 +352,7 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
                 {preview.errors.length > 0 ? (
                   <Stack gap="item">
                     <ErrorSummary
-                      title={U.bad(preview.errors.length)}
+                      title={U.bad(badLines(preview))}
                       items={preview.errors.slice(0, 20).map((b, i) => ({
                         key: `${b.line}-${b.field}-${i}`,
                         label: `${b.line}${U.line} ${U.fields[b.field] ?? b.field}`,
@@ -329,12 +371,7 @@ function UploadForm({ viewer, conn }: { viewer: boolean; conn: FileConn }) {
                       }))}
                       minWidth={480}
                     />
-                    <small>
-                      {U.badNote(
-                        preview.total,
-                        new Set(preview.errors.map((b) => b.line)).size,
-                      )}
-                    </small>
+                    <small>{U.badNote(preview.total, badLines(preview))}</small>
                   </Stack>
                 ) : done ? null : (
                   <Alert

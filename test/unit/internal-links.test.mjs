@@ -70,6 +70,22 @@ export function linkViolations(
   return out
 }
 
+/** 위반: 링크(href)가 /api/…(내려받기 · 데이터 주소)를 가리킴 — Next 링크는 화면처럼 미리 불러와(RSC prefetch) 끝나지 않는
+ *  요청을 남긴다(8-G 「견본 파일 내려받기」 TextLink로 connections-screen e2e가 networkidle 30초 시간 초과). 내려받기는
+ *  export-actions의 download(href)를 단추에서 부른다 */
+export function apiLinkViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  /** @type {string[]} */
+  const out = []
+  for (const { file, src } of files)
+    src.split("\n").forEach((line, i) => {
+      if (/href\s*[=:]\s*\{?\s*["'`]\/api\//.test(line))
+        out.push(`${file}:${i + 1}`)
+    })
+  return out
+}
+
 describe("앱 안 링크는 있는 화면으로", () => {
   const routes = routesOf([
     "(app)/page.tsx",
@@ -100,6 +116,36 @@ describe("앱 안 링크는 있는 화면으로", () => {
         routes,
       ),
     ).toEqual(["old.tsx:1 /settings/costs"])
+  })
+
+  it("옛 꼴(/api/ 내려받기를 링크로)은 위반 · download(href) 단추는 통과", () => {
+    expect(
+      apiLinkViolations([
+        {
+          file: "old.tsx",
+          src: [
+            "<TextLink href={`/api/sample/${kind}?format=csv`}>견본</TextLink>",
+            '{ label: "내려받기", href: "/api/export/runs" }',
+          ].join("\n"),
+        },
+        {
+          file: "new.tsx",
+          src: [
+            '<Button variant="text" onPress={() => download(`/api/sample/${kind}?format=csv`)}>',
+            "a.href = href",
+            '<TextLink href="/collect">수집 로그</TextLink>',
+          ].join("\n"),
+        },
+      ]),
+    ).toEqual(["old.tsx:1", "old.tsx:2"])
+  })
+
+  it("app의 링크는 /api/를 가리키지 않는다", () => {
+    const files = walk(APP).map((f) => ({
+      file: relative(ROOT, f).split(sep).join("/"),
+      src: readFileSync(f, "utf8"),
+    }))
+    expect(apiLinkViolations(files)).toEqual([])
   })
 
   it("app의 링크 주소는 모두 page · route가 있다", () => {

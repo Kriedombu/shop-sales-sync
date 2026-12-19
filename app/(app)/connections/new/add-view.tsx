@@ -46,6 +46,13 @@ export type SourceTile = {
 
 export type AddProps = {
   viewer: boolean
+  /** 상태 견본(layout-preview) — 파일 곳 만들기의 처음 오류 · 이름 */
+  initial?: {
+    name?: string
+    /** null이면 브랜드를 고르지 않은 상태 */
+    brand?: string | null
+    err?: { name?: string; brand?: string; form?: string }
+  }
   tiles: SourceTile[] | { error: true }
   pick:
     | null
@@ -81,7 +88,7 @@ const viewerNotice = (
   />
 )
 
-export function AddView({ viewer, tiles, pick }: AddProps) {
+export function AddView({ viewer, tiles, pick, initial }: AddProps) {
   if (pick === null) return <PickStep viewer={viewer} tiles={tiles} />
   if ("unknown" in pick || "error" in pick)
     return (
@@ -104,7 +111,7 @@ export function AddView({ viewer, tiles, pick }: AddProps) {
       </FormPage>
     )
   if ("api" in pick) return <ApiStep viewer={viewer} {...pick} />
-  return <FileStep viewer={viewer} {...pick} />
+  return <FileStep viewer={viewer} {...pick} initial={initial} />
 }
 
 function PickError() {
@@ -275,15 +282,19 @@ function FileStep({
   viewer,
   file,
   brands,
+  initial,
 }: {
   viewer: boolean
   file: SourceTile
   brands: { id: string; name: string }[]
+  initial?: AddProps["initial"]
 }) {
   const router = useRouter()
-  const [name, setName] = useState("")
-  const [brand, setBrand] = useState<string | null>(brands[0]?.id ?? null)
-  const [err, setErr] = useState<FileErr>({})
+  const [name, setName] = useState(initial?.name ?? "")
+  const [brand, setBrand] = useState<string | null>(
+    initial?.brand !== undefined ? initial.brand : (brands[0]?.id ?? null),
+  )
+  const [err, setErr] = useState<FileErr>(initial?.err ?? {})
   const [pending, start] = useTransition()
   const kindName = A.file.kinds[file.kind]
 

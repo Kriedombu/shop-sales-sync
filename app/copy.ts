@@ -1318,7 +1318,7 @@ export const COPY = {
         ready: (n: number) =>
           `넣을 줄 ${n.toLocaleString("ko-KR")} · 틀린 줄 0`,
         readyHelp:
-          "같은 줄 키(없으면 같은 날짜 · 같은 내용)의 줄이 이미 있으면 다시 넣지 않습니다.",
+          "같은 날짜 · 같은 줄 키(줄 키가 없으면 같은 날짜 · 같은 내용)의 줄이 이미 있으면 다시 넣지 않습니다.",
         bad: (n: number) => `틀린 줄 ${n}개 — 고친 뒤 다시 올리세요`,
         badCols: { line: "파일 줄", field: "칸", reason: "까닭" },
         badNote: (total: number, bad: number) =>
@@ -1342,7 +1342,7 @@ export const COPY = {
           "clicks:format": "클릭은 0 이상 정수로 적으세요",
           "key:format": "줄 키는 글자로 적으세요",
           "key:range": "줄 키는 100자까지 적을 수 있습니다",
-          "key:duplicate": "같은 파일에 같은 줄이 또 있습니다",
+          "key:duplicate": "같은 날짜 · 같은 줄 키의 줄이 또 있습니다",
         } as Record<string, string>,
         whyOther: "값을 확인하세요",
         submit: "넣기",
@@ -1363,7 +1363,7 @@ export const COPY = {
       manual: {
         title: (name: string) => `손 입력 — ${name}`,
         description:
-          "줄마다 날짜 · 줄 키 · 금액 · 수 — 같은 줄 키(없으면 같은 날짜 · 같은 내용)는 한 번만 들어갑니다",
+          "줄마다 날짜 · 줄 키 · 금액 · 수 — 같은 날짜 · 같은 줄 키(없으면 같은 내용)는 한 번만 들어갑니다",
         table: "넣을 줄",
         cols: {
           day: "날짜(YYYY-MM-DD)",

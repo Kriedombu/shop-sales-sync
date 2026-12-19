@@ -40,15 +40,24 @@ export type ReconnectConn = {
 }
 
 type Test = "ok" | "auth" | "unreachable" | null
+/** 상태 견본(layout-preview)이 그리는 처음 상태 — 시험 결과 · 새 비밀 · 저장 실패 */
+export type ReconnectInitial = {
+  secret?: string
+  test?: Exclude<Test, null>
+  rotated?: boolean
+  formError?: string
+}
 type Errs = { clientId?: string; secret?: string }
 type StepState = "done" | "now" | "error" | "todo"
 
 export function ReconnectView({
   viewer,
   conn,
+  initial,
 }: {
   viewer: boolean
   conn: ReconnectConn | null | { error: true }
+  initial?: ReconnectInitial
 }) {
   const router = useRouter()
   if (conn === null)
@@ -93,26 +102,36 @@ export function ReconnectView({
         />
       </FormPage>
     )
-  return <ReconnectForm viewer={viewer} conn={conn} />
+  return <ReconnectForm viewer={viewer} conn={conn} initial={initial} />
 }
 
 function ReconnectForm({
   viewer,
   conn,
+  initial = {},
 }: {
   viewer: boolean
   conn: ReconnectConn
+  initial?: ReconnectInitial
 }) {
   const router = useRouter()
   const base = `/connections/${conn.id}`
   const [clientId, setClientId] = useState(conn.clientId)
-  const [secret, setSecret] = useState("")
-  const [errs, setErrs] = useState<Errs>({})
-  const [test, setTest] = useState<Test>(null)
+  const [secret, setSecret] = useState(initial.secret ?? "")
+  const [errs, setErrs] = useState<Errs>(
+    initial.test === "auth" ? { secret: R.auth(conn.sourceName) } : {},
+  )
+  const [test, setTest] = useState<Test>(initial.test ?? null)
   /** 시험이 맞은 값 — 값을 바꾸면 저장이 다시 꺼짐 */
-  const [tested, setTested] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [rotated, setRotated] = useState(false)
+  const [tested, setTested] = useState<string | null>(
+    initial.test === "ok"
+      ? `${conn.clientId.trim()}\n${(initial.secret ?? "").trim()}`
+      : null,
+  )
+  const [formError, setFormError] = useState<string | null>(
+    initial.formError ?? null,
+  )
+  const [rotated, setRotated] = useState(initial.rotated ?? false)
   const [testing, startTest] = useTransition()
   const [saving, startSave] = useTransition()
   const [rotateOpen, setRotateOpen] = useState(false)

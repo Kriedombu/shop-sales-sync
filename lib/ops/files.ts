@@ -99,7 +99,7 @@ export function checkRows(
       if (v !== undefined && v !== null && v !== "")
         (f as Record<string, unknown>)[x] = v
     }
-    // 줄 키가 없으면 날짜 + 줄 내용으로 — 같은 파일 안 같은 키(같은 내용 줄 포함)는 두 번 넣지 않음(E36)
+    // 날짜 + 줄 키(없으면 날짜 + 줄 내용)로 — 같은 파일 안 같은 날 같은 키(같은 내용 줄 포함)는 두 번 넣지 않음(E36)
     const id = externalId(f)
     if (seen.has(id)) errors.push({ field: "key", code: "duplicate", row })
     else seen.set(id, row)
@@ -108,9 +108,10 @@ export function checkRows(
   return errors.length ? { errors } : { rows: out }
 }
 
-/** 외부 ID = 줄 키(없으면 날짜 + 정규화한 줄 내용의 해시) */
+/** 외부 ID = 날짜 + 줄 키(없으면 날짜 + 정규화한 줄 내용의 해시) */
 export function externalId(r: FileRow) {
-  if (r.key) return `k:${r.key}`
+  // 줄 키는 날짜마다(D-031 — 칸 이름 「행사 이름」처럼 같은 키를 여러 날에 적어도 앞날 줄을 덮어쓰지 않음)
+  if (r.key) return `k:${r.day}:${r.key}`
   const norm = JSON.stringify([
     r.day,
     r.amountWon,

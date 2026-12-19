@@ -31,19 +31,30 @@ const C = COPY.screens.connections
 const M = C.manual
 const U = C.uploadFlow
 
-type Row = { id: string } & Partial<Record<FileField, string>>
+export type ManualRow = { id: string } & Partial<Record<FileField, string>>
+type Row = ManualRow
 /** 칸 오류 — 줄 ID → 칸 → 글 */
 type Errs = Record<string, Partial<Record<FileField, string>>>
 type Done = { rows: number; inserted: number; deduped: number }
-
-const MIN: Record<FileField, number> = {
-  day: 140,
-  key: 200,
-  amount: 140,
-  orders: 110,
-  impressions: 110,
-  clicks: 110,
+/** 상태 견본(layout-preview)이 그리는 처음 상태 — 줄 · 칸 오류 · 넣은 결과 · 넣기 실패 */
+export type ManualInitial = {
+  rows?: Row[]
+  errs?: Errs
+  done?: Done
+  formError?: string
 }
+
+/** 열 최소 폭 — 매출 곳(칸 넷)은 FormPage 한 열(560) 안에 표로 들어간다(시안 ManualSian) */
+const MIN: Record<FileField, number> = {
+  day: 112,
+  key: 120,
+  amount: 96,
+  orders: 72,
+  impressions: 72,
+  clicks: 72,
+}
+/** 줄 끝 「줄 빼기」 칸 */
+const ACTION_W = 88
 const NUMERIC: FileField[] = ["amount", "orders", "impressions", "clicks"]
 const OPTIONAL: FileField[] = ["key", "orders", "impressions", "clicks"]
 
@@ -61,34 +72,43 @@ export function ManualView({
   viewer,
   conn,
   today,
+  initial,
 }: {
   viewer: boolean
   conn: FileConn | null | { error: true }
   today: string
+  initial?: ManualInitial
 }) {
   if (conn === null || "error" in conn || !conn.file)
     return <FileGate conn={conn} title={M.title(C.detail.title)} />
-  return <ManualForm viewer={viewer} conn={conn} today={today} />
+  return (
+    <ManualForm viewer={viewer} conn={conn} today={today} initial={initial} />
+  )
 }
 
 function ManualForm({
   viewer,
   conn,
   today,
+  initial = {},
 }: {
   viewer: boolean
   conn: FileConn
   today: string
+  initial?: ManualInitial
 }) {
   const fields = FILE_FIELDS[conn.kind]
-  const [rows, setRows] = useState<Row[]>(() => [newRow(today)])
-  const [errs, setErrs] = useState<Errs>({})
-  const [formError, setFormError] = useState<string | null>(null)
-  const [done, setDone] = useState<Done | null>(null)
+  const [rows, setRows] = useState<Row[]>(() => initial.rows ?? [newRow(today)])
+  const [errs, setErrs] = useState<Errs>(initial.errs ?? {})
+  const [formError, setFormError] = useState<string | null>(
+    initial.formError ?? null,
+  )
+  const [done, setDone] = useState<Done | null>(initial.done ?? null)
   const [saving, start] = useTransition()
   const box = useRef<HTMLDivElement>(null)
   const width = useWidth(box)
-  const tableMin = fields.reduce((a, k) => a + MIN[k] + 16, 0) + 120
+  // 표가 들어가지 않는 폭(360 · 광고비 곳의 칸 다섯)은 줄마다 작은 양식(시안 대장 SC-6.6 — SC-7 비용 표와 같은 꼴)
+  const tableMin = fields.reduce((a, k) => a + MIN[k] + 16, 0) + ACTION_W
   const narrow = width > 0 && width < tableMin
 
   const columns: EditableColumn[] = fields.map((k) => ({
@@ -237,7 +257,7 @@ function ManualForm({
                   <FormSection
                     key={r.id}
                     title={M.rowName(i + 1)}
-                    headingLevel={3}
+                    headingLevel={2}
                   >
                     {fields.map((k) => (
                       <Field
