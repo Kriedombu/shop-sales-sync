@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { addDays, kstDay } from "../../lib/collect/time.mjs"
 import { VIEWER_ACTIONS } from "../roles-kit.mjs"
 import { login, startServer } from "./server.mjs"
 
@@ -468,6 +469,53 @@ describe("D14 고객사 A 세션으로 B의 ID를 넣어 바꾸는 액션을 부
       [{ accountId: own, ...cred }],
     )
     expect(t).not.toContain("NOT_FOUND")
+  })
+})
+
+describe("D15 기간 다시 수집 입력 검증을 Server Action으로 직접 (T-40 · E21)", () => {
+  it("시작 > 끝 · 31일 넘음 · 앞날 · 날짜 꼴 · 모르는 곳 · 파일 곳 · 곳 없음 → 모두 INVALID · 두 고객사 DB 변경 0건", async () => {
+    const cookie = (await login(base, "demo-a")).cookie?.value
+    const a = buildActions().find((x) => x.name === "recollect")
+    if (!a) throw new Error("빌드에 recollect 없음")
+    const today = kstDay(Date.now())
+    const before = await writeCounts()
+    for (const [
+      why,
+      input,
+    ] of /** @type {[string, Record<string, unknown>][]} */ ([
+      [
+        "시작 > 끝",
+        { from: addDays(today, -1), to: addDays(today, -2), sources: "all" },
+      ],
+      [
+        "32일",
+        { from: addDays(today, -32), to: addDays(today, -1), sources: "all" },
+      ],
+      [
+        "앞날",
+        { from: addDays(today, -1), to: addDays(today, 1), sources: "all" },
+      ],
+      ["꼴", { from: "2026-13-01", to: addDays(today, -1), sources: "all" }],
+      [
+        "모르는 곳",
+        {
+          from: addDays(today, -2),
+          to: addDays(today, -1),
+          sources: ["mall-z"],
+        },
+      ],
+      [
+        "파일 곳",
+        {
+          from: addDays(today, -2),
+          to: addDays(today, -1),
+          sources: ["file-sales"],
+        },
+      ],
+      ["곳 없음", { from: addDays(today, -2), to: addDays(today, -1) }],
+    ]))
+      expect(await callAction(a, cookie, [input]), why).toContain("INVALID")
+    expect(await writeCounts()).toEqual(before)
   })
 })
 

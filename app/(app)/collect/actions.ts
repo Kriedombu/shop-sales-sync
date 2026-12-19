@@ -37,7 +37,10 @@ export const collectNow = action(async (s, requestId, input?: unknown) => {
     }
   const alreadyRunning =
     r.data.jobIds.length === 0 && r.data.runningIds.length > 0
-  if (!alreadyRunning) runAfter(s, requestId)
+  // 겹쳐 눌러도 큐는 깨운다 — 그 계정의 작업이 재시도 대기(때가 됨)면 깨울 것이 「지금 수집」뿐이다(api.md 「큐는 스스로 돌지
+  // 않습니다」). 8-J 잼: 이미 돈다고 건너뛰어 연결 상세의 「지금 수집」이 재시도 대기 작업을 끝내 움직이지 못했다.
+  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0
+  runAfter(s, requestId)
   return {
     ok: true as const,
     data: {

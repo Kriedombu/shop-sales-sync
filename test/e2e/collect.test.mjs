@@ -346,6 +346,12 @@ describe("C18 페이지 중간 5xx (T-31)", () => {
     expect(j.attempts).toBe(0)
     expect(slept).toEqual([1000])
     expect(await catchUp("mall-p")).toBe(0)
+    // 넘어가도 그 페이지 사건에 오류 유형(REQ-10 — 켠 사고가 로그에 남음)
+    expect(
+      (await events(id)).filter((e) => e.type === "page_done" && e.error_type),
+    ).toMatchObject([
+      { error_type: "http_5xx", detail: { notes: ["http_5xx"] } },
+    ])
   })
 
   it("계속(세 번): 1초 · 3초 뒤 다시 → 재시도 대기 1분 · 커서는 실패한 페이지 · 다음 실행이 이어 감", async () => {
@@ -393,6 +399,9 @@ describe("C20 타임아웃 (T-33)", () => {
     expect(j.attempts).toBe(0)
     expect(slept).toEqual([1000])
     expect(await catchUp("mall-o")).toBe(0)
+    expect(
+      (await events(id)).filter((e) => e.type === "page_done" && e.error_type),
+    ).toMatchObject([{ error_type: "timeout", detail: { notes: ["timeout"] } }])
   })
 
   it("계속(세 번): 재시도 대기 · timeout", async () => {
