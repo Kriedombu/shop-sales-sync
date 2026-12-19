@@ -230,6 +230,7 @@ type ActionResult<T> =
 **매체 G**
 
 - 토큰: `POST /mock/ad-g/oauth/token` 본문 `grant_type=refresh_token&refresh_token=…` → `{ access_token, expires_in: 300, refresh_token }`. **새 갱신 토큰을 주고 옛 것은 바로 무효**(T-37)
+- 토큰 조회(먼저 순서 8 · RFC 7662): `POST /mock/ad-g/oauth/introspect` 머리글 `Authorization: Basic <클라이언트 ID:비밀>` · 본문 `token=<갱신 토큰>` → `{ active: true, client_id, token_type: "refresh_token" }` 또는 `{ active: false }`. 클라이언트 인증이 틀리면 401 `invalid_client`. **회전하지 않습니다** — 시험 연결(`testConnection`)이 저장된 갱신 토큰을 죽이지 않게
 - 목록: `GET /mock/ad-g/reports/daily?date=2026-12-17`
 - 응답: `{ date, status: "final" | "partial", rows: [{ campaign_id, cost_micros, impressions, clicks, conversions_value_micros }] }` — `conversions_value_micros`는 매체가 보고한 전환 매출(마이크로 · 부가세 따로 더하지 않음 · 먼저 순서 7 · C13)
 - 재개 지점: 날짜. 하루치가 한 페이지입니다

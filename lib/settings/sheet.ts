@@ -22,7 +22,7 @@ export type SheetError = "type" | "size" | "read" | "header" | "empty" | "rows"
 export type SheetResult =
   { ok: true; lines: SheetLine[] } | { ok: false; error: SheetError }
 
-type Cell = string | number | boolean | Date | null | undefined
+export type Cell = string | number | boolean | Date | null | undefined
 
 /** RFC 4180 CSV(따옴표 · 따옴표 안 줄바꿈 · "" 이스케이프 · CRLF) */
 export function parseCsv(text: string): string[][] {
@@ -59,7 +59,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** 칸 → 글(엑셀 날짜 칸은 UTC 날짜 — read-excel-file은 날짜를 UTC 자정으로 준다) */
-const text = (c: Cell) =>
+export const text = (c: Cell) =>
   c instanceof Date
     ? Number.isNaN(c.getTime())
       ? ""
@@ -72,7 +72,7 @@ const text = (c: Cell) =>
 const unguard = (s: string) => (/^'[=+\-@]/.test(s) ? s.slice(1) : s)
 
 /** 값 칸: 숫자 칸은 그대로 · 글이면 「%」 · 「원」 · 천 단위 쉼표를 떼고 숫자로(안 되면 글 그대로 → 쓰기 층이 format) */
-function valueOf(c: Cell): number | string {
+export function valueOf(c: Cell): number | string {
   if (typeof c === "number") return c
   const t = text(c)
     .replace(/[,\s]/g, "")
@@ -105,31 +105,46 @@ export function linesOf(grid: Cell[][]): SheetResult {
   return { ok: true, lines }
 }
 
-/** 올린 파일 → 줄. 이름의 확장자로 CSV · 엑셀을 가르고, 엑셀은 zip 머리(PK)도 본다 */
-export async function readCostSheet(
+/**
+ * 올린 파일 → 칸 표. 이름의 확장자로 CSV · 엑셀을 가르고, 엑셀은 zip 머리(PK)도 본다(비용 · 파일 곳이 함께 씀)
+ */
+export async function readGrid(
   name: string,
   bytes: Uint8Array,
-): Promise<SheetResult> {
+): Promise<
+  { ok: true; grid: Cell[][] } | { ok: false; error: "type" | "size" | "read" }
+> {
   if (bytes.byteLength > COST_SHEET_MAX_BYTES)
     return { ok: false, error: "size" }
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase()
   if (ext === "csv") {
-    let s: string
     try {
-      s = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+      const s = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+      return { ok: true, grid: parseCsv(s) }
     } catch {
       return { ok: false, error: "read" }
     }
-    return linesOf(parseCsv(s))
   }
   if (ext === "xlsx") {
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4b)
       return { ok: false, error: "read" }
     try {
-      return linesOf((await readSheet(Buffer.from(bytes))) as Cell[][])
+      return {
+        ok: true,
+        grid: (await readSheet(Buffer.from(bytes))) as Cell[][],
+      }
     } catch {
       return { ok: false, error: "read" }
     }
   }
   return { ok: false, error: "type" }
+}
+
+/** 올린 비용 파일 → 줄 */
+export async function readCostSheet(
+  name: string,
+  bytes: Uint8Array,
+): Promise<SheetResult> {
+  const g = await readGrid(name, bytes)
+  return g.ok ? linesOf(g.grid) : g
 }

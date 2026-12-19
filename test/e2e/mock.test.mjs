@@ -12,6 +12,8 @@ import {
   inject,
   it,
 } from "vitest"
+import { reconnectSource, testConnection } from "../../lib/ops/sources"
+import { newDb } from "../collect-kit.mjs"
 import { startServer } from "./server.mjs"
 
 const env = inject("tenantEnv")
@@ -1071,5 +1073,261 @@ describe("M11 · M12 사고 F01-F12", () => {
     expect(c1.amount).not.toBe(c0.amount)
     const c2 = /** @type {any} */ (await (await salesC(cq)).json()).data[0]
     expect(c2.amount).toBe(c0.amount)
+  })
+})
+
+// 먼저 순서 8(plan a8-plan.md 8-C · docs/spec/api.md 「매체 G 토큰 조회」 · 「모의 수신함」) — HTTP로
+describe("M16 · M17 매체 G 토큰 조회 · 모의 수신함", () => {
+  /** @param {string} token @param {string} [secret] */
+  const introspect = (token, secret) => {
+    const c = cred.a["b1/ad-g"]
+    return call("/mock/ad-g/oauth/introspect", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${c.client_id}:${secret ?? c.secret}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ token }),
+    })
+  }
+
+  it("M16 지금 갱신 토큰은 active · 모르는 토큰은 inactive · 틀린 비밀은 401 · 조회는 회전하지 않음", async () => {
+    const now = /** @type {string} */ (cred.a["b1/ad-g"].refresh_token)
+    const a = await introspect(now)
+    expect([a.status, await a.json()]).toEqual([
+      200,
+      {
+        active: true,
+        client_id: cred.a["b1/ad-g"].client_id,
+        token_type: "refresh_token",
+      },
+    ])
+    expect(await (await introspect("nope")).json()).toEqual({ active: false })
+    expect((await introspect(now, "wrong")).status).toBe(401)
+    // 조회 뒤에도 같은 갱신 토큰으로 토큰을 받음
+    expect(await tokenG()).toBeTruthy()
+    expect(await (await introspect(now)).json()).toEqual({ active: false })
+  })
+
+  it("M17 수신함: 관리 키 없이 401 · 모르는 고객사 400 · 만들기 201 · 받기 201 → 같은 키 200 · 보기 · 하나 보기 · 모르는 키 404", async () => {
+    const make = (/** @type {unknown} */ body, auth = true) =>
+      call("/mock/_admin/inbox", {
+        method: "POST",
+        headers: {
+          ...(auth ? { Authorization: `Bearer ${ADMIN_KEY}` } : {}),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      })
+    expect((await make({ tenant: "a" }, false)).status).toBe(401)
+    expect((await make({ tenant: "zz" })).status).toBe(400)
+    const m = await make({ tenant: "a" })
+    expect(m.status).toBe(201)
+    const { key } = /** @type {{ key: string }} */ (await m.json())
+    expect(key).toMatch(/^a-[A-Za-z0-9_-]{22}$/)
+    const send = () =>
+      call(`/mock/inbox/${key}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "m17",
+        },
+        body: JSON.stringify({
+          kind: "anomaly",
+          title: "제목",
+          body: "본문",
+          subject: { brand: "b1" },
+          created_at: new Date().toISOString(),
+        }),
+      })
+    expect((await send()).status).toBe(201)
+    expect((await send()).status).toBe(200)
+    const list = /** @type {any} */ (
+      await (await call(`/mock/inbox/${key}`)).json()
+    ).items
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({
+      idem_key: "m17",
+      kind: "anomaly",
+      title: "제목",
+    })
+    const one = /** @type {any} */ (
+      await (await call(`/mock/inbox/${key}?id=${list[0].id}`)).json()
+    ).item
+    expect(one.body).toMatchObject({ subject: { brand: "b1" } })
+    expect((await call(`/mock/inbox/a-${"x".repeat(22)}`)).status).toBe(404)
+    expect((await call(`/mock/inbox/${key}?id=999999`)).status).toBe(404)
+  })
+})
+
+describe("시험 연결 · 다시 연결(SC-6.2 · REQ-37 · T-69 · E38)", () => {
+  const db = newDb(DB.a, "sss-mock-ops")
+  const who = { db, operatorId: "demo-a", tenant: "a" }
+  const http = () => ({
+    baseUrl: base,
+    timeoutMs: 5000,
+    remainingMs: () => 30_000,
+    sleep: async () => {},
+  })
+  afterAll(async () => {
+    await db.$disconnect()
+  })
+
+  /** 계정 ID · 매체 G는 이 파일이 돌린 지금 갱신 토큰을 연결 정보에 적어 둠(조회는 저장된 토큰을 씀) */
+  async function account(/** @type {string} */ source) {
+    const c = cred.a[`b1/${source}`]
+    const r = await q(
+      DB.a,
+      `update source_credential c set refresh_token = coalesce($2, c.refresh_token)
+       from source_account a where a.id = c.account_id and a.brand_id = 'b1' and a.source_code = $1
+       returning a.id::text`,
+      [source, c.refresh_token],
+    )
+    return /** @type {string} */ (r[0].id)
+  }
+
+  it("곳 여섯: 맞는 자격은 ok · 틀린 비밀은 auth · 닿지 않으면 unreachable · 저장 0", async () => {
+    for (const source of [
+      "mall-p",
+      "mall-c",
+      "mall-o",
+      "mall-l",
+      "ad-g",
+      "ad-m",
+    ]) {
+      const c = cred.a[`b1/${source}`]
+      const accountId = await account(source)
+      const good = await testConnection(
+        who,
+        { accountId, clientId: c.client_id, secret: c.secret },
+        http(),
+      )
+      expect(good, source).toEqual({ ok: true, data: { ok: true } })
+      const bad = await testConnection(
+        who,
+        { accountId, clientId: c.client_id, secret: `${c.secret}x` },
+        http(),
+      )
+      expect(bad, source).toEqual({
+        ok: true,
+        data: { ok: false, error: "auth" },
+      })
+    }
+    // 매체 G 조회가 갱신 토큰을 돌리지 않았음
+    expect(await tokenG()).toBeTruthy()
+    const c = cred.a["b1/mall-p"]
+    const down = await testConnection(
+      who,
+      { source: "mall-p", clientId: c.client_id, secret: c.secret },
+      { ...http(), baseUrl: "http://127.0.0.1:9" },
+    )
+    expect(down).toEqual({
+      ok: true,
+      data: { ok: false, error: "unreachable" },
+    })
+    expect(
+      (
+        await testConnection(
+          who,
+          { source: "file-sales", clientId: "x", secret: "y" },
+          http(),
+        )
+      ).ok,
+    ).toBe(false)
+    expect(
+      await q(
+        DB.a,
+        "select count(*)::int as n from operator_action where kind like 'source.%'",
+      ),
+    ).toEqual([{ n: 0 }])
+  })
+
+  it("T-69 다시 연결: 틀리면 저장 0 · 맞으면 접근 토큰을 비우고 auth_invalid로 끝내 실패한 작업만 다시 대기 · 비밀은 기록에 없음", async () => {
+    const accountId = await account("mall-p")
+    const c = cred.a["b1/mall-p"]
+    await q(
+      DB.a,
+      `update source_credential set access_token = 'old', access_expires_at = now() + interval '1 hour'
+       where account_id = $1`,
+      [accountId],
+    )
+    const t = await q(
+      DB.a,
+      "insert into trigger_log (request_id, kind, enqueued) values ('t69', 'manual', 2) returning id::text",
+    )
+    const jobs = await q(
+      DB.a,
+      `insert into collect_job (account_id, trigger_id, kind, dedupe_key, window_from, window_to, status, attempts,
+         last_error_type, finished_at)
+       values ($1, $2, 'manual', 't69-1', now() - interval '1 day', now(), 'failed_final', 5, 'auth_invalid', now()),
+              ($1, $2, 'recollect', 't69-2', now() - interval '1 day', now(), 'failed_final', 5, 'server_error', now())
+       returning id::text, last_error_type`,
+      [accountId, t[0].id],
+    )
+    try {
+      const wrong = await reconnectSource(
+        who,
+        "t69-wrong",
+        { accountId, clientId: c.client_id, secret: `${c.secret}x` },
+        http(),
+      )
+      expect(wrong).toMatchObject({
+        ok: false,
+        code: "INVALID",
+        reason: "auth",
+      })
+      expect(
+        await q(
+          DB.a,
+          "select access_token from source_credential where account_id = $1",
+          [accountId],
+        ),
+      ).toEqual([{ access_token: "old" }])
+      const r = await reconnectSource(
+        who,
+        "t69-ok",
+        { accountId, clientId: ` ${c.client_id} `, secret: c.secret },
+        http(),
+      )
+      expect(r).toEqual({ ok: true, data: { ok: true, requeued: 1 } })
+      expect(
+        await q(
+          DB.a,
+          "select client_id, access_token from source_credential where account_id = $1",
+          [accountId],
+        ),
+      ).toEqual([{ client_id: c.client_id, access_token: null }])
+      const st = await q(
+        DB.a,
+        "select last_error_type, status::text, attempts from collect_job where trigger_id = $1 order by dedupe_key",
+        [t[0].id],
+      )
+      expect(st).toEqual([
+        { last_error_type: "auth_invalid", status: "queued", attempts: 0 },
+        {
+          last_error_type: "server_error",
+          status: "failed_final",
+          attempts: 5,
+        },
+      ])
+      const act = await q(
+        DB.a,
+        "select request_id, detail::text from operator_action where kind = 'source.reconnect'",
+      )
+      expect(act).toHaveLength(1)
+      expect(act[0].request_id).toBe("t69-ok")
+      expect(act[0].detail).not.toContain(c.secret)
+    } finally {
+      await q(
+        DB.a,
+        `delete from job_event where job_id in (select id from collect_job where trigger_id = $1);
+         delete from collect_job where trigger_id = $1; delete from trigger_log where id = $1;
+         delete from operator_action where request_id like 't69%'`.replaceAll(
+          "$1",
+          `'${t[0].id}'`,
+        ),
+      )
+    }
+    expect(jobs).toHaveLength(2)
   })
 })

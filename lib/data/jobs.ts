@@ -9,8 +9,12 @@ export async function getJob(s: Pick<Session, "db">, id: string) {
   return s.db.collect_job.findUnique({ where: { id } })
 }
 
+/** 수집 화면 머리가 이름을 아는 실행 종류. 먼저 순서 8의 resync · file은 그 화면 단계(8-D)에서 이름표와 함께 더한다 —
+ *  지금 앱에는 그 실행을 만드는 버튼이 없다(Server Actions는 화면 단계에서 연결) */
+const HEAD_KINDS = ["cron", "manual", "recollect", "rerun"] as const
+
 export type RunSummary = {
-  kind: "cron" | "manual" | "recollect" | "rerun"
+  kind: (typeof HEAD_KINDS)[number]
   receivedAt: string
   jobs: number
   done: number
@@ -26,7 +30,7 @@ export async function latestRun(
   s: Pick<Session, "db">,
 ): Promise<{ last: RunSummary | null; active: number }> {
   const t = await s.db.trigger_log.findFirst({
-    where: { enqueued: { gt: 0 } },
+    where: { enqueued: { gt: 0 }, kind: { in: [...HEAD_KINDS] } },
     orderBy: { received_at: "desc" },
     select: {
       kind: true,
@@ -42,7 +46,7 @@ export async function latestRun(
     t.jobs.filter((j) => st.includes(j.status)).length
   return {
     last: {
-      kind: t.kind,
+      kind: t.kind as RunSummary["kind"], // 위 where가 HEAD_KINDS로 좁힘
       receivedAt: t.received_at.toISOString(),
       jobs: t.jobs.length,
       done: by(["done"]),
