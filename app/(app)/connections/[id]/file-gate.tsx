@@ -30,6 +30,7 @@ export function FileGate({
     return (
       <FormPage layout="one" header={{ title }}>
         <EmptyState
+          variant="card"
           title={D.notFound}
           description={D.notFoundHelp}
           level={2}
@@ -57,6 +58,7 @@ export function FileGate({
     return (
       <FormPage layout="one" header={{ title }}>
         <EmptyState
+          variant="card"
           title={U.notFile}
           description={U.notFileHelp}
           level={2}

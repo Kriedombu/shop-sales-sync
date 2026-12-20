@@ -475,7 +475,7 @@ export function MembersView({
   )
 }
 
-/** 로딩 — 칸 모양 자리(ListPage loading이 본문을 숨긴 채 그린다 — 안에 초점 가는 것을 두지 않음: axe aria-hidden-focus) */
+/** 로딩 — 칸 모양 자리(ListPage loading이 본문을 숨긴 채 그린다 — kui v0.12.0부터 본문 inert) */
 export function MembersLoading() {
   return (
     <ListPage

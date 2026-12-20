@@ -5,7 +5,7 @@
 // - 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { kstToday } from "../../lib/sales/query"
@@ -21,14 +21,6 @@ const PORT = 3947
 const TMP = join(import.meta.dirname, "../../.test-tmp/settings-e2e")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
 /** 브라우저 흐름은 저장 · 새로 고침을 기다리므로 기본 한도(60초)를 넘을 수 있다 */
 const LONG = 240000
 
@@ -433,20 +425,7 @@ describe("실제 화면 판정(D15와 같은 셋)", () => {
                 document.documentElement.scrollWidth -
                 document.documentElement.clientWidth,
             )
-            await page.evaluate(axe.source)
-            const left = await page.evaluate(async (known) => {
-              const r = await /** @type {any} */ (window).axe.run(document)
-              /** @type {string[]} */ const out = []
-              for (const v of r.violations)
-                for (const n of v.nodes) {
-                  const el = document.querySelector(n.target.join(" "))
-                  if (
-                    !known.some((k) => k.id === v.id && el?.matches(k.selector))
-                  )
-                    out.push(`${v.id}: ${n.target.join(" ")}`)
-                }
-              return out
-            }, KNOWN)
+            const left = (await axeCheck(page)).left
             const render = (await checkPage(page)).violations
             if (overflow > 0 || left.length || render.length)
               bad.push({ path, width, scheme, overflow, left, render })

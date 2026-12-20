@@ -2,17 +2,18 @@
 // - 알림함: 안 읽은 수(옆 메뉴 「알림 N」 · 머리) → 줄을 누르면 그 연결로 가고 읽음(내 것만) → 메뉴 수 줄어듦 · 갈래 거르기 · 더 보기 · 모두 읽음
 // - 알림 · 보고 설정: 모의 수신함 만들기 → 웹훅 켜짐 · 규칙 저장(바뀐 것만 기록) · 틀린 주소는 칸 오류(변경 0)
 //   → 쌓인 알림이 지금 수집 끝에 웹훅으로 감 → 모의 수신함 화면(/mock-inbox/<키>)에서 목록 · 고른 웹훅 머리글 · 본문
-// - 조회자: 알림함은 봄(읽음은 내 것만) · 설정은 「관리자만 볼 수 있습니다」 · 메뉴 「알림 · 보고(관리자만)」
+// - 조회자: 알림함은 봄(읽음은 내 것만) · 설정은 「관리자만 볼 수 있습니다」 · 메뉴는 흐린 항목 「알림 · 보고」 + 보조 글 「관리자만」
 // - 실제 화면 넷(알림함 · 설정 · 수신함 목록 · 고른 웹훅) × 3폭 × 밝게 · 어둡게 판정 셋 0
 // 상태 견본은 notifications-previews.test.mjs
 import { createHash, randomUUID } from "node:crypto"
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { accountId, q, resetQueue, resetSettings } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
 import { press } from "./press.mjs"
 import { checkPage } from "./render.mjs"
+import { navItem } from "./nav.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -22,19 +23,6 @@ const PORT = 3953
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-  // 좁은 폭에서 고른 웹훅을 보이면 kui ListDetailPage가 머리(h1)를 숨김(협업 K-9) — notifications-previews.test.mjs와 같음
-  {
-    id: "page-has-heading-one",
-    selector: "html:has(.kui-list-detail[data-show-detail])",
-  },
-]
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
 /** 저절로 멈춤 알림이 가리키는 연결(브랜드 첫째 · 모의몰 P) */
@@ -135,18 +123,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }
@@ -495,13 +472,12 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
       await press(viewer, "모두 읽음으로 표시")
       await waitText(viewer, "모두 읽음으로 표시했습니다")
       expect(await reads("demo-a-viewer")).toBeGreaterThan(before)
-      expect(
-        await viewer.evaluate(() =>
-          document
-            .querySelector('nav a[href="/settings/notify"]')
-            ?.textContent?.trim(),
-        ),
-      ).toBe("알림 · 보고(관리자만)")
+      expect(await navItem(viewer, "알림 · 보고")).toEqual({
+        label: "알림 · 보고",
+        desc: "관리자만",
+        disabled: true,
+        href: null,
+      })
       await viewer.goto(`${srv.base}/settings/notify`, {
         waitUntil: "networkidle0",
       })

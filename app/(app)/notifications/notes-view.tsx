@@ -154,7 +154,12 @@ export function NotesView({
           live
         />
       ) : data.all === 0 ? (
-        <EmptyState title={N.empty} description={N.emptyHelp} level={2} />
+        <EmptyState
+          variant="card"
+          title={N.empty}
+          description={N.emptyHelp}
+          level={2}
+        />
       ) : (
         <Stack gap="card">
           <FilterBar label={N.filters}>

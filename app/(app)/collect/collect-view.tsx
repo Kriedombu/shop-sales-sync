@@ -318,6 +318,7 @@ export function CollectView(p: CollectViewProps) {
     >
       {never ? (
         <EmptyState
+          variant="card"
           title={C.empty.title}
           description={C.empty.description(alerts.sources.length)}
           level={2}

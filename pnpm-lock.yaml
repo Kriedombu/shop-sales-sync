@@ -24,8 +24,8 @@ importers:
         specifier: 1.11.13
         version: 1.11.13
       kriedombu-ui:
-        specifier: github:Kriedombu/kriedombu-ui#v0.10.0
-        version: https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/423250149ccb83cfd15ed713bdf4f0f53160cb2b(9458d9a90ff2b5cc3902772fb1479f20)
+        specifier: github:Kriedombu/kriedombu-ui#v0.12.0
+        version: https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/0357a3b459d4f2526b10f66b5fd0568c39110157(9458d9a90ff2b5cc3902772fb1479f20)
       lucide-react:
         specifier: 1.48.0
         version: 1.48.0(react@19.2.8)
@@ -2189,9 +2189,9 @@ packages:
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
 
-  kriedombu-ui@https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/423250149ccb83cfd15ed713bdf4f0f53160cb2b:
-    resolution: {gitHosted: true, integrity: sha512-npx3pbXf0q72UeCMIA/ueDaPYnFfItD0gtlGqykkj2/cWt6v0hXyjXq5D4eGlSZiDBAGtWvWhdo+Kutz7S7cdw==, tarball: https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/423250149ccb83cfd15ed713bdf4f0f53160cb2b}
-    version: 0.10.0
+  kriedombu-ui@https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/0357a3b459d4f2526b10f66b5fd0568c39110157:
+    resolution: {gitHosted: true, integrity: sha512-fVEFEhL3Kz+mPZP55p0muV2oJGpOuF4Tg9clk2pa3FpyLpvrOTaEaCvt4jmCx+34HSrQs/RYnifDwes+cFHrWw==, tarball: https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/0357a3b459d4f2526b10f66b5fd0568c39110157}
+    version: 0.12.0
     engines: {node: '>=26.13.1 <27'}
     hasBin: true
     peerDependencies:
@@ -5362,7 +5362,7 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
-  kriedombu-ui@https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/423250149ccb83cfd15ed713bdf4f0f53160cb2b(9458d9a90ff2b5cc3902772fb1479f20):
+  kriedombu-ui@https://codeload.github.com/Kriedombu/kriedombu-ui/tar.gz/0357a3b459d4f2526b10f66b5fd0568c39110157(9458d9a90ff2b5cc3902772fb1479f20):
     dependencies:
       '@heroui/react': 3.2.6(@internationalized/date@3.12.4)(@react-aria/ssr@3.10.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@react-aria/utils@3.34.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@react-spectrum/provider@3.11.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@types/react-dom@19.2.7(@types/react@19.2.18))(@types/react@19.2.18)(react-aria-components@1.21.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-aria@3.52.1(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(tailwindcss@4.3.3)
       '@heroui/styles': 3.2.6(tailwindcss@4.3.3)

@@ -3,26 +3,22 @@
 // 판 충돌 줄: 곳 · 외부 ID · 판 정보 · 지금 판과 새 판의 금액 · 알아챈 시각 / 빠졌을 수 있음 줄: 기간 · 첫 · 끝 건수
 // 상태: 빈(확인할 것 없음) · 로딩(loading.tsx) · 오류(이 칸만 다시 시도) · 많음(한 쪽 20줄 · 쪽 넘김) · 긴 문자열(말줄임 + 툴팁)
 // 확인함(REQ-46 · 결정 8-1 ①): 줄마다 「확인함」 단추 → 누가 · 언제. 조회자는 「확인 전」 글만(바꾸는 동작 없음)
-// 좁은 폭(부모 900 아래 — 768 · 360): 일곱 칸 표가 칸 안에서 420px 밀려 새 판 · 확인이 가려지므로 줄마다 카드(목록)로
-// (D-020 다시 견주기 권고안 ① · 수기 입력 화면과 같은 useWidth 꼴 · kui 표의 카드 전환은 부모 400 고정 — 협업 요청 K-10)
+// 좁은 폭(부모 800 아래 — 768 · 360): 일곱 칸 표가 칸 안에서 420px 밀려 새 판 · 확인이 가려지므로 줄마다 카드(목록)로
+// (D-020 다시 견주기 권고안 ① · kui DataTable listBelow={800} — v0.12.0 · 협업 K-10. 그 전에는 useWidth + List로 근사)
 import { useRouter } from "next/navigation"
-import { useRef, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 import {
   Alert,
   Button,
   CellText,
   DataTable,
-  DetailList,
   EmptyState,
   ErrorState,
-  List,
-  ListRow,
   Pagination,
   SectionHead,
   Skeleton,
   SkeletonGroup,
   Stack,
-  useWidth,
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
@@ -92,9 +88,6 @@ export function ChecksBlock({
   unchecked: number
 }) {
   const router = useRouter()
-  const box = useRef<HTMLDivElement>(null)
-  const width = useWidth(box)
-  const narrow = width > 0 && width < CHECKS_MIN_WIDTH
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [, start] = useTransition()
@@ -165,44 +158,15 @@ export function ChecksBlock({
       {failed ? (
         <Alert live="status" tone="danger" title={C.ackFailed} />
       ) : null}
-      <div ref={box}>
-        {narrow ? (
-          <List label={C.label} variant="flush">
-            {checks.rows.map((r) => (
-              <ListRow
-                key={r.id}
-                title={r.where}
-                description={
-                  <Stack gap="item">
-                    <span>{r.what}</span>
-                    <DetailList
-                      variant="bare"
-                      items={[
-                        ...CHECK_COLS.filter(
-                          (c) => c.id !== "where" && c.id !== "what",
-                        ),
-                        ackCol,
-                      ].map((c) => ({
-                        key: c.id,
-                        label: c.label,
-                        value: c.cell(r),
-                      }))}
-                    />
-                  </Stack>
-                }
-              />
-            ))}
-          </List>
-        ) : (
-          <DataTable
-            label={C.label}
-            variant="flush"
-            columns={[...CHECK_COLS, ackCol]}
-            rows={checks.rows}
-            minWidth={CHECKS_MIN_WIDTH}
-          />
-        )}
-      </div>
+      <DataTable
+        label={C.label}
+        variant="flush"
+        columns={[...CHECK_COLS, ackCol]}
+        rows={checks.rows}
+        minWidth={CHECKS_MIN_WIDTH}
+        narrow="list"
+        listBelow={800}
+      />
       <Pagination
         page={checks.page}
         size={20}
@@ -216,8 +180,8 @@ export function ChecksBlock({
 
 /**
  * 로딩(loading.tsx) — 줄 모양 뼈대(SkeletonGroup: 읽는 글 하나 · 조각은 장식).
- * kui 표의 로딩(isLoading)은 쓰지 않는다: 뼈대 줄의 행 머리 칸이 비어 axe empty-table-header
- * (kriedombu-ui 결함 후보 · docs/시안.md 「kriedombu-ui 제약」 9)
+ * kui 표의 로딩(isLoading)은 쓰지 않았다: 뼈대 줄의 행 머리 칸이 비어 axe empty-table-header
+ * (docs/시안.md 「kriedombu-ui 제약」 9 — v0.12.0에서 고쳐짐 · 표 모양 뼈대로 바꿀지는 판정 J-35)
  */
 export function ChecksLoading() {
   return (

@@ -128,7 +128,12 @@ export function EventsView({
   if (job === null || "notFound" in job)
     return (
       <DetailPage width="full" header={{ title: E.title }}>
-        <EmptyState title={J.notFound} description={J.notFoundHelp} level={2} />
+        <EmptyState
+          variant="card"
+          title={J.notFound}
+          description={J.notFoundHelp}
+          level={2}
+        />
       </DetailPage>
     )
   if ("loadError" in job)

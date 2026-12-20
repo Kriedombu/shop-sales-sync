@@ -192,6 +192,7 @@ export function ConnectionsView({
           />
         ) : empty ? (
           <EmptyState
+            variant="card"
             title={C.empty.title}
             description={C.empty.description}
             level={2}
@@ -205,6 +206,7 @@ export function ConnectionsView({
           />
         ) : list.total === 0 ? (
           <EmptyState
+            variant="card"
             title={C.none}
             description={filtered ? C.noneHelp : undefined}
             level={2}
@@ -239,7 +241,7 @@ export function ConnectionsView({
   )
 }
 
-/** 불러오는 중(loading.tsx) — 머리 · 뼈대(kui 제약 8 · 9 — ListPage loading 대신 SkeletonGroup) */
+/** 불러오는 중(loading.tsx) — 머리 · 줄 모양 뼈대(SkeletonGroup — 처음 까닭인 kui 제약 8 · 9는 v0.12.0에서 고쳐짐 · 꼴은 판정 J-35) */
 export function ConnectionsLoading() {
   return (
     <ListPage width="full" header={{ title: C.title }}>

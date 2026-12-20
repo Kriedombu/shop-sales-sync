@@ -40,6 +40,8 @@ export const COPY = {
     tenant: (tenant: string) => `고객사 ${tenant.toUpperCase()}`,
     navCollect: "수집",
     navSettings: "설정",
+    /** 옆 메뉴 항목 보조 글 — 조회자에게 흐린 항목(SideNav isDisabled · description — 명세 SC-5) */
+    adminOnly: "관리자만",
   },
   screens: {
     notes: {
@@ -96,7 +98,6 @@ export const COPY = {
     notify: {
       title: "알림 · 보고",
       description: "알림 종류마다 켜고 끄고, 받을 곳을 정합니다",
-      navViewer: "알림 · 보고(관리자만)",
       formLabel: "알림 · 보고 설정",
       save: "저장",
       saving: "저장하는 중",
@@ -1259,7 +1260,6 @@ export const COPY = {
     },
     faults: {
       title: "사고 스위치",
-      navViewer: "사고 스위치(관리자만)",
       description:
         "모의 서버에 일부러 문제를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 켜면 30분 뒤 저절로 꺼집니다",
       table: "곳 × 사고 스위치",

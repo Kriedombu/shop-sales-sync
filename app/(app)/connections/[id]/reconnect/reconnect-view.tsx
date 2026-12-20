@@ -64,6 +64,7 @@ export function ReconnectView({
     return (
       <FormPage layout="one" header={{ title: D.title }}>
         <EmptyState
+          variant="card"
           title={D.notFound}
           description={D.notFoundHelp}
           level={2}
@@ -91,6 +92,7 @@ export function ReconnectView({
     return (
       <FormPage layout="one" header={{ title: R.title(conn.name) }}>
         <EmptyState
+          variant="card"
           title={R.file}
           description={R.fileHelp}
           level={2}

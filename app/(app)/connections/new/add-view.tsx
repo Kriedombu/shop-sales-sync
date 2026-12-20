@@ -100,6 +100,7 @@ export function AddView({ viewer, tiles, pick, initial }: AddProps) {
       >
         {"unknown" in pick ? (
           <EmptyState
+            variant="card"
             title={A.unknown}
             description={A.unknownHelp}
             level={2}
@@ -395,7 +396,7 @@ function FileStep({
   )
 }
 
-/** 불러오는 중(loading.tsx) — 머리 · 뼈대(kui 제약 8 · 9) */
+/** 불러오는 중(loading.tsx) — 머리 · 뼈대(SkeletonGroup — 처음 까닭인 kui 제약 8 · 9는 v0.12.0에서 고쳐짐 · 꼴은 판정 J-35) */
 export function AddLoading() {
   return (
     <FormPage layout="one" width="wide" header={{ title: A.title }}>

@@ -887,6 +887,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
       >
         {filters}
         <EmptyState
+          variant="card"
           title={C.empty}
           description={C.emptyHelp}
           level={2}
@@ -1094,9 +1095,9 @@ export function SalesView({ data }: { data: SalesViewData }) {
   )
 }
 
-/** 불러오는 중 — 같은 차례의 칸 모양 자리(명세 「칸 모양 자리 표시」). 템플릿의 loading은 쓰지 않는다 — 본문을 aria-hidden으로만
- *  감싸 안의 초점 받는 요소(표 스켈레톤)를 막지 못함(axe aria-hidden-focus · 수집 로그 loading.tsx와 같은 까닭 · docs/시안.md 제약 8).
- *  지표 칸 · 표는 제 isLoading으로 aria-busy를 단다 */
+/** 불러오는 중 — 같은 차례의 칸 모양 자리(명세 「칸 모양 자리 표시」). 템플릿의 loading(본문 전체를 한 뼈대로)이 아니라 칸마다 제 뼈대.
+ *  처음 까닭이던 kui 결함(템플릿 loading이 aria-hidden뿐 — docs/시안.md 제약 8)은 v0.12.0에서 고쳐졌고(inert) 꼴은 판정 J-35까지 그대로.
+ *  지표 칸은 제 isLoading으로 aria-busy를 단다 */
 export function SalesLoading({
   period,
 }: {
@@ -1129,7 +1130,7 @@ export function SalesLoading({
         </Section>
       </Split>
       <Section title={C.channels.title}>
-        {/* 표 스켈레톤(DataTable isLoading)은 줄 머리 칸이 비어 axe empty-table-header — 줄 모양 자리로(수집 로그와 같음 · 제약 표) */}
+        {/* 표 자리는 줄 모양 뼈대(수집 로그와 같음). 표 뼈대(DataTable isLoading)의 빈 행 머리 칸 결함은 kui v0.12.0에서 고쳐짐 — 표 모양으로 바꿀지는 판정 J-35 */}
         <SkeletonGroup label={C.channels.label}>
           <Skeleton lines={5} />
         </SkeletonGroup>

@@ -2,7 +2,7 @@
 // - 화면 · 상태 · 탭마다 × 360 · 768 · 1280 × 밝게 · 어둡게 — 그 상태의 글 · 가로 스크롤 0 · axe 0 · checkRender 0
 // - 세 폭은 한 번에 세 쪽으로 함께 연다(쪽마다 다른 폭 — 같은 서버 · DB를 쓰지 않는 견본이라 서로 닿지 않음)
 // 실제 화면의 동작(지금 수집 · 멈추기 · 파일 · 다시 연결 · 조회자)은 connections-screen.test.mjs
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { openPage } from "./open-page.mjs"
@@ -14,14 +14,6 @@ const env = inject("tenantEnv")
 const PORT = 3950
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
 const VIEWER = "관리자만 할 수 있습니다"
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -47,18 +39,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }

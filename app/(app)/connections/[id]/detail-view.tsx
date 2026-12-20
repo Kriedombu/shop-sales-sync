@@ -85,6 +85,7 @@ export function ConnectionDetailView(p: DetailProps) {
     return (
       <DetailPage width="full" header={{ title: D.title }}>
         <EmptyState
+          variant="card"
           title={D.notFound}
           description={D.notFoundHelp}
           level={2}
@@ -376,6 +377,7 @@ function OverviewTab({
       ) : null}
       {fileEmpty ? (
         <EmptyState
+          variant="card"
           title={D.fileEmpty.title}
           description={D.fileEmpty.description}
           level={2}
@@ -482,7 +484,7 @@ function OverviewTab({
   )
 }
 
-/** 불러오는 중(loading.tsx) — 머리 · 뼈대(kui 제약 8 · 9 — 템플릿 loading 대신 SkeletonGroup) */
+/** 불러오는 중(loading.tsx) — 머리 · 뼈대(SkeletonGroup — 처음 까닭인 kui 제약 8 · 9는 v0.12.0에서 고쳐짐 · 꼴은 판정 J-35) */
 export function ConnectionDetailLoading() {
   return (
     <DetailPage width="full" header={{ title: D.title }}>

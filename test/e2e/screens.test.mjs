@@ -1,6 +1,6 @@
 // 판정 표 D15(T-45 일부): 로그인 화면 · 보호된 틀을 360 · 768 · 1280 × 밝게 · 어둡게로 열고
 // 페이지 가로 스크롤 0 · axe 위반 0 · checkRender 위반 0. 사용자 메뉴의 로그아웃이 이 세션을 없애는지도 본다
-import axe from "axe-core"
+import { KNOWN, axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { openPage } from "./open-page.mjs"
@@ -17,22 +17,18 @@ const APP_PATHS = [
   "/settings/members",
 ]
 const TENANT_A = loginButton("demo-a")
-const USER_MENU = 'button[aria-label^="사용자 메뉴"]'
-
-/**
- * kriedombu-ui 0.9.1 AdminFrame의 결함 — 앱에서 고칠 수 없다(결정 D-006 · 고치는 곳은 kriedombu-ui).
- * 이 규칙 · 이 요소만 정확히 건너뛴다. 고쳐져 더는 나지 않으면 마지막 판정이 빨강이 되어 이 목록을 지우게 한다
- * - label-content-name-mismatch: 사용자 메뉴 버튼의 보이는 글이 이니셜(aria-hidden이지만 화면에 보이는 글)과
- *   이름 · 보조 글이 공백 없이 붙어(낭독 경계가 CSS ::before뿐) 「고고객사 … 담당자고객사」가 됨 — axe 4.14부터 기본으로 켜진 규칙
- * - region: 옆 칸의 브랜드 줄(.kui-side-brand)이 랜드마크(nav) 밖
- */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
+// 사용자 메뉴 단추 — kui AdminFrame 아래 영역의 사람 단추(data-slot). 이름은 aria-label 속성이 아니라 접근성 트리의 이름으로 읽는다:
+// kui v0.12.0이 「이름 = 보이는 글」(WCAG 2.5.3)로 aria-label을 숨은 글로 바꾸자 속성으로 고르던 시험이 단추를 못 찾았다
+const USER_MENU = 'button[data-slot="admin-user"]'
+/** 접근 가능한 이름(화면 낭독기가 읽는 이름) — Chrome 트리는 앞뒤 공백을 남기므로 accname처럼 공백을 하나로 · 앞뒤를 뗀다
+ * @param {import("puppeteer").Page} page @param {import("puppeteer").ElementHandle<Element>} el */
+const nameOf = async (page, el) =>
+  (
+    (await page.accessibility.snapshot({ root: el, interestingOnly: false }))
+      ?.name ?? ""
+  )
+    .replace(/\s+/g, " ")
+    .trim()
 
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -74,20 +70,7 @@ async function judge(page, opts) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const found = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const left = []
-    /** @type {string[]} */ const knownHit = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        const k = known.find((k) => k.id === v.id && el?.matches(k.selector))
-        if (k) knownHit.push(k.id)
-        else left.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return { left, knownHit }
-  }, KNOWN)
+  const found = await axeCheck(page)
   for (const id of found.knownHit) seenKnown.add(id)
   const axeViolations = found.left
   const render = (await checkPage(page, opts)).violations
@@ -167,21 +150,27 @@ describe("D15 로그인 화면 · 보호된 틀", () => {
     const page = await fresh()
     await login(page)
     await frame(page, 1280, "light")
-    const label = await page.$eval(USER_MENU, (el) =>
-      el.getAttribute("aria-label"),
-    )
+    const menu = await page.$(USER_MENU)
+    if (!menu) throw new Error("사용자 메뉴 단추가 없음")
+    const label = await nameOf(page, menu)
+    expect(label).toMatch(/^사용자 메뉴/)
     expect(label).toContain("고객사 A 운영 담당자")
     expect(label).toContain("고객사 A · 지원자 개인 데모")
 
     await frame(page, 360, "light")
     await page.reload({ waitUntil: "networkidle0" })
     /** 화면에 보이는 사용자 메뉴 버튼의 이름들 */
-    const shown = () =>
-      page.$$eval(USER_MENU, (els) =>
-        els
-          .filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null)
-          .map((e) => e.getAttribute("aria-label") ?? ""),
-      )
+    const shown = async () => {
+      /** @type {string[]} */ const names = []
+      for (const el of await page.$$(USER_MENU))
+        if (
+          await el.evaluate(
+            (e) => /** @type {HTMLElement} */ (e).offsetParent !== null,
+          )
+        )
+          names.push(await nameOf(page, el))
+      return names
+    }
     expect(await shown()).toEqual([])
     await page.click('button[aria-label="메뉴 열기"]')
     await page.waitForFunction(

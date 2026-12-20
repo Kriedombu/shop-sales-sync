@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { enqueue } from "../../lib/collect/queue.mjs"
@@ -28,14 +28,6 @@ const STATES = ["", "empty", "loading", "error", "many", "long"]
 const SHOTS = process.env.CHECKS_SHOTS
 /** 화면 판정(axe 포함)은 한 화면 약 1-2초 — 상태 견본은 36화면 · 실제 화면은 수집 셋 + 6화면이라 기본 한도(60초)를 넘는다 */
 const LONG_TEST = { timeout: 240000 }
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
 const db = newDb(URL_A, "sss-e2e-checks")
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -134,18 +126,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }
@@ -226,20 +207,23 @@ async function runsShown(
   }
 }
 
-/** 「확인 필요」의 줄 — 넓으면 표의 칸 글 · 부모 900 아래면 카드(목록 항목) 하나의 글(D-020 ①).
- *  kui 표는 좁은 폭용 목록(ul)을 같은 이름으로 함께 그려 두므로 표 줄이 있으면 표 줄만 센다 */
+/** 「확인 필요」의 줄 — 넓으면 표의 칸 글 · 부모 800 아래면 카드(목록 항목) 하나의 글(D-020 ① · kui listBelow={800}).
+ *  kui 표는 표와 좁은 폭용 목록(ul)을 같은 이름으로 함께 그리고 CSS(컨테이너 쿼리)로 하나만 보이므로 보이는 쪽만 센다 */
 const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
   page.evaluate(() => {
+    const seen = (/** @type {Element} */ e) => e.getClientRects().length > 0
     const trs = [
       ...document.querySelectorAll('[aria-label="확인 필요 목록"] tbody tr'),
-    ]
+    ].filter(seen)
     if (trs.length)
       return trs.map((tr) =>
         [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim()),
       )
     return [
       ...document.querySelectorAll('ul[aria-label="확인 필요 목록"] > li'),
-    ].map((li) => [/** @type {HTMLElement} */ (li).innerText.trim()])
+    ]
+      .filter(seen)
+      .map((li) => [/** @type {HTMLElement} */ (li).innerText.trim()])
   })
 
 describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
@@ -334,22 +318,18 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
               notError: true,
               state: true,
             })
-            // D-020 ①: 부모 900 아래(768 · 360)는 줄마다 카드(목록) · 넓으면 일곱 칸 표 — 폭을 잰 뒤 바뀌므로 그 꼴이 될 때까지
+            // D-020 ①: 부모 800 아래(768 · 360)는 줄마다 카드(목록) · 넓으면 일곱 칸 표 — 둘 다 그려 두고 보이는 쪽이 폭에 맞는지
             if (state === "" || state === "long")
               await page
                 .waitForFunction(
-                  (wide) =>
-                    Boolean(
-                      document.querySelector(
-                        wide
-                          ? '[aria-label="확인 필요 목록"] tbody'
-                          : 'ul[aria-label="확인 필요 목록"]',
-                      ),
-                    ) &&
-                    (wide ||
-                      !document.querySelector(
-                        '[aria-label="확인 필요 목록"] tbody',
-                      )),
+                  (wide) => {
+                    const seen = (/** @type {string} */ sel) =>
+                      (document.querySelector(sel)?.getClientRects().length ??
+                        0) > 0
+                    const table = seen('[aria-label="확인 필요 목록"] tbody')
+                    const list = seen('ul[aria-label="확인 필요 목록"]')
+                    return wide ? table && !list : list && !table
+                  },
                   { timeout: 10000, polling: 100 },
                   width >= 1280,
                 )

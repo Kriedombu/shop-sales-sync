@@ -276,7 +276,7 @@ export function RunsBlock({
   )
 }
 
-/** 로딩(loading.tsx) — 오늘 실행 · 실행 목록의 뼈대(SkeletonGroup: 읽는 글 하나 · 조각은 장식 — ChecksLoading과 같은 까닭으로 표 isLoading은 쓰지 않음) */
+/** 로딩(loading.tsx) — 오늘 실행 · 실행 목록의 뼈대(SkeletonGroup: 읽는 글 하나 · 조각은 장식 — ChecksLoading과 같은 꼴 · 판정 J-35) */
 export function RunsLoading() {
   return (
     <>

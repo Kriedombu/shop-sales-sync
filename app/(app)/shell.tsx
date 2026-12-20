@@ -1,9 +1,9 @@
 "use client"
 
 // 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 수집(수집 로그 · 연결 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
-// 켜진 사고 스위치가 있으면 본문 위 띠(SC-5) · 조회자는 사고 스위치 항목 이름에 「관리자만」
+// 켜진 사고 스위치가 있으면 본문 위 띠(SC-5) · 조회자는 사고 스위치 항목을 흐리게 + 보조 글 「관리자만」(SideNav isDisabled · description)
 // 알림함은 맨 위 「알림 N」(안 읽은 수 · 9 넘으면 9+) — kui AdminFrame에 머리말 종 · 메뉴 수 자리가 없어 옆 메뉴 항목으로 근사(W8-1 1안 · 협업 K-5)
-// 설정에 「알림 · 보고」(조회자는 「관리자만」)
+// 설정에 「알림 · 보고」(조회자는 같은 꼴로 흐리게 「관리자만」)
 // 머리말 사용자 메뉴: 담당자 · 「고객사 X · 지원자 개인 데모」 · 로그아웃(POST /api/session/logout — 이 세션만 없앰)
 import { useEffect, useState, useRef, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
@@ -29,7 +29,9 @@ import { COPY } from "@/app/copy"
 import { unreadText } from "@/lib/data/notifications-query"
 
 const S = COPY.screens
-/** 조회자는 사고 스위치 항목을 「관리자만」으로(SideNav에 흐린 항목이 없어 이름 글로 — 협업 K-8) */
+/** 조회자는 관리자 전용 항목을 흐리게(이동하지 않음 · 초점은 받고 「사용할 수 없음」) + 보조 글 「관리자만」 — 명세 SC-5 · kui v0.12.0 */
+const adminOnly = (isViewer: boolean) =>
+  isViewer ? { isDisabled: true, description: COPY.frame.adminOnly } : {}
 export function navOf(isViewer: boolean, unread: number = 0): SideNavGroup[] {
   return [
     {
@@ -49,8 +51,9 @@ export function navOf(isViewer: boolean, unread: number = 0): SideNavGroup[] {
         { href: "/connections", label: S.connections.title, icon: <Cable /> },
         {
           href: "/collect/faults",
-          label: isViewer ? S.faults.navViewer : S.faults.title,
+          label: S.faults.title,
           icon: <ToggleLeft />,
+          ...adminOnly(isViewer),
         },
       ],
     },
@@ -60,8 +63,9 @@ export function navOf(isViewer: boolean, unread: number = 0): SideNavGroup[] {
         { href: "/settings/costs", label: S.costs.title, icon: <Target /> },
         {
           href: "/settings/notify",
-          label: isViewer ? S.notify.navViewer : S.notify.title,
+          label: S.notify.title,
           icon: <Bell />,
+          ...adminOnly(isViewer),
         },
         { href: "/settings/members", label: S.members.title, icon: <Users /> },
       ],

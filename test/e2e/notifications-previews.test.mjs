@@ -2,7 +2,7 @@
 // - 화면 · 상태마다 × 360 · 768 · 1280 × 밝게 · 어둡게 — 그 상태의 글 · 가로 스크롤 0 · axe 0 · checkRender 0
 // - 판정 · 세 폭 함께 열기는 connections-previews.test.mjs와 같음
 // 실제 화면의 동작(실패 → 알림 → 읽음 · 설정 저장 · 모의 수신함 · 조회자)은 notifications-screen.test.mjs
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { openPage } from "./open-page.mjs"
@@ -14,20 +14,6 @@ const env = inject("tenantEnv")
 const PORT = 3952
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-  // kui ListDetailPage는 부모 800 아래에서 상세를 보이면(showDetail) 머리(h1)를 display:none으로 숨긴다 — kui 예시
-  // list-detail-page도 같음(협업 K-9) · 그 상태의 이 규칙만 건너뜀(넓은 폭은 h1이 보여 그대로 검사)
-  {
-    id: "page-has-heading-one",
-    selector: "html:has(.kui-list-detail[data-show-detail])",
-  },
-]
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
 
@@ -52,18 +38,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }

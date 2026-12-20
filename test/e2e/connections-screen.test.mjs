@@ -10,7 +10,7 @@ import { createHash } from "node:crypto"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { accountId, q, resetQueue } from "../collect-kit.mjs"
@@ -26,14 +26,6 @@ const PORT = 3951
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
 const VIEWER = "관리자만 할 수 있습니다"
 const DIALOG = '[role="alertdialog"], [role="dialog"]'
 const TMP = mkdtempSync(join(tmpdir(), "sss-conn-"))
@@ -136,18 +128,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }

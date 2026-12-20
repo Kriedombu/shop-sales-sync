@@ -4,6 +4,8 @@
 //    파일 사이는 resetQueue가 비운다(2026-12-20 — 비우지 않던 때 파일 차례가 바뀌자 T-74가 앞 파일의 끼어든 주문 15건까지 셈)
 // ③ 로그인 버튼은 계정 값으로 고른다(loginButton) — 버튼 글(form[aria-label=…])로 고르면 글을 바꿀 때
 //    시험이 모두 깨진다(2026-12-19 「담당자로」 → 「관리자로」 체험 버튼 글 바꿈에 e2e 4파일 빨강)
+// ④ axe는 test/e2e/axe.mjs 한 곳에서만 돌리고 건너뛸 규칙(KNOWN)도 거기 하나 — 화면 시험 여덟 파일에 베낀 KNOWN을
+//    디자인 시스템이 고친 뒤 따로 지워야 했다(2026-12-20 kriedombu-ui v0.12.0 · 재현 기록 「베낀 목록」)
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -70,6 +72,17 @@ export function pressViolations(
     .filter(
       ({ file, src }) => !file.endsWith("/press.mjs") && PAGE_PRESS.test(src),
     )
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
+/** 위반: axe를 axe.mjs 밖에서 돌리거나(axe-core 가져오기 · axe.source 넣기 · axe.run) 건너뛸 목록(KNOWN)을 제 파일에 둠 */
+export function axeViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  const OWN =
+    /from\s+["']axe-core["']|require\(\s*["']axe-core["']|\baxe\.source\b|\baxe\.run\s*\(|\b(const|let|var)\s+KNOWN\b/
+  return files
+    .filter(({ file, src }) => !file.endsWith("/e2e/axe.mjs") && OWN.test(src))
     .map(({ file }) => file.replace(ROOT + "/", ""))
 }
 
@@ -201,6 +214,40 @@ describe("시험 위생", () => {
         { file: "/x/http.test.mjs", src: "async function press(cookie) {" },
       ]),
     ).toEqual(["/x/bad.test.mjs", "/x/bad2.test.mjs"])
+  })
+
+  it("axe는 test/e2e/axe.mjs 한 곳에서만(KNOWN도 거기 하나)", () => {
+    expect(
+      axeViolations(
+        read(["test", "scripts"]).filter(
+          (f) => f.file !== import.meta.filename,
+        ),
+      ),
+    ).toEqual([])
+    expect(
+      axeViolations([
+        { file: "/x/a.test.mjs", src: 'import axe from "axe-core"' },
+        { file: "/x/b.test.mjs", src: "await page.evaluate(axe.source)" },
+        {
+          file: "/x/c.test.mjs",
+          src: "const r = await window.axe.run(document)",
+        },
+        { file: "/x/d.test.mjs", src: "const KNOWN = [{ id: 'region' }]" },
+        {
+          file: "/x/e2e/axe.mjs",
+          src: 'import axe from "axe-core"\nexport const KNOWN = []',
+        },
+        {
+          file: "/x/ok.test.mjs",
+          src: 'import { KNOWN, axeCheck } from "./axe.mjs"\nr.axe.length',
+        },
+      ]),
+    ).toEqual([
+      "/x/a.test.mjs",
+      "/x/b.test.mjs",
+      "/x/c.test.mjs",
+      "/x/d.test.mjs",
+    ])
   })
 
   it("검사가 위반을 잡음(견본)", () => {

@@ -1,16 +1,18 @@
 // 먼저 순서 8(8-F) SC-5 사고 스위치 — 상태 견본(/layout-preview/collect/faults?state=) · 실제 화면 · 모든 화면 위 띠(T-43 · REQ-10)
 // - 견본 일곱(기본 · 모두 꺼짐 · 로딩 · 오류 · 성공 · 조회자 · 띠) × 360 · 768 · 1280 × 밝게 · 어둡게 — 가로 스크롤 0 · axe 0 · checkRender 0
 // - 실제 화면: 관리자가 칸을 눌러 켬 → 모의 서버 관리 주소에 그 고객사만 켜짐 → 다른 화면 위 띠 · 수집 로그 사람 행동 줄 →
-//   「모두 끄기」 확인 창 → 띠 사라짐 · 조회자는 「관리자만 볼 수 있습니다」 · 메뉴 「사고 스위치(관리자만)」
-// - 꺼진 Switch 대비(협업 K-4 · D-006 ③): kriedombu-ui가 고치기 전까지 밝게 3:1 미달을 알려진 것으로 잼 — 고쳐지면 빨강(알려진 것 지우기)
+//   「모두 끄기」 확인 창 → 띠 사라짐 · 조회자는 「관리자만 볼 수 있습니다」 · 메뉴는 흐린 항목 + 보조 글 「관리자만」
+// - 꺼진 Switch 대비(WCAG 1.4.11 · D-006 ③): 밝게 · 어둡게 모두 트랙/바탕 · 손잡이/트랙 · 테두리/바탕 중 하나가 3:1 이상
+//   (협업 K-4 — v0.10.0 밝게 1.14:1 미달을 알려진 것으로 쟀고 kriedombu-ui v0.12.0이 꺼진 트랙 테두리로 고침)
 import { createHash } from "node:crypto"
-import axe from "axe-core"
+import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { q } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
 import { press } from "./press.mjs"
 import { checkPage } from "./render.mjs"
+import { navItem } from "./nav.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -21,14 +23,6 @@ const PORT = 3949
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** screens.test.mjs와 같은 알려진 kriedombu-ui 결함(결정 D-006) — 이 규칙 · 이 요소만 건너뜀 */
-const KNOWN = [
-  {
-    id: "label-content-name-mismatch",
-    selector: 'button[data-slot="admin-user"]',
-  },
-  { id: "region", selector: ".kui-side-brand" },
-]
 /** 곳 × 사고 표에서 스위치가 있는 칸(api.md 사고 손잡이 「어느 곳」 합) */
 const SWITCHES = 47
 const COLS = [
@@ -133,18 +127,7 @@ async function judge(/** @type {import("puppeteer").Page} */ page) {
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   )
-  await page.evaluate(axe.source)
-  const left = await page.evaluate(async (known) => {
-    const r = await /** @type {any} */ (window).axe.run(document)
-    /** @type {string[]} */ const out = []
-    for (const v of r.violations)
-      for (const n of v.nodes) {
-        const el = document.querySelector(n.target.join(" "))
-        if (!known.some((k) => k.id === v.id && el?.matches(k.selector)))
-          out.push(`${v.id}: ${n.target.join(" ")}`)
-      }
-    return out
-  }, KNOWN)
+  const left = (await axeCheck(page)).left
   const render = (await checkPage(page)).violations
   return { overflow, axe: left, render }
 }
@@ -240,7 +223,7 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
     },
   )
 
-  it("꺼진 Switch 대비(협업 K-4): 밝게는 3:1 미달이 알려진 결함 · 어둡게는 손잡이/트랙 3:1 이상", async () => {
+  it("꺼진 Switch 대비(WCAG 1.4.11): 밝게 · 어둡게 모두 3:1 이상", async () => {
     const page = await fresh()
     const measure = () =>
       page.evaluate(() => {
@@ -334,13 +317,18 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
     })
     const light = await measure()
     if (!light) throw new Error("꺼진 Switch를 찾지 못함")
-    const best = Math.max(light.trackBg, light.thumbTrack, light.borderBg)
-    // 알려진 결함 K-4 — 3 이상이 되면 kriedombu-ui가 고친 것: 이 줄과 협업 K-4를 닫는다
-    expect(best, `K-4 고쳐짐? ${JSON.stringify(light)}`).toBeLessThan(3)
+    /** @param {{trackBg: number, thumbTrack: number, borderBg: number}} m */
+    const best = (m) => Math.max(m.trackBg, m.thumbTrack, m.borderBg)
+    expect(best(light), `밝게 ${JSON.stringify(light)}`).toBeGreaterThanOrEqual(
+      3,
+    )
     await frame(page, 1280, "dark")
     await page.reload({ waitUntil: "networkidle0" })
     const dark = await measure()
-    expect(dark?.thumbTrack ?? 0).toBeGreaterThanOrEqual(3)
+    if (!dark) throw new Error("꺼진 Switch를 찾지 못함(어둡게)")
+    expect(best(dark), `어둡게 ${JSON.stringify(dark)}`).toBeGreaterThanOrEqual(
+      3,
+    )
   })
 
   it(
@@ -430,7 +418,7 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
     },
   )
 
-  it("모의 서버가 켠 스위치는 새로 연 다른 화면에도 띠 · 조회자는 화면 대신 「관리자만」 · 메뉴 「(관리자만)」", async () => {
+  it("모의 서버가 켠 스위치는 새로 연 다른 화면에도 띠 · 조회자는 화면 대신 「관리자만」 · 메뉴는 흐린 항목 「관리자만」", async () => {
     await turnOn("ad-g", "rate_limit")
     const page = await fresh()
     await frame(page, 768, "light")
@@ -438,7 +426,13 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
     let t = await textOf(page)
     // 본문 640 아래(768 + 옆 메뉴)는 띠가 짧은 글
     expect(t).toContain("사고 스위치 1개 켜짐")
-    expect(t).toContain("사고 스위치(관리자만)")
+    // 메뉴는 흐린 항목 + 보조 글(kui SideNav isDisabled · description — 명세 SC-5)
+    expect(await navItem(page, "사고 스위치")).toEqual({
+      label: "사고 스위치",
+      desc: "관리자만",
+      disabled: true,
+      href: null,
+    })
     await page.goto(`${srv.base}/collect/faults`, { waitUntil: "networkidle0" })
     t = await textOf(page)
     expect(t).toContain("관리자만 볼 수 있습니다")
