@@ -115,6 +115,29 @@ try {
   say(
     `2. 관리자 액션으로 비용 ${costs.length}줄 · 목표 2줄(b1 · b2 매출 ${month.slice(0, 7)})`,
   )
+  // 2-1. 파일로 넣는 매출 곳(b1) + 손 입력 두 줄 — 채널별 표의 「API 곳은 늘 · 파일 곳은 연결했을 때만」과
+  //   주문 수 정의(파일 줄의 「주문 수」 칸 · 없으면 줄 하나 = 주문 하나 — 배송비 · 상품별 「상품 정보 없음」에도)를 함께 견준다(2026-12-20 H-4)
+  const fileRes = await act("addFile", {
+    kind: "sales",
+    brand: "b1",
+    name: "오프라인 행사 매출",
+  })
+  const fileAccount = /"accountId":"([^"]+)"/.exec(fileRes)?.[1]
+  if (!fileAccount)
+    throw new Error(`파일 곳 만들기 실패 ${fileRes.slice(0, 300)}`)
+  const manualRows = [
+    { day: addDays(from, 1), key: "행사 A", amountWon: 1234500, orders: 7 },
+    { day: addDays(from, 2), amountWon: 500000 },
+  ]
+  const manualRes = await act("addRows", {
+    accountId: fileAccount,
+    rows: manualRows,
+  })
+  if (!manualRes.includes('"ok":true'))
+    throw new Error(`손 입력 실패 ${manualRes.slice(0, 300)}`)
+  say(
+    `   파일로 넣는 매출 곳(b1) · 손 입력 ${manualRows.length}줄(주문 수 칸 7 · 칸 없음)`,
+  )
 
   // 화면 열기
   const sid = admin.split("=").slice(1).join("=")
@@ -174,6 +197,8 @@ try {
   }
 
   // 직접 쓴 SQL 조각: 지금 판의 건마다(곳 종류 · 브랜드 · 한국 날짜)
+  /** 건 하나의 주문 수(명세 data-model · 파일 줄은 「주문 수」 칸 · 없으면 1) */
+  const ORDERS = `coalesce((r.metrics->>'orders')::int, 1)`
   const BASE = `FROM current_version cv JOIN raw_record r ON r.id = cv.raw_id
     JOIN source_account a ON a.id = cv.account_id JOIN source s ON s.code = a.source_code`
   /** @param {string} f @param {string} t @param {string} [more] */
@@ -217,7 +242,7 @@ try {
   // T-50 비용 — 그날 적용 값(적용 시작일이 그날 이하인 가장 늦은 값) · 배송비는 취소 아닌 주문마다
   const costSql = `WITH x AS (
       SELECT cv.business_day d, a.brand_id b, a.source_code src, cv.amount_won amt,
-        (r.groups->0->>'status') = 'cancelled' AS cancelled
+        (r.groups->0->>'status') = 'cancelled' AS cancelled, ${ORDERS} AS orders
       ${BASE} WHERE s.kind = 'sales' AND cv.business_day BETWEEN '${from}' AND '${to}'),
     rate AS (SELECT x.*,
       (SELECT value FROM cost_rate c WHERE c.kind = 'cogs_rate' AND c.target = x.b AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) cogs,
@@ -225,7 +250,7 @@ try {
       (SELECT value FROM cost_rate c WHERE c.kind = 'shipping_won' AND c.target = x.b AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) ship
       FROM x)
     SELECT round(sum(amt * coalesce(cogs, 0) / 100))::text AS cogs, round(sum(amt * coalesce(fee, 0) / 100))::text AS fee,
-      round(sum(CASE WHEN cancelled THEN 0 ELSE coalesce(ship, 0) END))::text AS shipping FROM rate`
+      round(sum(CASE WHEN cancelled THEN 0 ELSE orders * coalesce(ship, 0) END))::text AS shipping FROM rate`
   sqls.push(costSql)
   const c = await one(costSql)
   const contribution = S - big(c.cogs) - big(c.fee) - big(c.shipping)
@@ -250,10 +275,12 @@ try {
   check("T-63 목표 대비(%)", n(main.tile("목표 대비")?.[1]), tgPct)
 
   // T-62 채널별 · T-58 매체별(매체 보고 광고 대비 매출) — 곳 이름 · 금액
-  const chSql = `SELECT s.display_name AS name, coalesce(sum(cv.amount_won), 0)::text AS sales, count(cv.raw_id)::int AS orders
-     FROM source s LEFT JOIN source_account a ON a.source_code = s.code
-     LEFT JOIN current_version cv ON cv.account_id = a.id AND cv.business_day BETWEEN '${from}' AND '${to}'
-     WHERE s.kind = 'sales' GROUP BY s.display_name ORDER BY sum(cv.amount_won) DESC NULLS LAST`
+  // 줄: API 곳은 데이터가 없어도 늘(0원) · 파일 곳은 그 고객사가 연결했을 때만(원천 목록에 있다고 줄이 생기지 않음 — 2026-12-20 H-4)
+  const shownSql = `(s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a2 WHERE a2.source_code = s.code))`
+  const chSql = `SELECT s.display_name AS name, coalesce(sum(x.amt), 0)::text AS sales, coalesce(sum(x.orders), 0)::int AS orders
+     FROM source s LEFT JOIN (SELECT a.source_code, cv.amount_won AS amt, ${ORDERS} AS orders ${BASE}
+       WHERE cv.business_day BETWEEN '${from}' AND '${to}') x ON x.source_code = s.code
+     WHERE s.kind = 'sales' AND ${shownSql} GROUP BY s.display_name ORDER BY sum(x.amt) DESC NULLS LAST`
   sqls.push(chSql)
   check(
     "T-62 채널별 매출 · 주문 수",
@@ -269,11 +296,15 @@ try {
     [...main.channels, ...main.ads].every((x) => x.includes("정상")),
     allDone,
   )
-  const adSql = `SELECT s.display_name AS name, sum(cv.amount_won)::text AS ad,
-       sum((g->>'impressions')::bigint)::text AS imp, sum((g->>'clicks')::bigint)::text AS clicks,
-       sum((g->>'reported_value_won')::bigint)::text AS reported
-     ${BASE}, LATERAL (SELECT jsonb_array_elements(r.groups) g) e
-     WHERE s.kind = 'ad' AND cv.business_day BETWEEN '${from}' AND '${to}' GROUP BY s.display_name ORDER BY sum(cv.amount_won) DESC`
+  const adSql = `SELECT s.display_name AS name, coalesce(sum(x.amt), 0)::text AS ad,
+       coalesce(sum(x.imp), 0)::text AS imp, coalesce(sum(x.clicks), 0)::text AS clicks,
+       coalesce(sum(x.reported), 0)::text AS reported
+     FROM source s LEFT JOIN (SELECT a.source_code, cv.amount_won AS amt,
+         (SELECT sum((g->>'impressions')::bigint) FROM jsonb_array_elements(r.groups) g) AS imp,
+         (SELECT sum((g->>'clicks')::bigint) FROM jsonb_array_elements(r.groups) g) AS clicks,
+         (SELECT sum((g->>'reported_value_won')::bigint) FROM jsonb_array_elements(r.groups) g) AS reported
+       ${BASE} WHERE cv.business_day BETWEEN '${from}' AND '${to}') x ON x.source_code = s.code
+     WHERE s.kind = 'ad' AND ${shownSql} GROUP BY s.display_name ORDER BY sum(x.amt) DESC NULLS LAST`
   sqls.push(adSql)
   check(
     "T-58 매체별 광고비 · 노출 · 클릭 · 매체 보고 광고 대비 매출",
@@ -295,7 +326,9 @@ try {
 
   // T-52 상품별 — 묶음 줄(상품 · 상품 정보 없음) · 합 = 채널 합
   const pdSql = `SELECT CASE WHEN g->>'kind' = 'product' THEN g->>'name' ELSE '상품 정보 없음' END AS name,
-       sum((g->>'amount_won')::bigint)::text AS sales, count(DISTINCT cv.raw_id)::int AS orders,
+       sum((g->>'amount_won')::bigint)::text AS sales,
+       (count(DISTINCT cv.raw_id) FILTER (WHERE r.metrics->>'orders' IS NULL)
+         + coalesce(sum((r.metrics->>'orders')::int) FILTER (WHERE r.metrics->>'orders' IS NOT NULL), 0))::int AS orders, -- 주문 수 칸이 있는 줄(파일)은 묶음 하나뿐
        CASE WHEN min(g->>'kind') = 'product' THEN sum((g->>'qty')::int)::int END AS qty -- 상품 정보 없음은 수량을 모름(화면 「—」)
      ${BASE}, LATERAL (SELECT jsonb_array_elements(r.groups) g) e
      WHERE s.kind = 'sales' AND cv.business_day BETWEEN '${from}' AND '${to}'
