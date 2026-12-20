@@ -1,6 +1,7 @@
 // SC-2 통합 매출의 상태 견본(먼저 순서 7-E · 그림 판정용) — LAYOUT_PREVIEW=1일 때만 열린다.
 // 실제 화면(app/(app)/page.tsx)과 같은 부품(SalesView · SalesLoading)에 견본 데이터를 넣는다. 숫자는 지어낸 것(실제 수집 결과 아님)
 // 주소 /layout-preview/sales?state= 기본(없음 — 성공 + 경고 · 잠정 · 목표 진도) · empty · loading · error · forbidden · many · long · nocost
+// · running(데모 상태 「수집 중」 — 요약 칸) · stale(경고 띠 「마지막 성공이 24시간보다 오래됨」) — 상태 명세 대조 T-45(test/e2e/states.test.mjs)
 // 거절(세션 만료)은 견본이 없다 — 실제 화면이 로그인으로 넘긴다(test/e2e). 성공은 「해당 없음」(보기만 하는 화면)
 import { dateText } from "kriedombu-ui"
 import { addDays, byLargest, parseSalesQuery } from "@/lib/sales/query"
@@ -224,9 +225,10 @@ function sample(state: string | undefined): SalesViewData {
       },
     ]),
     status: ok({
-      lastSuccessAt: "12월 19일 오전 6:15",
-      stale: false,
-      running: 0,
+      lastSuccessAt:
+        state === "stale" ? "12월 17일 오후 11:40" : "12월 19일 오전 6:15",
+      stale: state === "stale",
+      running: state === "running" ? 2 : 0,
       retry: 1,
       failed: 1,
       checks: 2,

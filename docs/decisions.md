@@ -324,3 +324,11 @@
 - 고른 것: 받는 주소 `/mock/inbox/<키>`(POST · JSON GET — 그대로) · 보는 화면 `/mock-inbox/<키>[?id=]`(앱 껍데기 없음 · 내용은 JSON을 HTTP로 읽음 — M15). 설정의 「수신함 열기」는 보는 화면으로 · 「주소 복사」는 받는 주소. 웹훅 받이 서비스가 흔히 받는 주소와 보는 화면을 나누는 꼴과 같다
 - 견준 안: ② proxy에서 Accept만 보고 돌리고 화면 안 링크를 모두 보는 주소로 — 주소창이 두 꼴을 오가 헷갈림 · proxy 하나를 더 유지
 - 고친 곳: `app/mock-inbox/[key]/` · 설정 화면 「수신함 열기」 · [명세 SC-8](spec/screens.md#sc-8-알림--보고) · [API](spec/api.md) · e2e(받는 주소를 그냥 열면 JSON · 보는 화면 목록 · 고른 웹훅 · 모르는 키)
+
+## D-033 돌아올 주소는 proxy가 넘긴 요청 경로 · 화면 폼의 실패는 화면으로 (2026-12-20 · 먼저 순서 8-J T-45)
+
+- 상태 명세 대조(T-45 — `test/states-map.mjs` · 명세 74칸)에서 드러남: ① 로그인하지 않고 `/collect/faults` · `/connections/<id>/upload` 같은 아래 화면을 열면 **윗 layout**의 `requireSession("/collect")`이 먼저 넘겨 돌아올 주소가 윗 화면이 됨(14경로 중 7) ② SC-1 로딩(「들어가는 중」 · 두 번 못 보냄) · 오류(「로그인하지 못했습니다. 다시 시도하세요.」)를 그리는 코드가 없고 거절이 JSON 400 쪽으로 떨어짐 — 초대 받기도 같은 꼴 ③ 비용 · 목표 · 모의 수신함 로딩이 읽히는 묶음 없이 장식 조각만이라 화면 낭독기에 「불러오는 중」이 읽히지 않음
+- 고른 것: ① Next 16 `proxy.ts`가 화면 요청마다 요청 경로(`_rsc` 뺌)를 머리글로 덮어쓰고 `requireSession`이 그것을 먼저 씀(layout은 아래 화면의 주소를 모름 — Next 문서 proxy) ② 공용 `PendingForm` · `PendingButton`(kui `isPending` · 다른 단추 꺼짐 · 두 번째 제출 막음) · `/api/session` · `/api/session/invite`는 `Sec-Fetch-Mode: navigate`면 거절 · 실패를 303으로 화면에 돌려보냄(`/login?error=1&next=` · `/invite/<토큰>`) — 스크립트 요청은 그대로 400 JSON ③ 쪽 틀 `loading={{ label }}` · `SkeletonGroup`
+- 견준 안: ① 각 layout이 자기 아래 화면을 모두 알게 — 화면이 늘 때마다 빠짐 ② 클라이언트 fetch 로그인 — 하이드레이션 전에는 못 누름
+- 다시 생기지 않게: e2e `test/e2e/states.test.mjs`(app/(app)의 모든 화면 주소를 파일에서 찾아 만료 · 없음 두 꼴로 돌아올 주소 단언 · 견본 74칸 · SC-1 · 초대 처리 중은 문서 안 기록기로) · 단위 `test/unit/states-map.test.mjs`(명세 칸 ↔ 대조표 · 참조한 it 존재 · 읽히지 않는 로딩 조각 정적 검사) · 위반 주입 일곱 가지 빨강 → 10회 초록
+- 잰 것: 요청을 붙잡거나(가로채기) 망을 늦춘 동안에는 Puppeteer · CDP의 문서 평가가 끝나지 않음(처음부터 참인 조건도 시간 초과) — 사용자 화면은 그 사이 정상으로 그려짐(문서 안 기록: 누른 뒤 약 13ms에 「들어가는 중」)

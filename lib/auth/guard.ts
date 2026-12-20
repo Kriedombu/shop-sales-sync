@@ -7,9 +7,11 @@ import { COPY } from "@/app/copy"
 import {
   loadSession,
   originAllowed,
+  safeNextPath,
   SESSION_COOKIE,
   type Session,
 } from "./session-core"
+import { REQUEST_PATH_HEADER } from "./request-path"
 
 export type ActionCode =
   | "UNAUTHENTICATED"
@@ -28,10 +30,17 @@ export async function readSession(): Promise<Session | null> {
   return value ? loadSession(value) : null
 }
 
-/** 화면용: 세션이 없으면 로그인으로(돌아올 주소를 붙임) */
-export async function requireSession(nextPath: string): Promise<Session> {
+/**
+ * 화면용: 세션이 없으면 로그인으로(돌아올 주소를 붙임). 돌아올 주소는 proxy.ts가 넘긴 **요청 경로**가 먼저 —
+ * 윗 layout이 먼저 넘겨도 아래 화면의 주소로 돌아온다(T-45 · test/e2e/states.test.mjs). 넘긴 값이 없으면 fallback
+ */
+export async function requireSession(fallback: string): Promise<Session> {
   const s = await readSession()
-  if (!s) redirect(`/login?next=${encodeURIComponent(nextPath)}`)
+  if (!s) {
+    const asked = (await headers()).get(REQUEST_PATH_HEADER)
+    const next = asked ? safeNextPath(asked) : fallback
+    redirect(`/login?next=${encodeURIComponent(next)}`)
+  }
   return s
 }
 

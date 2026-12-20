@@ -879,6 +879,7 @@ export function CostsLoading() {
     <OverviewPage
       width="full"
       header={{ title: C.title, description: C.description }}
+      loading={{ label: C.loading }}
     >
       <Section title={C.breakeven.title}>
         <Skeleton lines={2} />

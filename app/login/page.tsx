@@ -1,8 +1,9 @@
 // SC-1 로그인(docs/spec/screens.md) — 배치는 가운데 카드 하나(로그인 배치 시안 3 · 결정 D-024):
 // 제목 · 데모 설명 → 개인 데모 · 지어낸 데이터 고지 → 고객사마다 작은 제목 + 관리자 · 조회자 버튼 → 체험 계정 안내 → 「해 볼 수 있는 것」 접기
 // 폼 하나에 제출 버튼 넷 — 누른 버튼의 name="account" · value가 계정(시험은 이 값으로 고른다: test/e2e/server.mjs loginButton)
+// 상태 명세 SC-1: 로딩 = 누른 버튼만 「들어가는 중」 · 두 번 못 보냄(PendingForm) · 오류 = 요청이 거절 · 실패하면 /api/session이 ?error=1로 돌려보냄
 import {
-  Button,
+  Alert,
   ButtonGroup,
   Disclosure,
   FocusPage,
@@ -13,6 +14,7 @@ import {
 } from "kriedombu-ui"
 import { redirect } from "next/navigation"
 import { COPY } from "@/app/copy"
+import { PendingButton, PendingForm } from "@/app/pending-form"
 import { readSession } from "@/lib/auth/guard"
 import { safeNextPath } from "@/lib/auth/session-core"
 
@@ -49,9 +51,10 @@ const TENANTS = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>
+  searchParams: Promise<{ next?: string; error?: string }>
 }) {
-  const next = safeNextPath((await searchParams).next)
+  const q = await searchParams
+  const next = safeNextPath(q.next)
   if (await readSession()) redirect(next)
   return (
     <PlainFrame>
@@ -60,7 +63,10 @@ export default async function LoginPage({
           <Prose>
             <p>{L.disclosure}</p>
           </Prose>
-          <form action="/api/session" method="post">
+          {q.error ? (
+            <Alert tone="danger" title={L.failed} description={L.failedHelp} />
+          ) : null}
+          <PendingForm action="/api/session">
             <input type="hidden" name="next" value={next} />
             <Stack>
               {TENANTS.map((t) => (
@@ -68,22 +74,22 @@ export default async function LoginPage({
                   <SectionHead title={t.name} level={2} />
                   <ButtonGroup align="start" stackNarrow>
                     {t.accounts.map((a) => (
-                      <Button
+                      <PendingButton
                         key={a.id}
-                        type="submit"
                         name="account"
                         value={a.id}
                         variant={a.viewer ? "secondary" : "primary"}
                         aria-label={a.label}
+                        pendingLabel={L.entering}
                       >
                         {a.text}
-                      </Button>
+                      </PendingButton>
                     ))}
                   </ButtonGroup>
                 </Stack>
               ))}
             </Stack>
-          </form>
+          </PendingForm>
           <Prose>
             <p>{L.shared}</p>
           </Prose>

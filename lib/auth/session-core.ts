@@ -124,6 +124,19 @@ export function originAllowed(headers: Headers): boolean {
   return Boolean(expected) && got === expected
 }
 
+/**
+ * 브라우저가 화면 폼으로 보낸 요청인가(Sec-Fetch-Mode: navigate) — 그러면 거절 · 실패도 JSON이 아니라 화면으로 돌려보낸다
+ * (상태 명세 SC-1 오류 · 초대 받기 E27). 스크립트 · 시험의 fetch는 그대로 400 JSON
+ */
+export function formNavigation(headers: Headers): boolean {
+  return headers.get("sec-fetch-mode") === "navigate"
+}
+
+/** 화면 폼으로 돌려보내기 — 303(다시 보내지 않음) */
+export function seeOther(location: string): Response {
+  return new Response(null, { status: 303, headers: { Location: location } })
+}
+
 /** 로그인 뒤 돌아갈 주소 — 앱 안 경로만 */
 export function safeNextPath(value: unknown): string {
   if (typeof value !== "string") return "/"

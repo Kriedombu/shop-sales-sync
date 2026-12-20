@@ -15,6 +15,7 @@ import {
   Row,
   SectionHead,
   Skeleton,
+  SkeletonGroup,
   Stack,
   StatusBadge,
   TextLink,
@@ -92,7 +93,9 @@ export function InboxView({
                     live="alert"
                   />
                 ) : (
-                  <Skeleton lines={6} />
+                  <SkeletonGroup label={I.loading}>
+                    <Skeleton lines={6} />
+                  </SkeletonGroup>
                 )}
               </Stack>
             ),

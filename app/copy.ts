@@ -27,6 +27,11 @@ export const COPY = {
     tenantNameB: "고객사 B",
     asAdmin: "관리자로 체험",
     asViewer: "조회자로 체험",
+    /** 누른 버튼만 이 글(상태 명세 SC-1 로딩) — 초대 받기 「들어가기」도 같은 글 */
+    entering: "들어가는 중",
+    /** 상태 명세 SC-1 오류 — 계정 거절 · 서버 실패 뒤 로그인 화면으로 돌아와서 */
+    failed: "로그인하지 못했습니다",
+    failedHelp: "다시 시도하세요.",
   },
   home: {
     logout: "로그아웃",
@@ -740,6 +745,8 @@ export const COPY = {
     },
     costs: {
       title: "비용 · 목표",
+      /** 로딩 자리 표시의 읽는 글(상태 명세 SC-7 로딩) */
+      loading: "비용 · 목표를 불러오는 중",
       description:
         "넣은 비용으로 공헌이익 · 순이익 · 손익분기를 계산하고, 목표로 진도를 봅니다.",
       viewerWhat: "비용 · 목표 넣기와 바꾸기",
