@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# 사람이 터미널에서 돌리는 게이트 실행기 — pnpm verify(전체) · verify:fast · verify:db · verify:e2e [시험 파일…]
+# Claude 세션이 게이트를 직접 돌리면 출력이 대화에 쌓여 토큰을 많이 쓴다(사용자 2026-12-20) → 사람이 돌리고 짧은 요약 파일만 Claude가 읽는다.
+#   요약 .test-tmp/verify-<꼴>.txt — 단계마다 종료 코드 · 걸린 시간 · 시험 수 · 실패한 시험 이름만(초록이면 몇 줄)
+#   전체 기록 .test-tmp/verify-<꼴>.log — 실패를 자세히 볼 때만
+# 단계는 package.json gate:fast · gate와 같다. 앞 단계가 실패해도 뒤 단계를 돈다(한 번에 모든 실패를 봄) — 다만 DB를 못 띄우거나 빌드가 실패하면 그 뒤 db · e2e는 건너뜀.
+# 시험 DB: DATABASE_URL_TEST가 없으면 로컬 Docker compose(127.0.0.1:55432) — Docker Desktop이 켜져 있어야 함. 끝나면(성공 · 실패 모두) 알림
+set -uo pipefail
+MODE="${1:-all}"
+shift || true
+case "$MODE" in all | fast | db | e2e) ;; *)
+  echo "꼴은 all · fast · db · e2e 가운데 하나"
+  exit 2
+  ;;
+esac
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_DIR="$ROOT/.test-tmp"
+OUT="$OUT_DIR/verify-$MODE.txt"
+LOG="$OUT_DIR/verify-$MODE.log"
+mkdir -p "$OUT_DIR"
+cd "$ROOT"
+export DATABASE_URL_TEST="${DATABASE_URL_TEST:-postgresql://postgres:postgres@127.0.0.1:55432/sss_test}"
+export NO_COLOR=1 FORCE_COLOR=0
+: > "$LOG"
+: > "$OUT"
+say() { echo "$*" | tee -a "$OUT"; }
+FAILED=0
+BLOCKED=0
+
+# 단계 하나 — 이름 · 명령. 요약에 한 줄(+ 실패면 실패한 시험 이름이나 끝 몇 줄)
+step() {
+  local name="$1"
+  shift
+  local start end code part
+  start=$(date +%s)
+  part="$OUT_DIR/verify-step.log"
+  echo "===== $name: $*" >> "$LOG"
+  "$@" > "$part" 2>&1
+  code=$?
+  end=$(date +%s)
+  cat "$part" >> "$LOG"
+  local tests
+  tests=$(grep -E "^ +Tests +[0-9]" "$part" | tail -1 | sed -E 's/^ +//')
+  if [ "$code" = 0 ]; then
+    say "✓ $name $((end - start))초${tests:+ · $tests}"
+  else
+    FAILED=$((FAILED + 1))
+    say "✗ $name 종료 코드 $code · $((end - start))초${tests:+ · $tests}"
+    if grep -qE "^ (FAIL|×)| × " "$part"; then
+      grep -E "^ FAIL | × " "$part" | sed -E 's/ [0-9]+ms$//' | sort -u | head -20 | sed 's/^/    /' | tee -a "$OUT"
+    else
+      grep -vE "^\s*$" "$part" | tail -12 | sed 's/^/    /' | tee -a "$OUT"
+    fi
+  fi
+  rm -f "$part"
+  return "$code"
+}
+
+say "shop-sales-sync verify:$MODE · $(date '+%Y-%m-%d %H:%M:%S %Z') · $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . 2>/dev/null || echo ' + 커밋 안 한 변경')${*:+ · 파일: $*}"
+T0=$(date +%s)
+
+if [ "$MODE" = all ] || [ "$MODE" = fast ]; then
+  step guard pnpm guard
+  step spec:check pnpm spec:check
+  step theme:check pnpm theme:check
+  step sian:check pnpm sian:check
+  step palette:check pnpm palette:check
+  step typecheck pnpm typecheck
+  step lint pnpm lint
+  step format:check pnpm format:check
+  step kui:check pnpm kui:check
+  step test:unit pnpm test:unit
+fi
+
+if [ "$MODE" != fast ]; then
+  step "로컬 DB(Docker)" docker compose -p shop-sales-sync up -d --wait || {
+    say "  Docker Desktop을 켠 뒤 다시 돌리세요 — db · e2e 건너뜀"
+    BLOCKED=1
+  }
+fi
+if [ "$BLOCKED" = 0 ] && { [ "$MODE" = all ] || [ "$MODE" = e2e ]; }; then
+  # e2e는 빌드한 앱을 띄워 시험하므로 늘 지금 코드로 빌드
+  step build pnpm build || {
+    say "  빌드 실패 — e2e 건너뜀"
+    BLOCKED=2
+  }
+fi
+if [ "$BLOCKED" != 1 ] && { [ "$MODE" = all ] || [ "$MODE" = db ]; }; then
+  step test:db pnpm test:db
+fi
+if [ "$BLOCKED" = 0 ] && { [ "$MODE" = all ] || [ "$MODE" = e2e ]; }; then
+  step test:e2e pnpm test:e2e "$@"
+fi
+
+STATUS=0
+[ "$FAILED" -gt 0 ] && STATUS=1
+say "판정: $([ "$STATUS" = 0 ] && echo 통과 || echo "실패 $FAILED단계") · 모두 $(($(date +%s) - T0))초 · 자세히 $LOG"
+echo "결과 파일: $OUT"
+NOTIFY="$HOME/.claude/hooks/notify-done.sh"
+[ -x "$NOTIFY" ] && "$NOTIFY" "verify:$MODE" "$OUT"
+exit "$STATUS"
