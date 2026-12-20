@@ -244,10 +244,30 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
     const page = await fresh()
     const measure = () =>
       page.evaluate(() => {
+        // 색 글(rgb · oklch · 색 이름 무엇이든)을 캔버스에 칠해 sRGB로 읽음 — 글에서 숫자를 뽑으면 oklch 등을 틀리게 읽는다
+        const cv = document.createElement("canvas")
+        cv.width = cv.height = 1
+        const cx = /** @type {CanvasRenderingContext2D} */ (
+          cv.getContext("2d", { willReadFrequently: true })
+        )
         const rgb = (/** @type {string} */ c) => {
-          const m = c.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]
-          return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }
+          cx.clearRect(0, 0, 1, 1)
+          cx.fillStyle = "rgba(0, 0, 0, 0)"
+          cx.fillStyle = c
+          cx.fillRect(0, 0, 1, 1)
+          const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data
+          return { r, g, b, a: a / 255 }
         }
+        /** 반투명 색을 바탕 위에 겹친 색 */
+        const over = (
+          /** @type {{r:number,g:number,b:number,a:number}} */ f,
+          /** @type {{r:number,g:number,b:number,a:number}} */ b,
+        ) => ({
+          r: f.r * f.a + b.r * (1 - f.a),
+          g: f.g * f.a + b.g * (1 - f.a),
+          b: f.b * f.a + b.b * (1 - f.a),
+          a: 1,
+        })
         const lum = (/** @type {{r:number,g:number,b:number}} */ c) => {
           const f = (/** @type {number} */ v) => {
             const s = v / 255
@@ -262,12 +282,27 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
           const [a, b] = [lum(x), lum(y)].sort((p, q) => q - p)
           return (a + 0.05) / (b + 0.05)
         }
+        // 바탕: 위로 올라가며 반투명 층을 모아 겹침 · 불투명한 조상이 없으면 테마의 쪽 바탕(.kui-scope --page — 흰색이 아님)
         const bgOf = (/** @type {Element | null} */ el) => {
+          const layers = []
+          let base = null
           for (let e = el; e; e = e.parentElement) {
             const c = rgb(getComputedStyle(e).backgroundColor)
-            if (c.a === 1) return c
+            if (c.a >= 1) {
+              base = c
+              break
+            }
+            if (c.a > 0) layers.push(c)
           }
-          return { r: 255, g: 255, b: 255, a: 1 }
+          if (!base) {
+            const scope = document.querySelector(".kui-scope")
+            const page = scope
+              ? getComputedStyle(scope).getPropertyValue("--page").trim()
+              : ""
+            if (!page) throw new Error("쪽 바탕(--page)을 찾지 못함")
+            base = rgb(page)
+          }
+          return layers.reduceRight((acc, l) => over(l, acc), base)
         }
         const off = [...document.querySelectorAll(".kui-switch")].find(
           (s) =>
@@ -280,16 +315,17 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
         const thumb = off?.querySelector(".kui-switch-thumb")
         if (!track || !thumb) return null
         const ts = getComputedStyle(track)
-        const trackC = rgb(ts.backgroundColor)
         const bg = bgOf(track.parentElement)
+        const trackC = over(rgb(ts.backgroundColor), bg)
         const border = parseFloat(ts.borderTopWidth)
         return {
-          trackBg: ratio(trackC.a === 1 ? trackC : bg, bg),
+          trackBg: ratio(trackC, bg),
           thumbTrack: ratio(
-            rgb(getComputedStyle(thumb).backgroundColor),
+            over(rgb(getComputedStyle(thumb).backgroundColor), trackC),
             trackC,
           ),
-          borderBg: border > 0 ? ratio(rgb(ts.borderTopColor), bg) : 0,
+          borderBg:
+            border > 0 ? ratio(over(rgb(ts.borderTopColor), bg), bg) : 0,
         }
       })
     await frame(page, 1280, "light")

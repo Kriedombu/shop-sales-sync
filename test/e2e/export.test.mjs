@@ -215,19 +215,32 @@ describe("SC-2 화면에서 내보내기", () => {
       // PDF: 메뉴는 브라우저 인쇄 창을 연다(헤드리스는 창이 없음) → 같은 인쇄 매체로 그려 본다
       await page.emulateMediaType("print")
       const hidden = await page.evaluate(() => {
+        // 조상까지 본 보임(checkVisibility) — 제 display만 보면 숨은 부모 안의 단추도 「보임」이 된다(K-3 헛짚음의 원인)
         const shown = (/** @type {Element | null} */ el) =>
-          !!el && getComputedStyle(el).display !== "none"
+          !!el && el.checkVisibility()
+        const button = [...document.querySelectorAll("button")].find(
+          (b) => b.textContent?.trim() === "내보내기",
+        )
         return {
           nav: shown(document.querySelector('[data-slot="side-nav"]')),
-          exportButton: [...document.querySelectorAll("button")].some(
-            (b) => b.textContent?.trim() === "내보내기" && shown(b),
-          ),
+          exportButton: shown(button ?? null),
           table: shown(document.querySelector('[aria-label="채널별 매출"]')),
+          // 보이면 디자인 시스템에 보낼 증거(협업 K-3 — 템플릿 · 속성과 바깥 HTML)
+          evidence:
+            button && shown(button)
+              ? (
+                  button.closest("[data-slot]")?.outerHTML ?? button.outerHTML
+                ).slice(0, 600)
+              : null,
         }
       })
-      // 머리 보조 동작(내보내기 등)은 kriedombu-ui 인쇄 규칙이 빼지 않는다 — 앱이 덮지 않는다(D-006 · D-027 · 협업 요청 K-3).
-      // 패키지가 빼게 되면 이 줄이 빨강이 되어 false로 바꾼다
-      expect(hidden).toEqual({ nav: false, exportButton: true, table: true })
+      // 머리 보조 동작(내보내기 등)은 인쇄에서 빠짐(kriedombu-ui PageHead 동작 줄 data-print-hide — 협업 K-3 회신)
+      expect(hidden).toEqual({
+        nav: false,
+        exportButton: false,
+        table: true,
+        evidence: null,
+      })
       const pdf = await page.pdf({ format: "A4" })
       expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-")
       await page.browserContext().close()
