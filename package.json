@@ -34,6 +34,7 @@
     "repro:late-amount": "bash scripts/repro/run.sh late-amount",
     "repro:auth-stop": "bash scripts/repro/run.sh auth-stop",
     "repro:all": "bash scripts/repro/run.sh all",
+    "sql:plans": "bash scripts/sql/plans.sh",
     "hooks:install": "git config core.hooksPath .githooks",
     "db:up": "docker compose -p shop-sales-sync up -d --wait",
     "db:down": "docker compose -p shop-sales-sync down",
