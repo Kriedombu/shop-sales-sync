@@ -1,107 +1,42 @@
 "use client"
 
-// 배치 견본의 셸 — AdminFrame(어드민 셸). 메뉴: 통합 매출 · 알림 · 수집 로그 · 사고 스위치 · 연결 · 설정
+// 배치 견본의 셸 — AdminFrame(어드민 셸). 메뉴 · 경로 글은 실제 셸(app/(app)/shell.tsx)의 navOf · crumbsOf를 견본 주소로 바꿔 씀(paths.ts)
 // 모의 수신함 견본은 앱 셸 밖(실제 화면처럼 — 틀 없이 children만)
 // 켜진 사고 스위치가 있으면 모든 화면 위에 띠(screens.md 상태 명세 「성공 + 경고」 SC-5 칸)
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import {
-  BarChart3,
-  Bell,
-  Cable,
-  Inbox,
-  ListChecks,
-  Target,
-  ToggleLeft,
-  Users,
-} from "lucide-react"
-import { AdminFrame, Banner, type Crumb, type SideNavGroup } from "kriedombu-ui"
-import { NextNavLocation } from "kriedombu-ui/next"
+  AdminFrame,
+  Banner,
+  NavLocation,
+  type Crumb,
+  type SideNavGroup,
+} from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { crumbsOf, navOf } from "@/app/(app)/shell"
+import { PREVIEW_BASE as BASE, previewHref, realPathOf } from "./paths"
 
-const BASE = "/layout-preview"
-const NAV: SideNavGroup[] = [
-  {
-    items: [
-      { href: BASE, label: "통합 매출", icon: <BarChart3 /> },
-      {
-        href: `${BASE}/notifications`,
-        label: COPY.screens.notes.nav("2"),
-        icon: <Inbox />,
-      },
-    ],
-  },
-  {
-    title: "수집",
-    items: [
-      { href: `${BASE}/collect`, label: "수집 로그", icon: <ListChecks /> },
-      { href: `${BASE}/faults`, label: "사고 스위치", icon: <ToggleLeft /> },
-      { href: `${BASE}/connections`, label: "연결", icon: <Cable /> },
-    ],
-  },
-  {
-    title: "설정",
-    items: [
-      {
-        href: `${BASE}/settings/costs`,
-        label: "비용 · 목표",
-        icon: <Target />,
-      },
-      {
-        href: `${BASE}/settings/notify`,
-        label: COPY.screens.notify.title,
-        icon: <Bell />,
-      },
-      {
-        href: `${BASE}/settings/members`,
-        label: "멤버 · 역할",
-        icon: <Users />,
-      },
-    ],
-  },
-]
+/** 실제 셸의 메뉴(관리자 · 안 읽은 알림 2)를 견본 주소로 */
+const NAV: SideNavGroup[] = navOf(false, 2).map((g) => ({
+  ...g,
+  items: g.items.map((i) => ({ ...i, href: previewHref(i.href) })),
+}))
 
-function crumbsOf(pathname: string): Crumb[] {
-  if (pathname === BASE) return [{ label: "통합 매출" }]
-  if (pathname.startsWith(`${BASE}/collect/jobs/`))
-    return [
-      { label: "수집 로그", href: `${BASE}/collect` },
-      { label: "작업 상세" },
-    ]
-  if (pathname.startsWith(`${BASE}/collect`)) return [{ label: "수집 로그" }]
-  if (pathname.startsWith(`${BASE}/connections/`)) {
-    const C = COPY.screens.connections
-    const list = { label: C.title, href: `${BASE}/connections` }
-    const sub = pathname.slice(`${BASE}/connections/`.length)
-    if (sub === "new") return [list, { label: C.addFlow.title }]
-    const detail = { label: C.detail.title, href: `${BASE}/connections/detail` }
-    if (sub === "detail") return [list, { label: C.detail.title }]
-    const last = {
-      reconnect: C.detail.reconnect,
-      upload: C.detail.upload,
-      manual: C.detail.manual,
-    }[sub]
-    return last ? [list, detail, { label: last }] : [list]
-  }
-  if (pathname.startsWith(`${BASE}/connections`))
-    return [{ label: COPY.screens.connections.title }]
-  if (pathname.startsWith(`${BASE}/faults`)) return [{ label: "사고 스위치" }]
-  if (pathname.startsWith(`${BASE}/notifications`))
-    return [{ label: COPY.screens.notes.title }]
-  if (pathname.startsWith(`${BASE}/settings/notify`))
-    return [{ label: COPY.screens.notify.title }]
-  if (pathname.startsWith(`${BASE}/settings/costs`))
-    return [{ label: "비용 · 목표" }]
-  if (pathname.startsWith(`${BASE}/settings/members`))
-    return [{ label: "멤버 · 역할" }]
-  return [{ label: "통합 매출" }]
-}
+/** 실제 셸의 경로 글 — 견본 주소를 실제 주소로 바꿔 묻고 링크는 견본 주소로 */
+const crumbsAt = (real: string): Crumb[] =>
+  crumbsOf(real).map((c) => (c.href ? { ...c, href: previewHref(c.href) } : c))
 
 export default function PreviewShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const real = realPathOf(pathname)
+  // 지금 메뉴 표시도 실제 주소로 — 옛 배치 견본(/faults)에서도 「사고 스위치」가 골린다
+  const here = useMemo(
+    () => ({ pathname: previewHref(real), search: "" }),
+    [real],
+  )
   if (pathname.startsWith(`${BASE}/mock-inbox`)) return children
   return (
-    <NextNavLocation>
+    <NavLocation value={here}>
       <AdminFrame
         brand={{ name: COPY.appName }}
         nav={NAV}
@@ -110,7 +45,7 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
           description: `고객사 A · ${COPY.demoBadge}`,
           items: [[{ label: COPY.home.logout, onPress: () => undefined }]],
         }}
-        crumbs={crumbsOf(pathname)}
+        crumbs={crumbsAt(real)}
       >
         {/* 「확인 필요」 상태 견본(먼저 순서 6)은 실제 화면과 견주므로 3-C 견본 띠를 두지 않는다 */}
         {/* 사고 스위치 견본(8-F)은 실제 화면처럼 띠 없이 — 실제 띠(FaultBand)는 ?state=band */}
@@ -125,11 +60,14 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
             aria-label="사고 스위치"
             text="사고 스위치가 켜져 있습니다 — 모의몰 P 인증 만료(24분 남음) · 매체 G 호출 제한(7분 남음)"
             shortText="사고 스위치 2개가 켜져 있습니다"
-            action={{ label: "사고 스위치 보기", href: `${BASE}/faults` }}
+            action={{
+              label: "사고 스위치 보기",
+              href: previewHref("/collect/faults"),
+            }}
           />
         )}
         {children}
       </AdminFrame>
-    </NextNavLocation>
+    </NavLocation>
   )
 }
