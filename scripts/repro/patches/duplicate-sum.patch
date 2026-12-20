@@ -1,0 +1,28 @@
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..6bc5441 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -417,5 +417,6 @@ export async function writeRows(tx, ctx, job, attempts, rows) {
+     WHERE a.id = ${job.account_id}::uuid FOR UPDATE OF a`
+   const mode = acct[0].mode
+-  const data = rows.map((r) => ({ ...r, hash: contentHash(r.body) }))
++  // 옛 꼴(R-101 a): 받은 줄을 같은 줄인지 보지 않고 넣음(원본 고유 제약이 걸리지 않는 해시)
++  const data = rows.map((r) => ({ ...r, hash: contentHash({ b: r.body, got: Math.random() }) }))
+   /** @type {RawInserted[]} */
+   const ins = data.length
+@@ -546,5 +547,14 @@ async function applyVersions(tx, ctx, job, attempts, mode, ins) {
+     }
+   }
+-  if (days.size) await rebuildTotals(tx, job.account_id, [...days])
++  // 옛 꼴(R-101 a): 지금 판에서 다시 세지 않고 받은 줄의 금액을 그날 합계에 더함
++  await tx.$executeRawUnsafe(
++    `INSERT INTO daily_total (account_id, business_day, amount_won, item_count, cancelled_count, impressions, clicks, provisional, updated_at)
++    SELECT $1::uuid, x.d::date, sum(x.a::bigint), count(*)::int, 0, 0, 0, false, clock_timestamp()
++    FROM jsonb_to_recordset($2::jsonb) AS x(d text, a text) GROUP BY 1, 2
++    ON CONFLICT (account_id, business_day) DO UPDATE SET amount_won = daily_total.amount_won + excluded.amount_won,
++      item_count = daily_total.item_count + excluded.item_count`,
++    job.account_id,
++    JSON.stringify(ins.map((r) => ({ d: r.business_day, a: r.amount_won }))),
++  )
+   return { changed: takes.length, stale, conflicts: newConflicts }
+ }

@@ -54,11 +54,12 @@ export type RunView =
       fetched: number
       inserted: number
       deduped: number
+      stale: number
       retries: number
       took: string
       state: RunState
       open: number
-      jobId: string
+      jobId: string | null
     }
   | { type: "action"; id: string; at: string; trigger: string }
 
@@ -80,7 +81,9 @@ export type CollectViewProps = {
     at: string
     jobs: number
     done: number
-    waiting: number
+    /** 지금 받는 중인 작업(0이면 실행이 끝남 — 재시도 대기 · 다음 실행을 기다리는 작업은 따로) */
+    inFlight: number
+    retry: number
     failed: number
   } | null
   active: number
@@ -110,7 +113,7 @@ export function CollectView(p: CollectViewProps) {
   const [pending, start] = useTransition()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [open, setOpen] = useState<Open>(null)
-  const running = (last?.waiting ?? 0) > 0
+  const running = (last?.inFlight ?? 0) > 0
   const path = usePathname()
   const [opening, startOpen] = useTransition()
   const [picked, setPicked] = useState<string | null>(null)
@@ -172,8 +175,8 @@ export function CollectView(p: CollectViewProps) {
     ? running
       ? { tone: "info", title: C.running(last.done, last.jobs) }
       : {
-          tone: last.failed > 0 ? "warning" : "success",
-          title: C.finished(last.done, last.jobs, last.failed),
+          tone: last.failed + last.retry > 0 ? "warning" : "success",
+          title: C.finished(last.done, last.jobs, last.failed, last.retry),
         }
     : null
 

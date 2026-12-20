@@ -30,7 +30,8 @@ import {
   type EventRow,
   type EventsPage,
 } from "@/lib/data/job"
-import { download } from "../../../export-actions"
+import { downloadChecked } from "../../../export-actions"
+import { noteText } from "../../job-view"
 import { rerun } from "../../actions"
 import {
   CancelDialog,
@@ -54,12 +55,21 @@ const COLS: Column<EventRow>[] = [
   {
     id: "type",
     label: E.cols.type,
-    cell: (r) => (
-      <StatusBadge tone={E.typeTone[r.type] ?? "info"}>
-        {E.types[r.type] ?? r.type}
-      </StatusBadge>
-    ),
-    isNowrap: true,
+    cell: (r) => {
+      const notes = Array.isArray(r.detail.notes)
+        ? (r.detail.notes as string[])
+        : []
+      return (
+        <>
+          <StatusBadge tone={E.typeTone[r.type] ?? "info"}>
+            {E.types[r.type] ?? r.type}
+          </StatusBadge>
+          {r.type === "page_done" && notes.length > 0
+            ? ` ${noteText(notes)}`
+            : null}
+        </>
+      )
+    },
   },
   {
     id: "request",
@@ -206,7 +216,17 @@ export function EventsView({
           ],
         },
       ],
-      onAction: (id) => download(exportHref(id === "xlsx" ? "xlsx" : "csv")),
+      onAction: (id) =>
+        void downloadChecked(exportHref(id === "xlsx" ? "xlsx" : "csv")).then(
+          (ok) =>
+            ok
+              ? undefined
+              : setNotice({
+                  tone: "danger",
+                  title: COPY.screens.collect.download.failed,
+                  description: COPY.screens.collect.download.failedHelp,
+                }),
+        ),
     },
     { label: J.copyId, onPress: () => void copyId() },
   ]

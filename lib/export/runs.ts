@@ -41,6 +41,7 @@ function summaryRow(r: RunRow): (string | number | null)[] {
       null,
       null,
       null,
+      null,
       T.states.action,
       T.actionText(r.who, T.action[r.kind], r.target),
     ]
@@ -53,6 +54,7 @@ function summaryRow(r: RunRow): (string | number | null)[] {
     r.fetched,
     r.inserted,
     r.deduped,
+    r.stale,
     r.retries,
     sec(r.tookMs),
     T.states[r.state],
@@ -69,6 +71,7 @@ const SUMMARY_HEADERS = [
   "가져옴",
   "새로",
   "중복",
+  "옛 판",
   "재시도",
   "소요(초)",
   "상태",
@@ -86,6 +89,7 @@ const JOB_HEADERS = [
   "가져옴",
   "새로",
   "중복",
+  "옛 판",
   "시도",
   "오류 종류",
   "시작(UTC)",
@@ -127,6 +131,7 @@ export async function runsTable(
       fetched: number
       inserted: number
       deduped: number
+      stale: number
       attempts: number
       err: string | null
       started_at: Date | null
@@ -134,7 +139,7 @@ export async function runsTable(
     }[]
   >(
     `SELECT j.trigger_id::text, j.id::text, s.display_name AS source, b.name AS brand, j.status::text,
-       j.fetched, j.inserted, j.deduped, j.attempts, j.last_error_type AS err, j.started_at, j.finished_at
+       j.fetched, j.inserted, j.deduped, j.stale, j.attempts, j.last_error_type AS err, j.started_at, j.finished_at
      FROM collect_job j
      JOIN source_account a ON a.id = j.account_id
      JOIN source s ON s.code = a.source_code
@@ -160,6 +165,7 @@ export async function runsTable(
         j.fetched,
         j.inserted,
         j.deduped,
+        j.stale,
         j.attempts,
         j.err,
         j.started_at?.toISOString() ?? null,

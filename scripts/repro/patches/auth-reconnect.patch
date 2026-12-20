@@ -1,0 +1,17 @@
+diff --git a/lib/ops/sources.ts b/lib/ops/sources.ts
+index b6f4057..8c83787 100644
+--- a/lib/ops/sources.ts
++++ b/lib/ops/sources.ts
+@@ -211,4 +211,5 @@ export async function reconnectSource(
+           finished_at = NULL, lease_until = NULL, leased_by = NULL
+         WHERE account_id = ${accountId}::uuid AND status = 'failed_final' AND last_error_type = 'auth_invalid'
++          AND false -- 옛 꼴(R-104 d): 다시 연결은 자격만 저장 — 끝내 실패한 작업은 그대로(사람이 찾아 다시 돌려야 함)
+         RETURNING id::text, lease_no, 0 AS attempts`
+     for (const j of jobs)
+@@ -219,5 +220,5 @@ export async function reconnectSource(
+     // 잇단 끝내 실패로 저절로 멈춘 연결은 다시 연결이 그 원인을 고친 것 — 멈춤도 풀어 바로 이어 받음(J-32 ①).
+     // 사람이 멈춘 것(manual)은 그대로 둔다
+-    const resumed = a.paused_at !== null && a.pause_reason === "auto"
++    const resumed = false // 옛 꼴(R-104 d): 저절로 멈춘 것도 그대로
+     if (resumed)
+       await tx.$executeRaw`

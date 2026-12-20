@@ -1,7 +1,7 @@
 // 시험 · 실행기가 「남이 남긴 것」을 자기 것으로 읽지 않게 막는 검사(2026-12-19 e2e 7건 빨강의 원인 둘)
 // ① next start를 띄우는 곳은 먼저 assertPortFree — 앞 실행이 남긴 서버가 포트를 쥐고 있으면 그 서버를 보고 지나감
-// ② 시험의 mock.change 읽기는 id 표시(changeMark) 뒤만 — 이 표는 시험 파일 사이에 비우지 않아 파일 차례가
-//    바뀌면(로컬은 앞 실행 시간으로 차례를 정함) 앞 파일의 줄까지 센다
+// ② 시험의 mock.change 읽기는 id 표시(changeMark) 뒤만 — 같은 파일 안 앞 시험의 줄까지 세지 않게.
+//    파일 사이는 resetQueue가 비운다(2026-12-20 — 비우지 않던 때 파일 차례가 바뀌자 T-74가 앞 파일의 끼어든 주문 15건까지 셈)
 // ③ 로그인 버튼은 계정 값으로 고른다(loginButton) — 버튼 글(form[aria-label=…])로 고르면 글을 바꿀 때
 //    시험이 모두 깨진다(2026-12-19 「담당자로」 → 「관리자로」 체험 버튼 글 바꿈에 e2e 4파일 빨강)
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -12,6 +12,7 @@ import {
   SEED_TABLES,
   SETTINGS_TABLES,
 } from "../../lib/db/tables.mjs"
+import { MOCK_KEEP_TABLES, MOCK_RESET_TABLES } from "../collect-kit.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -99,13 +100,14 @@ const read = (/** @type {string[]} */ dirs) =>
     .flatMap((d) => walk(join(ROOT, d)))
     .map((file) => ({ file, src: readFileSync(file, "utf8") }))
 
-/** 위반: public 스키마의 표가 세 갈래 중 정확히 한 곳에 있지 않음 */
+/** 위반: 그 스키마(기본 public)의 표가 갈래 가운데 정확히 한 곳에 있지 않음 */
 export function tableViolations(
   /** @type {string} */ schema,
   /** @type {Record<string, readonly string[]>} */ groups,
+  of = "public",
 ) {
   const models = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
-    .filter((m) => m[2].includes('@@schema("public")'))
+    .filter((m) => m[2].includes(`@@schema("${of}")`))
     .map((m) => m[1])
   /** @type {string[]} */
   const bad = []
@@ -129,6 +131,15 @@ describe("시험 위생", () => {
         SETTINGS_TABLES,
       }),
     ).toEqual([])
+  })
+
+  it("mock 표는 모두 시험 정리가 비움 · 남김(까닭) 중 한 갈래에(test/collect-kit.mjs)", () => {
+    const schema = readFileSync(join(ROOT, "prisma/schema.prisma"), "utf8")
+    expect(
+      tableViolations(schema, { MOCK_RESET_TABLES, MOCK_KEEP_TABLES }, "mock"),
+    ).toEqual([])
+    // 바뀜(끼어든 건 등)은 반드시 비움 — 남기면 파일 차례에 따라 원래 데이터와 견주는 시험이 틀림(T-74)
+    expect(MOCK_RESET_TABLES).toContain("mock_change")
   })
 
   it("표 갈래 검사가 위반을 잡음(견본)", () => {

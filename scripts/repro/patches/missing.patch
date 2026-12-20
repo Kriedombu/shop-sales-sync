@@ -1,0 +1,57 @@
+diff --git a/lib/collect/sources.mjs b/lib/collect/sources.mjs
+index 47ac9d1..f3ebd8c 100644
+--- a/lib/collect/sources.mjs
++++ b/lib/collect/sources.mjs
+@@ -356,5 +356,6 @@ const mallP = {
+     const size = int(b.size)
+     const total = int(b.total)
+-    const rangeEnd = day(b.range_end)
++  // 옛 꼴(R-102 c): 응답이 덮은 끝을 보지 않고 요청한 끝까지 받은 것으로 침 — 남은 구간을 통째로 놓침
++    const rangeEnd = String(cur.to) || day(b.range_end)
+     /** @type {RawRow[]} */
+     const rows = items.map((v) => {
+@@ -495,5 +496,5 @@ const mallC = {
+     let notes = []
+     if (b.next_cursor) next = { ...cur, cur: str(b.next_cursor) }
+-    else if (coverage < until) {
++    else if (false && coverage < until) {
+       const since = new Date(coverage).toISOString()
+       next = { ...cur, since, seg_since: since, cur: null }
+@@ -544,5 +545,5 @@ const mallO = {
+     const list = arr(b.rows)
+     const total = int(b.total)
+-    const rangeEnd = day(b.range_end)
++    const rangeEnd = String(cur.to) || day(b.range_end)
+     /** @type {RawRow[]} */
+     const rows = list.map((v) => {
+@@ -571,5 +572,6 @@ const mallO = {
+       ? {
+           ...cur,
+-          offset: offset + 100 - OFFSET_OVERLAP,
++          // 옛 꼴(R-102 a): 겹치지 않고 다음 100건으로 — 앞에서 빠진 건만큼 다음 페이지의 앞 건을 놓침
++          offset: offset + 100,
+           first_total: firstTotal,
+         }
+@@ -577,6 +579,7 @@ const mallO = {
+         ? { from: addDays(rangeEnd, 1), to: cur.to, offset: 0 }
+         : null
++    // 옛 꼴(R-102 b): 첫 응답과 끝 응답의 total을 견주지 않음 — 겹침으로 못 막은 빠짐이 조용히 지나감
+     const gap =
+-      last && firstTotal - total > OFFSET_OVERLAP
++      false && firstTotal - total > OFFSET_OVERLAP
+         ? {
+             from: cur.from,
+@@ -619,5 +622,5 @@ const mallL = {
+     const since =
+       job.kind !== "recollect" && Number.isFinite(mark) && mark > 0
+-        ? mark - INCREMENTAL_REWIND_MS
++        ? mark // 옛 꼴(R-102 d): 되감지 않고 마지막 반영 시각부터 — 그 경계에서 바뀐 줄을 놓침
+         : job.window_from.getTime()
+     return { since, key: null, max: Number.isFinite(mark) ? mark : 0 }
+@@ -773,5 +776,5 @@ const adM = {
+     if (r.status !== 200) throw bad()
+     const b = obj(r.body)
+-    const rangeEnd = day(b.range_end)
++    const rangeEnd = String(cur.end) || day(b.range_end)
+     /** @type {RawRow[]} */
+     const rows = arr(b.rows).map((v) => {

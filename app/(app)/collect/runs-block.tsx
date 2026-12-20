@@ -37,6 +37,8 @@ const T = C.table
 const TONE: Record<RunState | "action", StatusTone> = {
   running: "info",
   wait: "warning",
+  later: "warning",
+  none: "neutral",
   ok: "success",
   partial: "warning",
   fail: "danger",
@@ -56,7 +58,7 @@ const STATE_FIT = ([...RUN_STATES, "action"] as const).map((s) => (
 
 const num = (
   r: RunView,
-  k: "jobs" | "fetched" | "inserted" | "deduped" | "retries",
+  k: "jobs" | "fetched" | "inserted" | "deduped" | "stale" | "retries",
 ) => (r.type === "run" ? r[k].toLocaleString("ko-KR") : T.dash)
 
 export function RunsBlock({
@@ -125,6 +127,12 @@ export function RunsBlock({
       isNumeric: true,
     },
     {
+      id: "stale",
+      label: T.cols.stale,
+      cell: (r) => num(r, "stale"),
+      isNumeric: true,
+    },
+    {
       id: "retries",
       label: T.cols.retries,
       cell: (r) => num(r, "retries"),
@@ -151,7 +159,7 @@ export function RunsBlock({
           <RowMenu
             label={T.menu.label(r.at)}
             items={[
-              { id: "job", label: COPY.screens.job.open },
+              ...(r.jobId ? [{ id: "job", label: COPY.screens.job.open }] : []),
               { id: "copy-id", label: T.menu.copyId },
               { id: "copy-link", label: T.menu.copyLink },
               ...(r.open > 0
@@ -166,7 +174,7 @@ export function RunsBlock({
                 : []),
             ]}
             onAction={(id) => {
-              if (id === "job") onOpenJob(r.jobId)
+              if (id === "job" && r.jobId) onOpenJob(r.jobId)
               else if (id === "copy-id") void copy(r.id)
               else if (id === "copy-link")
                 void copy(

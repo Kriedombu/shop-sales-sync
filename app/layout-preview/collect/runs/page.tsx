@@ -30,6 +30,7 @@ const run = (
   fetched: 12040 - i * 37,
   inserted: 11982 - i * 41,
   deduped: 58 + i,
+  stale: i % 4 === 1 ? 3 : 0,
   retries: 0,
   took: `3분 ${String(12 + i).padStart(2, "0")}초`,
   state: "ok",
@@ -172,10 +173,11 @@ export default async function RunsPreview({
           : {
               trigger: "지금 수집",
               at: AT(0),
-              // 견본은 3초 다시 읽기를 돌리지 않는다(waiting 0 — 시험의 networkidle이 흔들리지 않게)
+              // 견본은 3초 다시 읽기를 돌리지 않는다(inFlight 0 — 시험의 networkidle이 흔들리지 않게)
               jobs: 12,
               done: 11,
-              waiting: 0,
+              inFlight: 0,
+              retry: 0,
               failed: 1,
             }
       }

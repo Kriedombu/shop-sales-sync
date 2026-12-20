@@ -1,0 +1,11 @@
+diff --git a/lib/collect/sources.mjs b/lib/collect/sources.mjs
+index 47ac9d1..5954c43 100644
+--- a/lib/collect/sources.mjs
++++ b/lib/collect/sources.mjs
+@@ -619,5 +619,5 @@ const mallL = {
+     const since =
+       job.kind !== "recollect" && Number.isFinite(mark) && mark > 0
+-        ? mark - INCREMENTAL_REWIND_MS
++        ? mark // 옛 꼴(R-102 d): 되감지 않고 마지막 반영 시각부터 — 그 경계에서 바뀐 줄을 놓침
+         : job.window_from.getTime()
+     return { since, key: null, max: Number.isFinite(mark) ? mark : 0 }

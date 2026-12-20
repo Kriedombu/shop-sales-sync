@@ -5,6 +5,10 @@ import type { JobDetail, JobStatus } from "@/lib/data/job"
 
 const J = COPY.screens.job
 
+/** 페이지 표시(notes) → 사건 문장(모르는 표시는 코드 그대로) */
+export const noteText = (notes: readonly string[]) =>
+  notes.map((n) => COPY.screens.events.notes[n] ?? n).join(" · ")
+
 export type JobView = {
   id: string
   triggerId: string | null
@@ -53,6 +57,12 @@ export function resumeText(cursor: Record<string, unknown>) {
   return parts.length ? parts.join(" · ") : J.resumeStart
 }
 
+/** 해결 안내(REQ-36) — 재시도 대기면 사람이 할 일이 없다는 문구로(다시 돌리기를 권하지 않음) */
+export function fixOf(type: string, status: JobStatus) {
+  const f = J.fix[type] ?? J.fix.other
+  return status === "retry_wait" ? { ...f, help: f.wait ?? J.fixWait } : f
+}
+
 const num = (n: number) => n.toLocaleString("ko-KR")
 
 export function jobViewOf(d: JobDetail): JobView {
@@ -62,7 +72,7 @@ export function jobViewOf(d: JobDetail): JobView {
   const start = d.startedAt ? Date.parse(d.startedAt) : null
   const fix =
     d.lastError && (d.status === "failed_final" || d.status === "retry_wait")
-      ? (J.fix[d.lastError] ?? J.fix.other)
+      ? fixOf(d.lastError, d.status)
       : null
   return {
     id: d.id,
@@ -117,7 +127,7 @@ export function jobViewOf(d: JobDetail): JobView {
       inserted: num(p.inserted),
       deduped: num(p.deduped),
       at: dateTimeText(p.at),
-      result: p.error ?? J.pages.ok,
+      result: p.error ?? (p.notes.length > 0 ? noteText(p.notes) : J.pages.ok),
       failed: p.error !== null,
     })),
     siblings: d.siblings.map((x) => ({

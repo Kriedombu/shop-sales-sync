@@ -24,9 +24,19 @@ export type RunSummary = {
   receivedAt: string
   jobs: number
   done: number
-  waiting: number
+  /** 지금 받는 중: 도는 작업 + 아직 한 번도 가져가지 않은 대기 작업(실행이 들어온 지 IN_FLIGHT_MS 안) */
+  inFlight: number
+  /** 재시도 대기 */
+  retry: number
   failed: number
 }
+
+/**
+ * 「수집 중」으로 보는 한도. 예산이 끝나 내려놓은 작업(queued · 한 번 가져간 적 있음)은 다음 실행이 이어 받으므로
+ * 「수집 중」이 아니다(E04). 한 번도 가져가지 않은 대기 작업도 실행이 들어온 지 10분(한 실행의 시간 예산보다 김)이
+ * 지나면 실행이 멈춘 것이라 다음 실행을 기다린다
+ */
+export const IN_FLIGHT_MS = 10 * 60_000
 
 /**
  * 수집 화면 머리: 작업을 넣은 마지막 「깨웠다」 기록과 그 작업들의 상태 · 아직 끝나지 않은 작업 수.
@@ -42,7 +52,7 @@ export async function latestRun(
     select: {
       kind: true,
       received_at: true,
-      jobs: { select: { status: true } },
+      jobs: { select: { status: true, started_at: true } },
     },
   })
   const active = await s.db.collect_job.count({
@@ -57,7 +67,14 @@ export async function latestRun(
       receivedAt: t.received_at.toISOString(),
       jobs: t.jobs.length,
       done: by(["done"]),
-      waiting: by(["queued", "running", "retry_wait"]),
+      inFlight: t.jobs.filter(
+        (j) =>
+          j.status === "running" ||
+          (j.status === "queued" &&
+            j.started_at === null &&
+            Date.now() - t.received_at.getTime() < IN_FLIGHT_MS),
+      ).length,
+      retry: by(["retry_wait"]),
       failed: by(["failed_final"]),
     },
     active,

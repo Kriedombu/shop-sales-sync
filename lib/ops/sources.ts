@@ -39,6 +39,7 @@ type AccountRow = {
   source_code: string
   transport: string
   paused_at: Date | null
+  pause_reason: string | null
 }
 
 async function lockAccount(
@@ -46,7 +47,7 @@ async function lockAccount(
   accountId: string,
 ): Promise<AccountRow | undefined> {
   const rows: AccountRow[] = await tx.$queryRaw`
-    SELECT a.id::text, a.source_code, s.transport::text AS transport, a.paused_at
+    SELECT a.id::text, a.source_code, s.transport::text AS transport, a.paused_at, a.pause_reason::text
     FROM source_account a JOIN source s ON s.code = a.source_code
     WHERE a.id = ${accountId}::uuid FOR UPDATE OF a`
   return rows[0]
@@ -215,10 +216,18 @@ export async function reconnectSource(
         by: who.operatorId,
         reason: "reconnect",
       })
+    // 잇단 끝내 실패로 저절로 멈춘 연결은 다시 연결이 그 원인을 고친 것 — 멈춤도 풀어 바로 이어 받음(J-32 ①).
+    // 사람이 멈춘 것(manual)은 그대로 둔다
+    const resumed = a.paused_at !== null && a.pause_reason === "auto"
+    if (resumed)
+      await tx.$executeRaw`
+        UPDATE source_account SET paused_at = NULL, paused_by = NULL, pause_reason = NULL, consecutive_failures = 0
+        WHERE id = ${accountId}::uuid`
     // 비밀은 기록에 남기지 않는다
     await logAction(tx, who, requestId, "source.reconnect", {
       accountId,
       requeued: jobs.length,
+      resumed,
     })
     return ok({ ok: true as const, requeued: jobs.length })
   })

@@ -83,6 +83,7 @@ export default async function ChecksPreview({
             fetched: 12040,
             inserted: 11982,
             deduped: 58,
+            stale: 0,
             retries: 0,
             took: "3분 12초",
             state: "ok",
@@ -107,7 +108,8 @@ export default async function ChecksPreview({
         at: dateTimeText("2026-12-18T21:00:00Z"),
         jobs: 12,
         done: 12,
-        waiting: 0,
+        inFlight: 0,
+        retry: 0,
         failed: 0,
       }}
     />

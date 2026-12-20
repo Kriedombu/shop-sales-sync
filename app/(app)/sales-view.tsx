@@ -65,7 +65,7 @@ import type {
   TrendView,
 } from "@/lib/sales/view"
 import type { TileId } from "@/lib/settings/rules"
-import { download, exportHref, savePng } from "./export-actions"
+import { downloadChecked, exportHref, savePng } from "./export-actions"
 import { TilePicker } from "./tile-picker"
 
 const C = COPY.screens.sales
@@ -552,6 +552,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
   const [picking, setPicking] = useState(false)
   const [asking, setAsking] = useState(false)
   const [pngFailed, setPngFailed] = useState(false)
+  const [fileFailed, setFileFailed] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
 
   const href = (patch: Partial<SalesQuery>) =>
@@ -736,6 +737,14 @@ export function SalesView({ data }: { data: SalesViewData }) {
       />
     ) : null
   const notices = [
+    fileFailed ? (
+      <Alert
+        key="file"
+        tone="danger"
+        title={C.export.failed}
+        description={C.export.failedHelp}
+      />
+    ) : null,
     pngFailed ? (
       <Alert
         key="png"
@@ -812,6 +821,7 @@ export function SalesView({ data }: { data: SalesViewData }) {
     ],
     onAction: (id: string) => {
       setPngFailed(false)
+      setFileFailed(false)
       if (id === "pdf") return window.print()
       if (id === "png") {
         void savePng(`sales-${q.from}-${q.to}.png`).then((ok) =>
@@ -823,7 +833,9 @@ export function SalesView({ data }: { data: SalesViewData }) {
         "csv" | "xlsx",
         (typeof SALES_TABLES)[number],
       ]
-      download(exportHref(table, format, q, today))
+      void downloadChecked(exportHref(table, format, q, today)).then((ok) =>
+        setFileFailed(!ok),
+      )
     },
   }
   const actions = [

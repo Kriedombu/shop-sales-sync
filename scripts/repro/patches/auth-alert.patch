@@ -1,0 +1,11 @@
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..03d6f86 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -694,4 +694,6 @@ async function failedFinal(tx, ctx, job, errorType) {
+   await tx.$executeRaw`
+     UPDATE collect_job SET acked_at = NULL, acked_by = NULL WHERE id = ${job.id}::uuid`
++  // 옛 꼴(R-104 c): 끝내 실패를 적기만 — 알림 · 연속 실패 · 저절로 멈춤 없음
++  if (errorType) return
+   /** @type {{ failures: number, threshold: number, paused: boolean }[]} */
+   const acct = await tx.$queryRaw`

@@ -36,7 +36,7 @@ import {
   type EditableRow,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { download } from "../../export-actions"
+import { downloadChecked } from "../../export-actions"
 import {
   HISTORY_PAGE,
   type CostKind,
@@ -349,7 +349,19 @@ function CostTabView({
                 },
               ]}
               onAction={(format) =>
-                download(`/api/export/costs?kind=${kind}&format=${format}`)
+                void downloadChecked(
+                  `/api/export/costs?kind=${kind}&format=${format}`,
+                ).then((ok) =>
+                  setSheet(
+                    ok ? null : (
+                      <Alert
+                        tone="danger"
+                        title={COPY.screens.sales.export.failed}
+                        description={COPY.screens.sales.export.failedHelp}
+                      />
+                    ),
+                  ),
+                )
               }
             />
             <FileButton

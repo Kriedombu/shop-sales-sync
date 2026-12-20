@@ -663,7 +663,7 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
     expect(r.enqueued).toBe(12)
   })
 
-  it("올리기: 같은 페이지 규칙으로 넣고 바로 done · 주문 수는 집계의 주문 수 · 다시 올리면 새 줄 0(E36)", async () => {
+  it("올리기: 같은 페이지 규칙으로 넣고 바로 done · 주문 수는 집계의 주문 수 · 다시 올리면 새 줄 0(E37)", async () => {
     const acc = await fileSource()
     const body = `날짜,줄 키,금액,주문 수,메모\n${d1},r1,"10,000",2,x\n${d2},,5000,,\n\n`
     const r = await uploadSourceFile(admin, rid(), acc, {
@@ -738,7 +738,7 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
     expect(sample.data.rows).toBe(t.rows.length)
   })
 
-  it("틀린 줄이 하나라도 있으면 0줄 · 파일 줄 번호 · 「깨웠다」 · 작업 · 기록 0건(T-59 · E37)", async () => {
+  it("틀린 줄이 하나라도 있으면 0줄 · 파일 줄 번호 · 「깨웠다」 · 작업 · 기록 0건(T-59 · E36)", async () => {
     const acc = await fileSource()
     const old = addDays(today, -FILE_MAX_AGE_DAYS)
     const body = `날짜,금액\n${d1},1000\n${d2},-5\n${old},100\n${addDays(today, 1)},1\n${d1},1000\n`

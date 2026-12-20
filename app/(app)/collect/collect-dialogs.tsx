@@ -18,7 +18,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import { runSearch, type RunFilter } from "@/lib/data/runs"
-import { download } from "../export-actions"
+import { downloadChecked } from "../export-actions"
 import { cancelRun, recollect, resync } from "./actions"
 
 const C = COPY.screens.collect
@@ -300,7 +300,7 @@ export function DownloadDialog({
     setError(null)
     onClose()
   }
-  const submit = () => {
+  const submit = async () => {
     if (days(range) > DOWNLOAD_MAX)
       return setError({ title: R.tooLong, detail: R.tooLongHelp })
     const q = new URLSearchParams(runSearch({ ...filter, page: 1 }).slice(1))
@@ -308,7 +308,8 @@ export function DownloadDialog({
     q.set("to", range.to)
     q.set("format", format)
     if (perJob) q.set("jobs", "1")
-    download(`/api/export/runs?${q.toString()}`)
+    if (!(await downloadChecked(`/api/export/runs?${q.toString()}`)))
+      return setError({ title: R.failed, detail: R.failedHelp })
     setError(null)
     onDone({
       title: R.done,
@@ -325,7 +326,7 @@ export function DownloadDialog({
       error={error}
       onSubmit={(e) => {
         e.preventDefault()
-        submit()
+        void submit()
       }}
     >
       <DateRangePicker

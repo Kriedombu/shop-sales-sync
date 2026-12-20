@@ -66,6 +66,7 @@ function viewOf(r: RunRow): RunView {
     fetched: r.fetched,
     inserted: r.inserted,
     deduped: r.deduped,
+    stale: r.stale,
     retries: r.retries,
     took:
       r.state === "running" || r.state === "wait"
@@ -143,7 +144,8 @@ export default async function CollectPage({
           at: dateTimeText(last.receivedAt),
           jobs: last.jobs,
           done: last.done,
-          waiting: last.waiting,
+          inFlight: last.inFlight,
+          retry: last.retry,
           failed: last.failed,
         }
       }

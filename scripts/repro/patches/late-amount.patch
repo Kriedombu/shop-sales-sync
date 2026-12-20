@@ -1,0 +1,30 @@
+diff --git a/lib/collect/config.mjs b/lib/collect/config.mjs
+index d9f762b..e046b7d 100644
+--- a/lib/collect/config.mjs
++++ b/lib/collect/config.mjs
+@@ -34,5 +34,6 @@ export const TX_TIMEOUT = "20s"
+ 
+ /** 다시 받는 범위: 오늘을 넣어 지난 7일(한국 날짜) · 수정 시각 증분 채널은 마지막 반영 시각 − 5분 */
+-export const WINDOW_DAYS = 7
++// 옛 꼴(R-103 a): 어제 · 오늘만 받음 — 며칠 뒤 바뀐 정산을 다시 받지 않음
++export const WINDOW_DAYS = 2
+ export const INCREMENTAL_REWIND_MS = 5 * 60_000
+ /** 오프셋 채널(모의몰 O)의 겹침 — 한 장 100건 중 20건(api.md · T-21). 첫 응답과 끝 응답의 total이 이보다 많이 줄면 possible_gap */
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..48e31fc 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -482,5 +482,12 @@ async function applyVersions(tx, ctx, job, attempts, mode, ins) {
+   let stale = 0
+   for (const [id, list] of byId) {
+-    const d = decide(mode, curById.get(id) ?? null, list)
++    // 옛 꼴(R-103 b): 판을 견주지 않고 마지막에 받은 것을 지금 판으로(늦게 온 옛 응답 · 같은 판 다른 내용도 그대로 덮음)
++    /** @type {ReturnType<typeof decide>} */
++    const d = {
++      current: curById.get(id) ?? null,
++      take: list.at(-1) ?? null,
++      stale: 0,
++      conflicts: [],
++    }
+     stale += d.stale
+     for (const c of d.conflicts)

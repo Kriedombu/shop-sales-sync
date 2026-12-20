@@ -1,0 +1,16 @@
+diff --git a/lib/collect/http.mjs b/lib/collect/http.mjs
+index b7f3d24..6118001 100644
+--- a/lib/collect/http.mjs
++++ b/lib/collect/http.mjs
+@@ -97,9 +97,6 @@ export async function send(ctx, auth, make) {
+       if (!auth)
+         throw new CollectError("auth_invalid", { final: true, status: 401 })
+-      if (renewed) throw new CollectError("auth_expired", { status: 401 })
+-      renewed = true
+-      notes.push("auth_expired")
+-      token = await auth.renew(token)
+-      continue
++      // 옛 꼴(R-104 a): 토큰을 새로 받지 않고 그 작업을 실패로 — 토큰이 끝날 때마다 재시도 대기 · 끝내 실패
++      throw new CollectError("auth_expired", { status: 401 })
+     }
+     ctx.notes?.push(...notes)

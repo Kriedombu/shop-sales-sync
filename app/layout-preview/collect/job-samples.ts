@@ -45,6 +45,7 @@ const base: JobDetail = {
       deduped: 2,
       at: "2026-12-18T01:12:44.000Z",
       error: null,
+      notes: [],
     },
     {
       n: 2,
@@ -53,6 +54,8 @@ const base: JobDetail = {
       deduped: 2,
       at: "2026-12-18T01:12:47.000Z",
       error: null,
+      // 넘어간 오류의 사건 문장(F03 · D-038)
+      notes: ["http_5xx"],
     },
     {
       n: 3,
@@ -61,6 +64,7 @@ const base: JobDetail = {
       deduped: 0,
       at: "2026-12-18T01:20:41.000Z",
       error: "auth_invalid",
+      notes: [],
     },
   ],
   siblings: [
@@ -128,6 +132,7 @@ export function drawerSample(state: string | undefined): DrawerJob | null {
             Date.parse("2026-12-18T01:12:44Z") + i * 3000,
           ).toISOString(),
           error: i === 40 ? "auth_invalid" : null,
+          notes: [],
         })),
       })
     case "long":

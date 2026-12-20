@@ -1,0 +1,12 @@
+diff --git a/lib/collect/sources.mjs b/lib/collect/sources.mjs
+index 47ac9d1..1c01e98 100644
+--- a/lib/collect/sources.mjs
++++ b/lib/collect/sources.mjs
+@@ -571,5 +571,6 @@ const mallO = {
+       ? {
+           ...cur,
+-          offset: offset + 100 - OFFSET_OVERLAP,
++          // 옛 꼴(R-102 a): 겹치지 않고 다음 100건으로 — 앞에서 빠진 건만큼 다음 페이지의 앞 건을 놓침
++          offset: offset + 100,
+           first_total: firstTotal,
+         }

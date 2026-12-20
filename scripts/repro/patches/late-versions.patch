@@ -1,0 +1,18 @@
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..48e31fc 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -482,5 +482,12 @@ async function applyVersions(tx, ctx, job, attempts, mode, ins) {
+   let stale = 0
+   for (const [id, list] of byId) {
+-    const d = decide(mode, curById.get(id) ?? null, list)
++    // 옛 꼴(R-103 b): 판을 견주지 않고 마지막에 받은 것을 지금 판으로(늦게 온 옛 응답 · 같은 판 다른 내용도 그대로 덮음)
++    /** @type {ReturnType<typeof decide>} */
++    const d = {
++      current: curById.get(id) ?? null,
++      take: list.at(-1) ?? null,
++      stale: 0,
++      conflicts: [],
++    }
+     stale += d.stale
+     for (const c of d.conflicts)

@@ -1,0 +1,13 @@
+diff --git a/lib/collect/sources.mjs b/lib/collect/sources.mjs
+index 47ac9d1..a0679b4 100644
+--- a/lib/collect/sources.mjs
++++ b/lib/collect/sources.mjs
+@@ -577,6 +577,7 @@ const mallO = {
+         ? { from: addDays(rangeEnd, 1), to: cur.to, offset: 0 }
+         : null
++    // 옛 꼴(R-102 b): 첫 응답과 끝 응답의 total을 견주지 않음 — 겹침으로 못 막은 빠짐이 조용히 지나감
+     const gap =
+-      last && firstTotal - total > OFFSET_OVERLAP
++      false && firstTotal - total > OFFSET_OVERLAP
+         ? {
+             from: cur.from,

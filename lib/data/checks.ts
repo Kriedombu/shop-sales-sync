@@ -4,6 +4,9 @@
 // 「확인함」(누가 · 언제 — REQ-46 · 결정 8-1 ①): 판 충돌은 그 줄의 칸 · 빠졌을 수 있음은 그 작업의 칸(collect_job.acked_at)
 import { dateText, dateTimeText } from "kriedombu-ui"
 import type { Session } from "../auth/session-core"
+import { COPY } from "../../app/copy"
+
+const W = COPY.screens.collect.checks.what
 
 export const CHECKS_PAGE_SIZE = 20
 
@@ -64,30 +67,35 @@ export function checkRow(r: Raw): CheckRow {
       g.from && g.to ? `${dateText(g.from)} - ${dateText(g.to)} ` : ""
     const counts =
       g.first_total !== undefined && g.last_total !== undefined
-        ? `(처음 ${g.first_total.toLocaleString("ko-KR")}건 → 끝 ${g.last_total.toLocaleString("ko-KR")}건)`
+        ? W.counts(
+            g.first_total.toLocaleString("ko-KR"),
+            g.last_total.toLocaleString("ko-KR"),
+          )
         : ""
     return {
       id: `gap-${r.id}`,
       kind: "gap",
       where,
       externalId: null,
-      what: `${range}기간에 빠진 건이 있을 수 있습니다${counts}. 기간 다시 수집을 누르세요.`,
+      what: W.gap(range, counts),
       current: null,
       incoming: null,
       at: dateTimeText(r.at.toISOString()),
       acked,
     }
   }
-  const info =
+  const what =
     r.rule === "same_revised_at"
-      ? `같은 수정 시각(${r.revised_at ? dateTimeText(r.revised_at.toISOString()) : "—"})`
-      : `같은 수정 버전(${r.revision ?? "—"})`
+      ? W.sameRevisedAt(
+          r.revised_at ? dateTimeText(r.revised_at.toISOString()) : "—",
+        )
+      : W.sameRevision(String(r.revision ?? "—"))
   return {
     id: `conflict-${r.id}`,
     kind: "conflict",
     where,
     externalId: r.external_id,
-    what: `${info}인데 금액이 다릅니다`,
+    what,
     current: won(r.current_won),
     incoming: won(r.incoming_won),
     at: dateTimeText(r.at.toISOString()),

@@ -7,6 +7,7 @@
 import { dateTimeText } from "kriedombu-ui"
 import { kstDay, kstStart } from "../collect/time.mjs"
 import type { Session } from "../auth/session-core"
+import { IN_FLIGHT_MS } from "./jobs"
 
 export const RUNS_PAGE_SIZE = 20
 
@@ -27,6 +28,8 @@ export const RUN_STATES = [
   "partial",
   "fail",
   "cancelled",
+  "later",
+  "none",
 ] as const
 export type RunState = (typeof RUN_STATES)[number]
 
@@ -69,14 +72,16 @@ export type RunRow =
       fetched: number
       inserted: number
       deduped: number
+      /** 늦게 온 옛 판(원본에만 남기고 집계는 그대로 — F08) */
+      stale: number
       retries: number
       /** 끝났으면 받은 때부터 마지막 작업이 끝난 때까지, 도는 중이면 지금까지(ms) */
       tookMs: number
       state: RunState
       /** 기다리거나 받는 중인 작업 수(취소할 수 있는 것) */
       open: number
-      /** 서랍으로 열 대표 작업 — 가장 나쁜 상태(끝내 실패 > 재시도 대기 > 받는 중 > 기다림 > 취소 > 끝) */
-      jobId: string
+      /** 서랍으로 열 대표 작업 — 가장 나쁜 상태(끝내 실패 > 재시도 대기 > 받는 중 > 기다림 > 취소 > 끝) · 작업 0개면 null */
+      jobId: string | null
     }
   | {
       type: "action"
@@ -129,9 +134,12 @@ export function runSearch(f: Partial<RunFilter>) {
   return s ? `?${s}` : ""
 }
 
+// 작업 0개(겹친 예약 · 고른 곳이 모두 멈춤 — E01 · E33)는 「작업 없음」 · 예산이 끝나 내려놓은 작업은 「다음 실행 대기」(E04)
 const STATE_SQL = `CASE
+  WHEN jobs = 0 THEN 'none'
   WHEN active > 0 THEN 'running'
   WHEN waiting > 0 THEN 'wait'
+  WHEN later > 0 THEN 'later'
   WHEN failed = 0 AND cancelled = 0 THEN 'ok'
   WHEN done = 0 AND cancelled = 0 THEN 'fail'
   WHEN failed = 0 THEN 'cancelled'
@@ -143,8 +151,12 @@ WITH runs AS (
   SELECT t.id::text AS id, t.request_id, t.received_at AS at, t.kind::text AS trigger, o.display_name AS who,
     count(j.id)::int AS jobs,
     coalesce(sum(j.fetched), 0)::int AS fetched, coalesce(sum(j.inserted), 0)::int AS inserted,
-    coalesce(sum(j.deduped), 0)::int AS deduped, coalesce(sum(j.attempts), 0)::int AS retries,
-    count(*) FILTER (WHERE j.status IN ('queued', 'running'))::int AS active,
+    coalesce(sum(j.deduped), 0)::int AS deduped, coalesce(sum(j.stale), 0)::int AS stale,
+    coalesce(sum(j.attempts), 0)::int AS retries,
+    count(*) FILTER (WHERE j.status = 'running' OR (j.status = 'queued' AND j.started_at IS NULL
+      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000})))::int AS active,
+    count(*) FILTER (WHERE j.status = 'queued' AND NOT (j.started_at IS NULL
+      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000})))::int AS later,
     count(*) FILTER (WHERE j.status = 'retry_wait')::int AS waiting,
     count(*) FILTER (WHERE j.status = 'done')::int AS done,
     count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed,
@@ -153,19 +165,20 @@ WITH runs AS (
     (array_agg(j.id::text ORDER BY CASE j.status WHEN 'failed_final' THEN 0 WHEN 'retry_wait' THEN 1
       WHEN 'running' THEN 2 WHEN 'queued' THEN 3 WHEN 'cancelled' THEN 4 ELSE 5 END, j.id))[1] AS job_id
   FROM trigger_log t
-  JOIN collect_job j ON j.trigger_id = t.id
+  LEFT JOIN collect_job j ON j.trigger_id = t.id
   LEFT JOIN operator o ON o.id = t.operator_id
-  WHERE t.received_at >= coalesce($5::timestamptz, '-infinity') AND t.received_at < coalesce($6::timestamptz, 'infinity')
+  -- 다시 돌리기의 기록은 제 작업이 없고(원래 실행의 작업을 되살림) 사람 행동 줄로 보인다
+  WHERE t.kind <> 'rerun' AND t.received_at >= coalesce($5::timestamptz, '-infinity') AND t.received_at < coalesce($6::timestamptz, 'infinity')
   GROUP BY t.id, o.display_name
 ),
 x AS (
-  SELECT 'run' AS type, id, request_id, at, trigger, who, jobs, fetched, inserted, deduped, retries,
-    (extract(epoch FROM (CASE WHEN active + waiting > 0 THEN clock_timestamp() ELSE coalesce(finished_at, at) END) - at) * 1000)::bigint AS took_ms,
-    ${STATE_SQL} AS state, active + waiting AS open, job_id,
+  SELECT 'run' AS type, id, request_id, at, trigger, who, jobs, fetched, inserted, deduped, stale, retries,
+    (extract(epoch FROM (CASE WHEN active > 0 THEN clock_timestamp() ELSE coalesce(finished_at, at) END) - at) * 1000)::bigint AS took_ms,
+    ${STATE_SQL} AS state, active + waiting + later AS open, job_id,
     NULL::text AS kind, NULL::text AS target, NULL::jsonb AS detail
   FROM runs
   UNION ALL
-  SELECT 'action', a.id::text, a.request_id, a.occurred_at, 'action', o.display_name, 0, 0, 0, 0, 0, 0::bigint, NULL, 0,
+  SELECT 'action', a.id::text, a.request_id, a.occurred_at, 'action', o.display_name, 0, 0, 0, 0, 0, 0, 0::bigint, NULL, 0,
     NULL, a.kind, s.display_name || coalesce(' · ' || b.name, ''), a.detail
   FROM operator_action a
   JOIN operator o ON o.id = a.operator_id
@@ -191,6 +204,7 @@ type Raw = {
   fetched: number
   inserted: number
   deduped: number
+  stale: number
   retries: number
   took_ms: bigint | number
   state: RunState | null
@@ -222,11 +236,12 @@ function rowOf(r: Raw): RunRow {
     fetched: r.fetched,
     inserted: r.inserted,
     deduped: r.deduped,
+    stale: r.stale,
     retries: r.retries,
     tookMs: Math.max(0, Number(r.took_ms)),
     state: r.state as RunState,
     open: r.open,
-    jobId: r.job_id as string,
+    jobId: r.job_id,
   }
 }
 

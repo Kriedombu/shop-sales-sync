@@ -1,0 +1,54 @@
+diff --git a/lib/collect/http.mjs b/lib/collect/http.mjs
+index b7f3d24..a5096b7 100644
+--- a/lib/collect/http.mjs
++++ b/lib/collect/http.mjs
+@@ -96,10 +96,8 @@ export async function send(ctx, auth, make) {
+     if (r.status === 401) {
+       if (!auth)
+-        throw new CollectError("auth_invalid", { final: true, status: 401 })
+-      if (renewed) throw new CollectError("auth_expired", { status: 401 })
+-      renewed = true
+-      notes.push("auth_expired")
+-      token = await auth.renew(token)
+-      continue
++        // 옛 꼴(R-104 b): 연결 정보가 틀려도 다른 실패처럼 다시 해 봄
++        throw new CollectError("auth_invalid", { status: 401 })
++      // 옛 꼴(R-104 a): 토큰을 새로 받지 않고 그 작업을 실패로 — 토큰이 끝날 때마다 재시도 대기 · 끝내 실패
++      throw new CollectError("auth_expired", { status: 401 })
+     }
+     ctx.notes?.push(...notes)
+@@ -121,5 +119,5 @@ export async function tokenRequest(ctx, path, init) {
+ export function tokenReply(/** @type {Reply} */ r) {
+   if (r.status === 401 || r.status === 400)
+-    throw new CollectError("auth_invalid", { final: true, status: r.status })
++    throw new CollectError("auth_invalid", { status: r.status })
+   if (r.status !== 200 || !r.body || typeof r.body !== "object")
+     throw new CollectError("invalid_response", { status: r.status })
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..03d6f86 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -694,4 +694,6 @@ async function failedFinal(tx, ctx, job, errorType) {
+   await tx.$executeRaw`
+     UPDATE collect_job SET acked_at = NULL, acked_by = NULL WHERE id = ${job.id}::uuid`
++  // 옛 꼴(R-104 c): 끝내 실패를 적기만 — 알림 · 연속 실패 · 저절로 멈춤 없음
++  if (errorType) return
+   /** @type {{ failures: number, threshold: number, paused: boolean }[]} */
+   const acct = await tx.$queryRaw`
+diff --git a/lib/ops/sources.ts b/lib/ops/sources.ts
+index b6f4057..8c83787 100644
+--- a/lib/ops/sources.ts
++++ b/lib/ops/sources.ts
+@@ -211,4 +211,5 @@ export async function reconnectSource(
+           finished_at = NULL, lease_until = NULL, leased_by = NULL
+         WHERE account_id = ${accountId}::uuid AND status = 'failed_final' AND last_error_type = 'auth_invalid'
++          AND false -- 옛 꼴(R-104 d): 다시 연결은 자격만 저장 — 끝내 실패한 작업은 그대로(사람이 찾아 다시 돌려야 함)
+         RETURNING id::text, lease_no, 0 AS attempts`
+     for (const j of jobs)
+@@ -219,5 +220,5 @@ export async function reconnectSource(
+     // 잇단 끝내 실패로 저절로 멈춘 연결은 다시 연결이 그 원인을 고친 것 — 멈춤도 풀어 바로 이어 받음(J-32 ①).
+     // 사람이 멈춘 것(manual)은 그대로 둔다
+-    const resumed = a.paused_at !== null && a.pause_reason === "auto"
++    const resumed = false // 옛 꼴(R-104 d): 저절로 멈춘 것도 그대로
+     if (resumed)
+       await tx.$executeRaw`

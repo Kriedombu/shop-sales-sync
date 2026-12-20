@@ -52,12 +52,30 @@ export async function resetSettings(/** @type {string} */ url) {
   )
 }
 
-/** 수집 표(lib/db/tables.mjs COLLECT_TABLES) · 사고 스위치를 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
+/**
+ * 모의 서버 상태 가운데 시험 정리(resetQueue)가 비우는 표: 사고 스위치 · 모의 커서 · 바뀜(끼어든 건 · 빠진 건 · 고친 금액).
+ * 바뀜을 남기면 앞 시험 파일이 끼운 주문이 다음 파일의 「모의 서버 원래 데이터」와 견주는 시험을 틀리게 한다 —
+ * 파일 차례는 Vitest가 앞 실행 결과(실패 · 오래 걸림 먼저)로 정하므로 차례에 따라 빨강(2026-12-20 T-74 · 재현 기록)
+ */
+export const MOCK_RESET_TABLES = /** @type {const} */ ([
+  "mock_fault",
+  "mock_cursor",
+  "mock_change",
+])
+/** 비우지 않는 모의 표 — 자격(시드) · 발급한 토큰(앱이 가진 G 갱신 토큰과 맞아야 함) · 모의 수신함(시험은 제 수신함 키로만 읽음) */
+export const MOCK_KEEP_TABLES = /** @type {const} */ ([
+  "mock_account",
+  "mock_token",
+  "mock_inbox_key",
+  "mock_inbox",
+])
+
+/** 수집 표(lib/db/tables.mjs COLLECT_TABLES) · 멈춤 · 모의 서버의 사고 · 커서 · 바뀜을 비움(연결 정보 · 계정은 그대로 — G 갱신 토큰은 모의 서버와 맞아야 함) */
 export async function resetQueue(/** @type {string} */ url) {
-  await q(
-    url,
-    `${CLEAR_COLLECTED_SQL}; ${RESET_PAUSE_SQL}; DELETE FROM mock.fault; DELETE FROM mock.cursor`,
-  )
+  const mock = MOCK_RESET_TABLES.map(
+    (t) => `DELETE FROM mock.${t.replace(/^mock_/, "")}`,
+  ).join("; ")
+  await q(url, `${CLEAR_COLLECTED_SQL}; ${RESET_PAUSE_SQL}; ${mock}`)
 }
 
 /** 계정 ID @param {string} url @param {string} brand @param {string} source */

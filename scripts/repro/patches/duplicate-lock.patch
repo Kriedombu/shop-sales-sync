@@ -1,0 +1,12 @@
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..9415e13 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -415,5 +415,6 @@ export async function writeRows(tx, ctx, job, attempts, rows) {
+   const acct = await tx.$queryRaw`
+     SELECT s.revision_mode::text AS mode FROM source_account a JOIN source s ON s.code = a.source_code
+-    WHERE a.id = ${job.account_id}::uuid FOR UPDATE OF a`
++    WHERE a.id = ${job.account_id}::uuid`
++  // 옛 꼴(R-101 c): 계정 행 잠금 없음 — 같은 계정의 두 작업이 판 견주기를 동시에 함
+   const mode = acct[0].mode
+   const data = rows.map((r) => ({ ...r, hash: contentHash(r.body) }))

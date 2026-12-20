@@ -1,0 +1,12 @@
+diff --git a/lib/collect/run.mjs b/lib/collect/run.mjs
+index a5b6f2f..401e2b2 100644
+--- a/lib/collect/run.mjs
++++ b/lib/collect/run.mjs
+@@ -229,5 +229,6 @@ export async function fetchChecked(sc, adapter, cursor) {
+     const sig = page.ids.length ? signature(page.ids) : null
+     const dup =
+-      sig !== null && (sig === cursor.prev_sig || sig === cursor.first_sig)
++      // 옛 꼴(R-101 d · 순서 5 명세 F06의 첫 글): 바로 앞 페이지와만 견줌 — 첫 페이지를 다시 주면 넣고 커서를 넘김
++      sig !== null && sig === cursor.prev_sig
+     if (!dup) return page
+   }

@@ -233,6 +233,9 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
       const beforeA = await triggers(URL_A)
       await press(a, "지금 수집")
       await settled(URL_A, beforeA)
+      // 실행 목록의 「옛 판」 칸(F08 · D-038)
+      await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+      await seeText(a, "옛 판")
       // 한 번 나는 사고라 요청 안 재시도로 넘어가 모두 정상 — 그래도 사건 줄에는 모의몰 P의 http_5xx 하나
       const jobs = await jobsBySource(URL_A)
       expect(jobs.filter((j) => j.st !== "done")).toEqual([])
@@ -247,6 +250,8 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
         waitUntil: "networkidle0",
       })
       await seeText(a, "http_5xx")
+      // 넘어간 오류는 문장으로(F03 · D-038 — 기록만 있고 화면에 문장이 없던 꼴)
+      await seeText(a, "서버 오류를 다시 시도해 넘어갔습니다")
       // 켠 사고는 한 번 쓰였음(모의 서버 기록)
       expect(
         await q(
@@ -288,6 +293,12 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
         [acc.id],
       )
       expect(first).toMatchObject({ st: "retry_wait", attempts: 1 })
+      // 재시도 대기의 해결 안내는 「다시 돌리기」를 권하지 않음(REQ-36 · D-038)
+      await a.goto(`${srv.base}/collect?job=${first.id}`, {
+        waitUntil: "networkidle0",
+      })
+      await seeText(a, "곳의 서버가 응답하지 못했습니다")
+      await seeText(a, "저절로 다시 시도합니다")
       // 마지막 시도: 끝내 실패 → 알림 한 건 · 웹훅 한 번
       await lastTry()
       await sticky()
@@ -317,6 +328,7 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
       await a.goto(`${srv.base}/collect?job=${first.id}`, {
         waitUntil: "networkidle0",
       })
+      await seeText(a, "끝내 실패했으면 다시 돌리기를 누르세요")
       await press(a, "다시 돌리기")
       await seeText(a, "다시 돌리기를 시작했습니다")
       await until(

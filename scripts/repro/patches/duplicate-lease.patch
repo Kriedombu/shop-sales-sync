@@ -1,0 +1,14 @@
+diff --git a/lib/collect/queue.mjs b/lib/collect/queue.mjs
+index 9ea67f8..d8cfa52 100644
+--- a/lib/collect/queue.mjs
++++ b/lib/collect/queue.mjs
+@@ -262,7 +262,6 @@ export async function guarded(db, ctx, job, fn) {
+       const row = rows[0]
+       // 번호와 만료를 따로 본다 — 만료된 임대의 쓰기는 번호가 같아도, 아무도 가져가지 않았어도 거절
+-      if (!row || row.lease_no !== job.lease_no)
+-        throw new LeaseLost("stale_lease")
+-      if (!row.running || row.expired) throw new LeaseLost("lease_expired")
++      // 옛 꼴(R-101 b): 임대 번호 · 만료를 보지 않음 — 멈췄다 돌아온 옛 작업자도 씀
++      if (!row) throw new LeaseLost("stale_lease")
+       if (row.cancel) {
+         // 넣지 않고 끝냄 — 이미 넣은 페이지 · 커서는 그대로(취소 뒤 새 페이지 0건 · T-75)

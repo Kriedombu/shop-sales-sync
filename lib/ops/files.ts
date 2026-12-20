@@ -99,7 +99,7 @@ export function checkRows(
       if (v !== undefined && v !== null && v !== "")
         (f as Record<string, unknown>)[x] = v
     }
-    // 날짜 + 줄 키(없으면 날짜 + 줄 내용)로 — 같은 파일 안 같은 날 같은 키(같은 내용 줄 포함)는 두 번 넣지 않음(E36)
+    // 날짜 + 줄 키(없으면 날짜 + 줄 내용)로 — 같은 파일 안 같은 날 같은 키(같은 내용 줄 포함)는 두 번 넣지 않음(E37)
     const id = externalId(f)
     if (seen.has(id)) errors.push({ field: "key", code: "duplicate", row })
     else seen.set(id, row)

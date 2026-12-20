@@ -363,6 +363,8 @@ export const COPY = {
           products: "상품별",
         },
         item: (table: string, format: string) => `${table} ${format}`,
+        failed: "내보내지 못했습니다",
+        failedHelp: "기간(31일까지)과 파일 꼴을 확인하고 다시 시도하세요.",
         pngFailed: "그림을 만들지 못했습니다",
         pngFailedHelp: "잠시 뒤 다시 시도하거나 PDF로 내보내세요.",
       },
@@ -489,10 +491,14 @@ export const COPY = {
       alreadyRunning: "이미 수집 중입니다",
       running: (done: number, jobs: number) =>
         `수집 중 · 작업 ${jobs}개 중 ${done}개 끝`,
-      finished: (done: number, jobs: number, failed: number) =>
-        failed > 0
-          ? `작업 ${jobs}개 중 ${done}개 끝 · ${failed}개 끝내 실패`
-          : `작업 ${jobs}개 중 ${done}개 끝`,
+      finished: (done: number, jobs: number, failed: number, retry = 0) =>
+        [
+          `작업 ${jobs}개 중 ${done}개 끝`,
+          retry > 0 ? `${retry}개 재시도 대기` : null,
+          failed > 0 ? `${failed}개 끝내 실패` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       waiting: (n: number) =>
         `끝나지 않은 작업 ${n}개는 다음 실행에서 이어 받습니다.`,
       trigger: {
@@ -519,7 +525,7 @@ export const COPY = {
         "지금 수집 · 기간 다시 수집 · 처음부터 다시 받기 · 취소 · 다시 돌리기 · 확인함",
       failed: {
         title: (n: number, where: string) => `끝내 실패 ${n}건 — ${where}`,
-        auth: "인증이 여러 번 거절되어 멈췄습니다. 연결 화면에서 다시 연결한 뒤 다시 돌리세요.",
+        auth: "연결 정보가 거절되어 재시도하지 않고 멈췄습니다. 연결 관리에서 다시 연결하면 멈춘 곳부터 이어 받습니다.",
         other:
           "재시도를 다 쓰고 멈췄습니다. 작업 상세에서 까닭을 보고 다시 돌리세요. 확인함을 누르면 이 띠에서 빠집니다.",
       },
@@ -563,6 +569,7 @@ export const COPY = {
           fetched: "가져옴",
           inserted: "새로",
           deduped: "중복",
+          stale: "옛 판",
           retries: "재시도",
           took: "소요",
           state: "상태",
@@ -589,6 +596,8 @@ export const COPY = {
           partial: "일부만 성공",
           fail: "끝내 실패",
           cancelled: "취소됨",
+          later: "다음 실행 대기",
+          none: "작업 없음",
           action: "사람 행동",
         },
         by: (trigger: string, who: string) => `${trigger} — ${who}`,
@@ -700,6 +709,9 @@ export const COPY = {
         tooLong: "한 번에 92일까지 내려받을 수 있습니다",
         tooLongHelp: "기간을 줄이세요.",
         done: "수집 로그를 내려받았습니다",
+        failed: "내보내지 못했습니다",
+        failedHelp:
+          "기간과 꼴을 확인하고 다시 시도하세요. 로그인이 끝났으면 다시 로그인하세요.",
       },
       dialogError: {
         title: "보내지 못했습니다",
@@ -720,6 +732,17 @@ export const COPY = {
         errorHelp: "잠시 뒤 다시 시도하세요. 다른 칸은 그대로 볼 수 있습니다.",
         none: "—",
         unchecked: (n: number) => `확인 전 ${n}줄`,
+        /** 줄의 「무엇」 글(F10 · F11 · F12) — range는 「시작 - 끝 」(없으면 빈 글) · counts는 「(처음 N건 → 끝 N건)」(없으면 빈 글) */
+        what: {
+          gap: (range: string, counts: string) =>
+            `${range}기간에 빠진 건이 있을 수 있습니다${counts}. 기간 다시 수집을 누르세요.`,
+          counts: (first: string, last: string) =>
+            `(처음 ${first}건 → 끝 ${last}건)`,
+          sameRevision: (v: string) =>
+            `같은 수정 버전(${v})인데 금액이 다릅니다`,
+          sameRevisedAt: (t: string) =>
+            `같은 수정 시각(${t})인데 금액이 다릅니다`,
+        },
         notAcked: "확인 전",
         ack: "확인함",
         ackLabel: (where: string) => `${where} 줄 확인함`,
@@ -1090,18 +1113,42 @@ export const COPY = {
         auth_expired: {
           title: "토큰이 끝났습니다",
           help: "새 토큰을 받아 다시 시도합니다. 계속 실패하면 연결 관리에서 다시 연결하세요.",
+          wait: "새 토큰을 받아 저절로 다시 시도합니다. 따로 할 일은 없습니다.",
           link: "연결 관리로",
         },
         rate_limited: {
           title: "호출 제한에 걸렸습니다",
           help: "곳이 알려 준 시각 뒤에 저절로 다시 받습니다. 따로 할 일은 없습니다.",
+          wait: "곳이 알려 준 시각 뒤에 저절로 다시 받습니다. 따로 할 일은 없습니다.",
+        },
+        timeout: {
+          title: "곳의 응답이 늦었습니다",
+          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 곳의 상태를 확인한 뒤 다시 돌리기를 누르세요.",
+        },
+        network: {
+          title: "곳에 연결하지 못했습니다",
+          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 연결 관리에서 연결 확인을 누른 뒤 다시 돌리기를 누르세요.",
+          link: "연결 관리로",
+        },
+        budget_exhausted: {
+          title: "이번 실행 시간이 끝났습니다",
+          help: "멈춘 곳을 지켜 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
+          wait: "멈춘 곳을 지켜 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
+        },
+        db_unavailable: {
+          title: "DB에 닿지 못했습니다",
+          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 저장소가 돌아오면 다시 돌리기를 누르세요.",
+        },
+        internal_error: {
+          title: "처리 중 예상하지 못한 오류가 났습니다",
+          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 요청 ID를 복사해 운영 담당에게 알리세요.",
         },
         http_5xx: {
           title: "곳의 서버가 응답하지 못했습니다",
           help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 다시 돌리기를 누르세요.",
         },
         invalid_response: {
-          title: "곳이 알 수 없는 응답을 보냈습니다",
+          title: "응답 꼴이 달라 받지 못했습니다",
           help: "받은 줄은 넣지 않았습니다. 곳이 고쳐진 뒤 다시 돌리기를 누르세요.",
         },
         cursor_expired: {
@@ -1120,7 +1167,13 @@ export const COPY = {
           title: "작업이 멈췄습니다",
           help: "사건 줄에서 까닭을 보고 다시 돌리기를 누르세요.",
         },
-      } as Record<string, { title: string; help: string; link?: string }>,
+      } as Record<
+        string,
+        { title: string; help: string; wait?: string; link?: string }
+      >,
+      /** 재시도 대기 중인 작업의 안내 — 사람이 할 일이 없음(유형에 wait가 없을 때) */
+      fixWait:
+        "저절로 다시 시도합니다. 따로 할 일은 없고, 끝내 실패하면 여기에 고칠 것을 알려 드립니다.",
     },
     events: {
       title: "사건 줄",
@@ -1176,6 +1229,16 @@ export const COPY = {
         acked: "확인함",
         auto_paused: "저절로 멈춤",
         file_rows: "파일 줄",
+      } as Record<string, string>,
+      /** 페이지 사건에 남긴 표시(notes) → 사건 문장(예외 명세 F01 · F02 · F03 · F04 · F05 · E18 화면 칸) */
+      notes: {
+        auth_expired: "인증을 갱신했습니다",
+        rate_limited: "호출 제한으로 기다렸다 받았습니다",
+        http_5xx: "서버 오류를 다시 시도해 넘어갔습니다",
+        timeout: "응답이 늦어 다시 시도해 넘어갔습니다",
+        network: "연결 오류를 다시 시도해 넘어갔습니다",
+        partial_range: "일부 구간만 받아 나머지를 이어 받습니다",
+        cursor_expired: "커서가 만료되어 처음부터 받습니다",
       } as Record<string, string>,
       typeTone: {
         failed_final: "danger",

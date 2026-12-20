@@ -49,6 +49,8 @@ export type JobDetail = {
     deduped: number
     at: string
     error: string | null
+    /** 이 페이지에서 넘어간 일(인증 갱신 · 일부 구간 · 커서 만료 · 요청 안 재시도 등) */
+    notes: string[]
   }[]
   /** 같은 실행의 작업(곳 · 브랜드 · 상태) — 서랍에서 옮겨 보기 */
   siblings: { id: string; where: string; status: JobStatus }[]
@@ -142,10 +144,12 @@ export async function getJobDetail(
       fetched: number | null
       inserted: number | null
       deduped: number | null
+      notes: string[] | null
     }[]
   >(
     `SELECT type::text, occurred_at AS at, error_type AS err,
-       (detail->>'fetched')::int AS fetched, (detail->>'inserted')::int AS inserted, (detail->>'deduped')::int AS deduped
+       (detail->>'fetched')::int AS fetched, (detail->>'inserted')::int AS inserted, (detail->>'deduped')::int AS deduped,
+       detail->'notes' AS notes
      FROM job_event WHERE job_id = $1::uuid AND type IN ('page_done', 'retry_scheduled', 'failed_final')
      ORDER BY occurred_at, id`,
     id,
@@ -204,6 +208,7 @@ export async function getJobDetail(
             deduped: p.deduped ?? 0,
             at: p.at.toISOString(),
             error: null,
+            notes: Array.isArray(p.notes) ? p.notes : [],
           }
         : {
             n: n + 1,
@@ -212,6 +217,7 @@ export async function getJobDetail(
             deduped: 0,
             at: p.at.toISOString(),
             error: p.err ?? p.type,
+            notes: [],
           },
     ),
     siblings: siblings.map((x) => ({

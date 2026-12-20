@@ -31,6 +31,37 @@ export function download(href: string, name = "") {
   a.remove()
 }
 
+/** Content-Disposition의 파일 이름(filename*=UTF-8'' 먼저) */
+export function fileNameOf(header: string | null) {
+  if (!header) return ""
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim())
+    } catch {
+      return ""
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? ""
+}
+
+/**
+ * 서버가 만드는 표 파일 내려받기(E31): 응답을 받아 본 뒤 저장 — 요청이 틀려(400) · 로그인이 끝나(401) · 서버가 못 만들면
+ * 거짓을 돌려줘 화면이 「내보내지 못했습니다」를 보인다(<a download>는 실패해도 화면이 알 수 없음)
+ */
+export async function downloadChecked(href: string): Promise<boolean> {
+  try {
+    const r = await fetch(href, { credentials: "same-origin" })
+    if (!r.ok) return false
+    const url = URL.createObjectURL(await r.blob())
+    download(url, fileNameOf(r.headers.get("content-disposition")))
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const solid = (c: string) =>
   c && c !== "transparent" && c !== "rgba(0, 0, 0, 0)"
 

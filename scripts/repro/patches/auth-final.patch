@@ -1,0 +1,19 @@
+diff --git a/lib/collect/http.mjs b/lib/collect/http.mjs
+index b7f3d24..3ca8bf2 100644
+--- a/lib/collect/http.mjs
++++ b/lib/collect/http.mjs
+@@ -96,5 +96,6 @@ export async function send(ctx, auth, make) {
+     if (r.status === 401) {
+       if (!auth)
+-        throw new CollectError("auth_invalid", { final: true, status: 401 })
++        // 옛 꼴(R-104 b): 연결 정보가 틀려도 다른 실패처럼 다시 해 봄
++        throw new CollectError("auth_invalid", { status: 401 })
+       if (renewed) throw new CollectError("auth_expired", { status: 401 })
+       renewed = true
+@@ -121,5 +122,5 @@ export async function tokenRequest(ctx, path, init) {
+ export function tokenReply(/** @type {Reply} */ r) {
+   if (r.status === 401 || r.status === 400)
+-    throw new CollectError("auth_invalid", { final: true, status: r.status })
++    throw new CollectError("auth_invalid", { status: r.status })
+   if (r.status !== 200 || !r.body || typeof r.body !== "object")
+     throw new CollectError("invalid_response", { status: r.status })
