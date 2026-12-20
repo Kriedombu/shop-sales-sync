@@ -237,3 +237,55 @@ describe("겹쳐 받기 꼴 (먼저 순서 6)", () => {
       expect(resumeCursor(ADAPTERS[s], saved), s).toBe(saved)
   })
 })
+
+// 설정 값이 실제로 쓰이는지(먼저 순서 11 · 재현 R-070 — README가 인용하는 값 둘이 코드에서 쓰이지 않던 일)
+// Next의 maxDuration은 정적 숫자여야 해서 상수를 불러올 수 없다 → 숫자가 RUN_LIMIT_SEC와 같은지 본다
+describe("수집 설정 값", () => {
+  const ROOT = join(import.meta.dirname, "../..")
+  /** @returns {string[]} */
+  const files = (/** @type {string} */ dir) =>
+    readdirSync(join(ROOT, dir), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.(ts|tsx|mjs)$/.test(f))
+      .map((f) => join(dir, f))
+  const code = [...files("app"), ...files("lib"), "proxy.ts"]
+    .filter(
+      (f) => !f.startsWith("app/design") && !f.startsWith("app/layout-preview"),
+    )
+    .map((f) => ({ f, src: strip(readFileSync(join(ROOT, f), "utf8")) }))
+
+  it("config.mjs의 내보낸 값은 모두 다른 곳에서 쓰임(RUN_LIMIT_SEC는 아래 maxDuration 견줌으로)", async () => {
+    const cfg = await import("../../lib/collect/config.mjs")
+    const unused = Object.keys(cfg).filter(
+      (k) =>
+        k !== "RUN_LIMIT_SEC" &&
+        !code.some(
+          (x) =>
+            x.f !== join("lib", "collect", "config.mjs") &&
+            new RegExp(`\\b${k}\\b`).test(x.src),
+        ),
+    )
+    expect(unused).toEqual([])
+  })
+
+  it("함수 한도 maxDuration 숫자 = RUN_LIMIT_SEC", async () => {
+    const { RUN_LIMIT_SEC } = await import("../../lib/collect/config.mjs")
+    const found = code.flatMap(({ f, src }) =>
+      [...src.matchAll(/export const maxDuration = (\d+)/g)].map((m) => ({
+        f,
+        n: Number(m[1]),
+      })),
+    )
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.filter((x) => x.n !== RUN_LIMIT_SEC)).toEqual([])
+  })
+
+  it("견본: 쓰이지 않는 이름 · 다른 숫자를 잡음", () => {
+    const src = "export const maxDuration = 60\nconst A = 1"
+    expect(
+      [...src.matchAll(/export const maxDuration = (\d+)/g)].map((m) =>
+        Number(m[1]),
+      ),
+    ).toEqual([60])
+    expect(new RegExp("\\bNOT_USED\\b").test(src)).toBe(false)
+  })
+})

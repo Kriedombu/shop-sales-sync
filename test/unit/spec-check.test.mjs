@@ -159,7 +159,9 @@ describe("모의 서버 계약 대조", () => {
     const p = checkMock(api, g)
     expect(p).toContain("api.md 사고 손잡이 F02: 횟수 「3번」 ≠ 「2번」")
     expect(p).toContain("api.md 사고 손잡이 F09: 곳 P ≠ P·C")
-    expect(p).toContain("api.md 사고 손잡이 F10: 매개변수 many ≠ 없음")
+    expect(p).toContain(
+      "api.md 사고 손잡이 F10: 매개변수 many,edge,over ≠ 없음",
+    )
   })
 
   it("문서에서 곳 · 사고 줄이 빠지면 걸림", () => {

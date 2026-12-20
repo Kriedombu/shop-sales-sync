@@ -283,6 +283,27 @@ describe("V9 · V10 모의몰 O 경계 밀림 — 빠짐 (F10 · T-21)", () => {
     expect(gap[0].detail).toHaveProperty("from")
     expect(gap[0].detail).toHaveProperty("to")
   })
+  // 경계(README 「겹쳐 받는 범위 밖」 — 시험한 범위만 「누락 0」이라 씀): 겹침과 같은 20건은 막고 21건은 1건이 빠짐.
+  // 앞 시험들이 받은 날과 겹치지 않는 기간을 써서 따라잡기가 이번에 빠진 건만 센다
+  it("20건(edge · 겹침과 같은 수): 빠짐 0 · 「빠졌을 수 있음」 없음", async () => {
+    const win = windowAgo(24, 15)
+    await fault("mall-o", "shift_remove", "edge")
+    const j = await collect("mall-o", "manual", win)
+    expect(j.pages_done).toBeGreaterThan(1)
+    expect((await events(j.id)).some((e) => e.type === "possible_gap")).toBe(
+      false,
+    )
+    expect(await catchUp("mall-o", win)).toBe(0)
+  })
+  it("21건(over · 겹침보다 1건 많음): 1건이 빠짐 · 「빠졌을 수 있음」(total 21 줆) · 따라잡기가 1건을 받음", async () => {
+    const win = windowAgo(34, 25)
+    await fault("mall-o", "shift_remove", "over")
+    const j = await collect("mall-o", "manual", win)
+    const gap = (await events(j.id)).filter((e) => e.type === "possible_gap")
+    expect(gap).toHaveLength(1)
+    expect(gap[0].detail.first_total - gap[0].detail.last_total).toBe(21)
+    expect(await catchUp("mall-o", win)).toBe(1)
+  })
 })
 
 describe("V11 모의몰 P 경계 밀림 — 끼어듦 (F09)", () => {

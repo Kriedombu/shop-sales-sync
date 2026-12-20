@@ -1,0 +1,19 @@
+# vercel deploy가 올리지 않는 것(먼저 순서 11 · 결정 D-041) — 앱 빌드에 필요 없는 것 · 비밀 · 로컬 산출물
+# 앱(app · lib · prisma · proxy.ts)은 scripts · test를 불러 쓰지 않는다
+.env*
+!.env.example
+.artifact
+.claude
+.githooks
+.github
+.next
+.shots
+.test-tmp
+docs
+scripts
+test
+node_modules
+tsconfig.tsbuildinfo
+vitest.config.mjs
+vitest.sql.config.mjs
+compose.yaml

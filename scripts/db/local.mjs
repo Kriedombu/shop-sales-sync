@@ -103,6 +103,23 @@ export const TEST_TARGETS = [
   { tenant: "b", db: "sss_test_b", role: "sss_test_b_app" },
 ]
 
+/**
+ * next dev에 넘길 환경 — 앱 출처 · 같은 앱의 모의 서버 주소(결정 D-012) · 모의 관리 키(실행마다 무작위 — 사고 스위치 화면이 씀).
+ * 이미 주어진 값(셸 환경)은 그대로 둔다. 예약 비밀(CRON_SECRET)은 넣지 않는다 — 로컬에서는 「지금 수집」으로 돌린다(재현 R-070)
+ * @param {Record<string, string | undefined>} base @param {Record<string, string>} db @param {string} port
+ * @returns {Record<string, string | undefined>}
+ */
+export function devEnv(base, db, port) {
+  const origin = `http://localhost:${port}`
+  return {
+    ...base,
+    ...db,
+    APP_ORIGIN: origin,
+    MOCK_BASE_URL: base.MOCK_BASE_URL ?? origin,
+    MOCK_ADMIN_KEY: base.MOCK_ADMIN_KEY ?? randomBytes(24).toString("hex"),
+  }
+}
+
 // pnpm dev:local — 개발 DB를 준비하고(이어 쓰기) 그 연결로 next dev를 띄운다. 비밀번호는 이 실행에서만 쓴다
 async function main() {
   const env = await prepareLocal({
@@ -119,7 +136,7 @@ async function main() {
     {
       cwd: ROOT,
       stdio: "inherit",
-      env: { ...process.env, ...env, APP_ORIGIN: `http://localhost:${port}` },
+      env: /** @type {NodeJS.ProcessEnv} */ (devEnv(process.env, env, port)),
     },
   )
   child.on("exit", (code) => process.exit(code ?? 0))
