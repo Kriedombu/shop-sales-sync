@@ -94,7 +94,14 @@ fi
 
 STATUS=0
 [ "$FAILED" -gt 0 ] && STATUS=1
-say "판정: $([ "$STATUS" = 0 ] && echo 통과 || echo "실패 $FAILED단계") · 모두 $(($(date +%s) - T0))초 · 자세히 $LOG"
+VERDICT="판정: $([ "$STATUS" = 0 ] && echo 통과 || echo "실패 $FAILED단계") · 모두 $(($(date +%s) - T0))초"
+echo "$VERDICT"
+# 판정을 맨 위로 — Discord 알림은 요약 파일 앞 1,500자만 붙이므로 실패가 길어도 판정이 보이게
+{
+  echo "$VERDICT"
+  cat "$OUT"
+  echo "자세히 $LOG"
+} > "$OUT.new" && mv "$OUT.new" "$OUT"
 echo "결과 파일: $OUT"
 NOTIFY="$HOME/.claude/hooks/notify-done.sh"
 [ -x "$NOTIFY" ] && "$NOTIFY" "verify:$MODE" "$OUT"
