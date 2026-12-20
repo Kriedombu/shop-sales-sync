@@ -32,7 +32,7 @@
 | `pnpm repro:duplicate` · `repro:missing` · `repro:late-amount` · `repro:auth-stop`                  | 사고 하나만                                                                                                                                    |
 | `pnpm demo:lock-race` · `demo:crash-after-commit` · `demo:shift` · `demo:recollect` · `demo:totals` | 잠금 경쟁 · commit 직후 죽음 · 경계 밀림 · 기간 다시 수집 · 집계 견줌을 사람이 결과 파일로 확인(`scripts/demo-run.sh`)                         |
 | `pnpm sql:plans`                                                                                    | 아래 「지표 SQL과 실행 계획」 절을 다시 만듭니다([D-040](docs/decisions.md))                                                                   |
-| `pnpm deploy:env` · `pnpm check:deploy before` · `after` · `cron`                                   | 운영 환경 변수 넣기 · 배포 앞뒤 확인(아래 「배포와 배포 뒤 확인」 · [D-041](docs/decisions.md))                                                |
+| `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before` · `after` · `cron`              | 운영 환경 변수 넣기 · 배포 앞뒤 확인(아래 「배포와 배포 뒤 확인」 · [D-041](docs/decisions.md))                                                |
 
 ## 배포와 배포 뒤 확인
 
@@ -40,10 +40,10 @@
 
 1. `pnpm deploy:env` — 레포 밖 비밀 파일의 연결 값과, 실행마다 무작위로 만든 예약 비밀 · 모의 관리 키를 Vercel 운영 환경 변수로 넣습니다. 값은 화면 · 결과 파일에 찍지 않습니다
 2. `pnpm check:deploy before` — 배포 바로 앞에 고객사 DB마다 지문(표 열둘의 줄 수 · 줄 해시)을 남깁니다
-3. 배포
+3. `pnpm deploy:prod` — 함수 지역(`vercel.json` `regions`)이 고객사 DB 지역과 같은지 먼저 보고, 같을 때만 작업 트리를 `vercel deploy --prod`로 올립니다(`.vercelignore`가 비밀 파일 · 문서 · 시험을 뺌). 첫 배포에서 함수가 기본 지역(미국 동부)에 떠 DB 왕복으로 통합 매출이 연결 기다림 초과를 낸 뒤 더한 검사입니다([R-073](docs/repro-log.md))
 4. `pnpm check:deploy after` — 공개 주소에서 확인합니다
-   - D1 DB 연결과 조회: 고객사마다 로그인하고, DB에서 고른 최근 작업 ID가 화면에 보이는지
-   - D2 주요 시나리오: 통합 매출 · 거르기 · 수집 로그 · 작업 상세 · 사고 스위치 · 연결 · 알림 · 설정 셋을 실제 Chrome으로 열어 콘솔 오류 · 페이지 오류 · 5xx가 0인지 · 로그아웃한 세션이 거절되는지
+   - D1 DB 연결과 조회: 고객사마다 로그인하고, DB에서 고른 최근 작업의 상세가 화면에 보이는지(「찾을 수 없음」 · 「불러오지 못했습니다」가 아닌지 — 작업 ID는 주소에서 그대로 페이지 데이터에 실리므로 ID 글자로는 가르지 않음)
+   - D2 주요 시나리오: 통합 매출 · 거르기 · 수집 로그 · 작업 상세 · 사고 스위치 · 연결 · 알림 · 설정 셋을 실제 Chrome으로 열어 콘솔 오류 · 페이지 오류 · 5xx가 0인지 · 로그아웃한 세션이 거절되는지(같은 화면 목록을 로컬 빌드에서도 `test/e2e/console-clean.test.mjs`가 엶)
    - D3 정상과 예외 응답: 세션 없음 → 로그인으로 · 없는 주소 404 · 틀린 내보내기 400 · 디자인 견본 주소가 운영에서 404
    - D4 서버 로그와 브라우저 콘솔: 확인하는 동안 운영 런타임 로그의 오류 · 치명 줄이 0인지
    - D5 배포 전후 데이터: 지문이 같은지(예약 시각 06 · 18시 ± 59분은 피함)

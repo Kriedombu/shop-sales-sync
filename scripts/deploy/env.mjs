@@ -8,10 +8,21 @@ import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { join } from "node:path"
 import { readTenants } from "../../lib/db/tenants.mjs"
+import { readVercelJson, regionCheck } from "./region.mjs"
 import { PROD_URL } from "./target.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 const tenants = readTenants(process.env)
+
+// 함수 지역 = DB 지역이 아니면 넣지 않는다(scripts/deploy/region.mjs · R-073 — 2026-12-21 iad1 ↔ DB 왕복으로 P2024)
+const region = regionCheck(tenants, readVercelJson(ROOT))
+for (const l of region.lines) console.log(l)
+if (!region.ok) {
+  console.log(
+    "판정: 실패 — 함수 지역 · DB 지역이 어긋남(환경 변수를 넣지 않음)",
+  )
+  process.exit(1)
+}
 
 /** @type {{ name: string, value: string, secret: boolean }[]} */
 const vars = [

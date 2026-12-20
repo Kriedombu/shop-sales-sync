@@ -10,6 +10,7 @@ import { join } from "node:path"
 import pg from "pg"
 import puppeteer from "puppeteer"
 import { readTenants } from "../../lib/db/tenants.mjs"
+import { LOAD_ERROR, jobPage, mainPages, runtimeLogs } from "./judge.mjs"
 import { PROJECT, PROD_URL } from "./target.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -116,7 +117,6 @@ const toLogin = (/** @type {Response} */ r) =>
   r.status >= 300 &&
   r.status < 400 &&
   (r.headers.get("location") ?? "").includes("/login")
-const LOAD_ERROR = /불러오지 못했습니다/
 
 async function httpChecks() {
   /** @type {Record<string, string>} */
@@ -149,14 +149,13 @@ async function httpChecks() {
       home.status === 200 && !LOAD_ERROR.test(html),
       `상태 ${home.status}${LOAD_ERROR.test(html) ? " · 「불러오지 못했습니다」 있음" : ""}`,
     )
+    // 작업 ID는 주소에서 그대로 페이지 데이터에 실리므로 ID 글자가 아니라 화면 글로 가른다(judge.mjs)
     const job = await get(`/collect/jobs/${lastJob[t.id]}`, l.cookie)
-    const jobHtml = await job.text()
+    const shown = jobPage(await job.text())
     check(
       `D1 ${t.id} 최근 작업(DB에서 고른 ID)이 화면에`,
-      job.status === 200 &&
-        lastJob[t.id] !== "" &&
-        jobHtml.includes(lastJob[t.id]),
-      `상태 ${job.status} · 작업 ${lastJob[t.id] ? "있음" : "DB에 없음"}`,
+      job.status === 200 && lastJob[t.id] !== "" && shown === "shown",
+      `상태 ${job.status} · ${lastJob[t.id] ? `화면 ${shown}` : "DB에 작업 없음"}`,
     )
   }
 
@@ -165,11 +164,11 @@ async function httpChecks() {
   const [ta, tb] = tenants
   if (ta && tb) {
     const other = await get(`/collect/jobs/${lastJob[tb.id]}`, cookies[ta.id])
-    const otherHtml = await other.text()
+    const seen = jobPage(await other.text())
     check(
       `D6 ${ta.id} 세션으로 ${tb.id}의 작업`,
-      !otherHtml.includes(lastJob[tb.id]),
-      `상태 ${other.status} · 작업 ID ${otherHtml.includes(lastJob[tb.id]) ? "보임(틀림)" : "안 보임"}`,
+      lastJob[tb.id] !== "" && seen === "notFound",
+      `상태 ${other.status} · 화면 ${seen}${seen === "notFound" ? "(찾을 수 없음)" : "(틀림)"}`,
     )
     const s = cookies[ta.id]
     const swapped = await get("/", `${tb.id}.${s.slice(s.indexOf(".") + 1)}`)
@@ -254,18 +253,7 @@ async function httpChecks() {
 
   // D2 주요 시나리오 + D4 브라우저 콘솔 — 실제 Chrome으로 쪽마다 열고 콘솔 오류 · 페이지 오류 · 5xx 응답을 셈
   say("\nD2 주요 시나리오 · D4 브라우저 콘솔")
-  const pages = [
-    "/",
-    "/?compare=prev&brand=b1",
-    "/collect",
-    `/collect/jobs/${lastJob[tenants[0].id]}`,
-    "/collect/faults",
-    "/connections",
-    "/notifications",
-    "/settings/costs",
-    "/settings/members",
-    "/settings/notify",
-  ]
+  const pages = mainPages(lastJob[tenants[0].id])
   const browser = await puppeteer.launch({ headless: true })
   try {
     const page = await browser.newPage()
@@ -346,11 +334,13 @@ function serverLogs(/** @type {string} */ since) {
     check("D4 서버 로그 읽기", false, `vercel logs 종료 코드 ${r.status}`)
     return
   }
-  const lines = r.stdout
-    .split("\n")
-    .filter((l) => l.trim().startsWith("{"))
-    .map((l) => JSON.parse(l))
-    .filter((x) => x.message !== undefined)
+  // 한 줄은 {"type":"log","data":{…}} — 모르는 꼴이 섞이면 읽지 못한 것으로 실패(judge.mjs · R-073)
+  const { records: lines, unknown } = runtimeLogs(r.stdout)
+  check(
+    "D4 서버 로그 읽기",
+    unknown === 0,
+    unknown === 0 ? "꼴 맞음" : `모르는 꼴 ${unknown}줄`,
+  )
   check(
     "D4 서버 로그 오류 · 치명 줄",
     lines.length === 0,

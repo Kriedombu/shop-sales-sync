@@ -36,6 +36,7 @@
     "repro:all": "bash scripts/repro/run.sh all",
     "sql:plans": "bash scripts/sql/plans.sh",
     "deploy:env": "bash scripts/deploy/run.sh env",
+    "deploy:prod": "bash scripts/deploy/run.sh prod",
     "check:deploy": "bash scripts/deploy/run.sh check",
     "hooks:install": "git config core.hooksPath .githooks",
     "db:up": "docker compose -p shop-sales-sync up -d --wait",
