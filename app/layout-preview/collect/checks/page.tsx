@@ -3,80 +3,9 @@
 // 주소 /layout-preview/collect/checks?state= 기본(없음) · empty · loading · error · many · long — 실제 데이터 화면은 test/e2e/checks-screen.test.mjs가 찍는다
 import { dateTimeText } from "kriedombu-ui"
 import { checkRow, type ChecksPage } from "@/lib/data/checks"
+import { BASE, conflict, gap } from "../check-samples"
 import { CollectView } from "@/app/(app)/collect/collect-view"
 import Loading from "@/app/(app)/collect/loading"
-
-const AT = (min: number) =>
-  new Date(Date.parse("2026-12-18T23:15:00Z") - min * 60000)
-
-type Raw = Parameters<typeof checkRow>[0]
-const conflict = (
-  id: number,
-  o: Partial<Raw> & { source: string; brand: string; external_id: string },
-): Raw => ({
-  kind: "conflict",
-  id: String(id),
-  at: AT(id * 7),
-  rule: "same_revision",
-  current_won: "48900",
-  incoming_won: "52300",
-  revision: 2,
-  revised_at: null,
-  gap: null,
-  acked_at: null,
-  acked_by: null,
-  ...o,
-})
-const gap = (id: number, source: string, brand: string): Raw => ({
-  kind: "gap",
-  id: String(id),
-  at: AT(id * 7),
-  source,
-  brand,
-  external_id: null,
-  rule: null,
-  current_won: null,
-  incoming_won: null,
-  revision: null,
-  revised_at: null,
-  gap: {
-    from: "2026-12-09",
-    to: "2026-12-17",
-    first_total: 412,
-    last_total: 382,
-  },
-  acked_at: null,
-  acked_by: null,
-})
-
-const BASE: Raw[] = [
-  conflict(1, {
-    source: "모의몰 P",
-    brand: "브랜드 A1",
-    external_id: "261216-0012",
-  }),
-  gap(2, "모의몰 O", "브랜드 A2"),
-  conflict(3, {
-    source: "모의몰 C",
-    brand: "브랜드 A1",
-    external_id: "70412",
-    rule: "same_revised_at",
-    revision: null,
-    revised_at: new Date("2026-12-17T02:14:09Z"),
-    current_won: "129000",
-    incoming_won: "119000",
-  }),
-  conflict(4, {
-    source: "매체 M",
-    brand: "브랜드 A2",
-    external_id: "2026-12-15|M1-08",
-    current_won: "432600",
-    incoming_won: "495500",
-    revision: 3,
-    acked_at: new Date("2026-12-18T23:40:00Z"),
-    acked_by: "김운영",
-  }),
-]
 
 const LONG_BRAND =
   "브랜드 A1(고객사 A 온라인 사업부 · 자사몰 외 위탁 판매 채널 묶음)"

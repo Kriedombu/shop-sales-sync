@@ -3,20 +3,26 @@
 // 판 충돌 줄: 곳 · 외부 ID · 판 정보 · 지금 판과 새 판의 금액 · 알아챈 시각 / 빠졌을 수 있음 줄: 기간 · 첫 · 끝 건수
 // 상태: 빈(확인할 것 없음) · 로딩(loading.tsx) · 오류(이 칸만 다시 시도) · 많음(한 쪽 20줄 · 쪽 넘김) · 긴 문자열(말줄임 + 툴팁)
 // 확인함(REQ-46 · 결정 8-1 ①): 줄마다 「확인함」 단추 → 누가 · 언제. 조회자는 「확인 전」 글만(바꾸는 동작 없음)
+// 좁은 폭(부모 900 아래 — 768 · 360): 일곱 칸 표가 칸 안에서 420px 밀려 새 판 · 확인이 가려지므로 줄마다 카드(목록)로
+// (D-020 다시 견주기 권고안 ① · 수기 입력 화면과 같은 useWidth 꼴 · kui 표의 카드 전환은 부모 400 고정 — 협업 요청 K-10)
 import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import {
   Alert,
   Button,
   CellText,
   DataTable,
+  DetailList,
   EmptyState,
   ErrorState,
+  List,
+  ListRow,
   Pagination,
   SectionHead,
   Skeleton,
   SkeletonGroup,
   Stack,
+  useWidth,
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
@@ -86,6 +92,9 @@ export function ChecksBlock({
   unchecked: number
 }) {
   const router = useRouter()
+  const box = useRef<HTMLDivElement>(null)
+  const width = useWidth(box)
+  const narrow = width > 0 && width < CHECKS_MIN_WIDTH
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [, start] = useTransition()
@@ -156,13 +165,44 @@ export function ChecksBlock({
       {failed ? (
         <Alert live="status" tone="danger" title={C.ackFailed} />
       ) : null}
-      <DataTable
-        label={C.label}
-        variant="flush"
-        columns={[...CHECK_COLS, ackCol]}
-        rows={checks.rows}
-        minWidth={CHECKS_MIN_WIDTH}
-      />
+      <div ref={box}>
+        {narrow ? (
+          <List label={C.label} variant="flush">
+            {checks.rows.map((r) => (
+              <ListRow
+                key={r.id}
+                title={r.where}
+                description={
+                  <Stack gap="item">
+                    <span>{r.what}</span>
+                    <DetailList
+                      variant="bare"
+                      items={[
+                        ...CHECK_COLS.filter(
+                          (c) => c.id !== "where" && c.id !== "what",
+                        ),
+                        ackCol,
+                      ].map((c) => ({
+                        key: c.id,
+                        label: c.label,
+                        value: c.cell(r),
+                      }))}
+                    />
+                  </Stack>
+                }
+              />
+            ))}
+          </List>
+        ) : (
+          <DataTable
+            label={C.label}
+            variant="flush"
+            columns={[...CHECK_COLS, ackCol]}
+            rows={checks.rows}
+            minWidth={CHECKS_MIN_WIDTH}
+          />
+        )}
+      </div>
       <Pagination
         page={checks.page}
         size={20}

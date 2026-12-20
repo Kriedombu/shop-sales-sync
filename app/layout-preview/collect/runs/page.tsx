@@ -1,12 +1,14 @@
 // SC-3 수집 로그 실행 목록의 상태 견본(먼저 순서 8 · 8-D · 그림 판정용) — LAYOUT_PREVIEW=1일 때만 열린다.
 // 실제 화면(app/(app)/collect)과 같은 부품(CollectView · RunsBlock · loading.tsx)에 견본 데이터를 넣는다.
 // 주소 /layout-preview/collect/runs?state= 기본(없음 — 끝내 실패 · 멈춘 연결 띠 · 사람 행동 줄 포함) · empty · loading · error ·
-// many · long · forbidden(조회자). 창(기간 다시 수집 · 처음부터 · 취소 · 내려받기)은 실제 화면에서 눌러 연다(e2e)
+// many · long · forbidden(조회자) · full(SC-3 전체 — 실행 목록 + 「확인 필요」 견본 줄 · D-020 다시 견주기 `pnpm d020:shots`). 창(기간 다시 수집 · 처음부터 · 취소 · 내려받기)은 실제 화면에서 눌러 연다(e2e)
 // 작업 상세 서랍(SC-4)은 &job= fail(기본 견본) · empty · running · many · long · acked · notfound · error — 조회자는 state=forbidden과 함께
 import { dateTimeText } from "kriedombu-ui"
 import { CollectView, type RunView } from "@/app/(app)/collect/collect-view"
 import Loading from "@/app/(app)/collect/loading"
 import type { CollectAlerts, HourBar, RunFilter } from "@/lib/data/runs"
+import { checkRow } from "@/lib/data/checks"
+import { BASE as CHECKS } from "../check-samples"
 import { drawerSample } from "../job-samples"
 
 const AT = (min: number) =>
@@ -158,7 +160,11 @@ export default async function RunsPreview({
               }
       }
       hours={state === "error" ? { error: true } : HOURS}
-      checks={{ rows: [], total: 0, page: 1 }}
+      checks={
+        state === "full"
+          ? { rows: CHECKS.map(checkRow), total: CHECKS.length, page: 1 }
+          : { rows: [], total: 0, page: 1 }
+      }
       job={drawerSample(job)}
       last={
         empty

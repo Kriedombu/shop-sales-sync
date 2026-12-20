@@ -53,7 +53,8 @@
     "palette:shots": "node scripts/sian-shots.mjs palette",
     "sian:w7:shots": "node scripts/sian-shots.mjs w7",
     "sian:w8:shots": "node scripts/sian-shots.mjs w8",
-    "sian:login:shots": "node scripts/sian-shots.mjs login"
+    "sian:login:shots": "node scripts/sian-shots.mjs login",
+    "d020:shots": "node scripts/d020-shots.mjs"
   },
   "dependencies": {
     "@heroui/react": "3.2.6",

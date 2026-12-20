@@ -186,6 +186,8 @@ const RUN_STATES = [
   "many",
   "long",
   "forbidden",
+  // SC-3 전체(실행 + 「확인 필요」 견본 줄) — D-020 다시 견주기 그림(pnpm d020:shots)과 같은 쪽
+  "full",
 ]
 
 /** 실행 목록 견본이 그 상태로 그려졌는지 */
@@ -211,6 +213,10 @@ async function runsShown(
     many: () => rows === 20 && text.includes("전체 47건"),
     long: () => rows === 7 && text.includes("다시 받기 요청 건"),
     forbidden: () => text.includes("관리자만 할 수 있습니다"),
+    full: () =>
+      rows === 7 &&
+      text.includes("261216-0012") &&
+      text.includes("2026-12-15|M1-08"),
   })
   return {
     title:
@@ -220,13 +226,21 @@ async function runsShown(
   }
 }
 
-/** 「확인 필요」 표의 줄(칸 글) */
+/** 「확인 필요」의 줄 — 넓으면 표의 칸 글 · 부모 900 아래면 카드(목록 항목) 하나의 글(D-020 ①).
+ *  kui 표는 좁은 폭용 목록(ul)을 같은 이름으로 함께 그려 두므로 표 줄이 있으면 표 줄만 센다 */
 const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
-  page.$$eval('[aria-label="확인 필요 목록"] tbody tr', (trs) =>
-    trs.map((tr) =>
-      [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim()),
-    ),
-  )
+  page.evaluate(() => {
+    const trs = [
+      ...document.querySelectorAll('[aria-label="확인 필요 목록"] tbody tr'),
+    ]
+    if (trs.length)
+      return trs.map((tr) =>
+        [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim()),
+      )
+    return [
+      ...document.querySelectorAll('ul[aria-label="확인 필요 목록"] > li'),
+    ].map((li) => [/** @type {HTMLElement} */ (li).innerText.trim()])
+  })
 
 describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
   it(
@@ -320,6 +334,30 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
               notError: true,
               state: true,
             })
+            // D-020 ①: 부모 900 아래(768 · 360)는 줄마다 카드(목록) · 넓으면 일곱 칸 표 — 폭을 잰 뒤 바뀌므로 그 꼴이 될 때까지
+            if (state === "" || state === "long")
+              await page
+                .waitForFunction(
+                  (wide) =>
+                    Boolean(
+                      document.querySelector(
+                        wide
+                          ? '[aria-label="확인 필요 목록"] tbody'
+                          : 'ul[aria-label="확인 필요 목록"]',
+                      ),
+                    ) &&
+                    (wide ||
+                      !document.querySelector(
+                        '[aria-label="확인 필요 목록"] tbody',
+                      )),
+                  { timeout: 10000, polling: 100 },
+                  width >= 1280,
+                )
+                .catch(() => {
+                  throw new Error(
+                    `${state || "기본"} ${width} ${scheme}: 확인 필요가 ${width >= 1280 ? "표" : "카드"} 꼴이 아님`,
+                  )
+                })
             out.push({ state, width, scheme, ...(await judge(page)) })
             if (SHOTS)
               await page.screenshot({

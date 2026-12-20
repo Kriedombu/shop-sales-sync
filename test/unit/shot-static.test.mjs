@@ -45,7 +45,7 @@ describe("화면 캡처 스크립트", () => {
     .map(String)
     .filter((f) => f.endsWith(".mjs"))
   it("캡처 스크립트가 있다", () => {
-    expect(files.filter((f) => /shots\.mjs$/.test(f)).length).toBe(3)
+    expect(files.filter((f) => /shots\.mjs$/.test(f)).length).toBe(4)
   })
   for (const f of files)
     it(`${f} — fullPage를 직접 쓰지 않는다`, () => {
