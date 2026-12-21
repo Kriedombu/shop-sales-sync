@@ -29,6 +29,7 @@ import {
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import type { SourceKind } from "@/lib/data/connections-query"
 import { addFile } from "../actions"
 import type { ConnView } from "../conn-view"
 import { CONN_STATE_FIT, ConnBadge } from "../connections-view"
@@ -39,7 +40,7 @@ const A = C.addFlow
 export type SourceTile = {
   code: string
   name: string
-  kind: "sales" | "ad"
+  kind: SourceKind
   transport: "api" | "file"
   connected: number
 }
@@ -77,8 +78,16 @@ const steps = (
     }),
   )
 
-const groupOf = (t: SourceTile) => (t.transport === "file" ? "file" : t.kind)
-const groupName = (g: "sales" | "ad" | "file") => C.kind[g]
+type Group = SourceKind | "file"
+const GROUPS: readonly Group[] = ["sales", "ad", "settlement", "bank", "file"]
+const groupOf = (t: SourceTile): Group =>
+  t.transport === "file" ? "file" : t.kind
+const groupName = (g: Group) => C.kind[g]
+/** 은행 통장은 은행 고르기 → 인증 → 계좌 · 기간 흐름(SC-6.7 · 시안 W13 BankPickSian) */
+const tileHref = (t: SourceTile) =>
+  t.kind === "bank"
+    ? "/connections/new/bank"
+    : `/connections/new?source=${t.code}`
 
 const viewerNotice = (
   <Alert
@@ -169,7 +178,7 @@ function PickStep({
             label={A.group}
             options={[
               { value: "all", label: A.all },
-              ...(["sales", "ad", "file"] as const).map((g) => ({
+              ...GROUPS.map((g) => ({
                 value: g,
                 label: groupName(g),
               })),
@@ -185,7 +194,7 @@ function PickStep({
                 <LinkCard
                   key={t.code}
                   layout="tile"
-                  href={`/connections/new?source=${t.code}`}
+                  href={tileHref(t)}
                   title={t.name}
                   description={A.connected(A.notes[t.code] ?? "", t.connected)}
                   eyebrow={groupName(groupOf(t))}
@@ -297,11 +306,13 @@ function FileStep({
   )
   const [err, setErr] = useState<FileErr>(initial?.err ?? {})
   const [pending, start] = useTransition()
-  const kindName = A.file.kinds[file.kind]
+  // 파일로 넣는 곳은 매출 · 광고비 둘뿐
+  const fileKind = file.kind === "ad" ? "ad" : "sales"
+  const kindName = A.file.kinds[fileKind]
 
   const submit = () =>
     start(async () => {
-      const r = await addFile({ brand, kind: file.kind, name: name.trim() })
+      const r = await addFile({ brand, kind: fileKind, name: name.trim() })
       if (r.ok) {
         router.push(`/connections/${r.data.accountId}?done=added`)
         return

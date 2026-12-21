@@ -174,7 +174,7 @@ AI 질문(REQ-19)과 승인형 에이전트(REQ-48)는 같은 고리를 씁니�
 
 - 모두 공용 문지기(세션 · 같은 출처 · 관리자 역할)를 지나고, 사람 행동 기록(`recon.resolve` · `recon.reopen` · `recon.link` · `recon.unlink` · `detail`에 건 열쇠)을 같은 트랜잭션에 남깁니다
 - 처리 · 이어 붙이기는 건 행을 잠그고(`FOR UPDATE`) 상태를 본 뒤 한 번만 바꿉니다(겹쳐 누르면 하나만 — E55)
-- 내보내기: `GET /export/recon.csv?from=&to=&status=&source=&brand=` — 화면 표와 같은 줄 · 같은 거르기(REQ-21과 같은 규칙 · 조회자도 됨)
+- 내보내기: `GET /api/export/recon?format=csv|xlsx&from=&to=&status=<탭>&source=&brand=&kind=` — 다른 표와 같은 내보내기 주소(아래 「내보내기 주소」 · 결정 D-048) · 화면 표와 같은 줄 · 같은 거르기(기간 90일까지 · 없거나 틀리면 400 · REQ-21과 같은 규칙 · 조회자도 됨)
 
 ## 내보내기 주소(REQ-21 · 먼저 순서 7)
 

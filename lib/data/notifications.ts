@@ -108,6 +108,7 @@ export async function notifySettings(
   return {
     failure: rule("job_failed_final")?.enabled ?? true,
     autoPaused: rule("source_auto_paused")?.enabled ?? true,
+    recon: rule("recon_mismatch")?.enabled ?? true,
     anomaly: {
       enabled: rule("anomaly")?.enabled ?? false,
       metric: (METRICS as readonly unknown[]).includes(a.metric)

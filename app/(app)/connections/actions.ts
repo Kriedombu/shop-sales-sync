@@ -15,6 +15,8 @@ import {
 import { COST_SHEET_MAX_BYTES as FILE_MAX_BYTES } from "@/lib/settings/sheet"
 import {
   addFileSource,
+  bankAccounts,
+  connectBank,
   issueSecret,
   pauseSource,
   reconnectSource,
@@ -84,6 +86,28 @@ export const newSecret = action(async (s, requestId, input: unknown) => {
     }
   }
 })
+
+const B = A.bank.auth
+
+/** 통장 연결 ③ 인증(SC-6.7) — 빠른조회 자격 증명이 맞으면 계좌 목록(저장 0) */
+export const checkBank = action(async (s, requestId, input: unknown) =>
+  result(await bankAccounts(s, input), requestId, {
+    auth: B.rejected.detail,
+    unreachable: B.unreachable.detail,
+  }),
+)
+
+/** 통장 연결 ④ 연결 — 자격 증명 저장 · 시작일부터 오늘까지 받기 → 같은 함수 안에서 처리 */
+export const connectBankAccount = action(
+  async (s, requestId, input: unknown) => {
+    const r = await connectBank(s, requestId, input)
+    if (r.ok && r.data.jobIds.length > 0) runAfter(s, requestId)
+    return result(r, requestId, {
+      auth: B.rejected.detail,
+      unreachable: B.unreachable.detail,
+    })
+  },
+)
 
 /** 올린 파일 → 이름 · 바이트(900KB를 넘으면 읽지 않고 크기 오류로) */
 async function fileOf(form: FormData) {

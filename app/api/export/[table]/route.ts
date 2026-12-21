@@ -3,6 +3,7 @@
 // - 통합 매출 표(channels · ads · daily · products)는 화면과 같은 조건 글(from · to · brand · group · vat · compare · campaign · product · status)
 // - 비용 표(costs)는 kind=fee_rate|cogs_rate|shipping_won — 비용 넣기의 꼴 그대로
 // - 수집 로그(runs)는 from · to(92일까지 · 오늘까지) · 화면 거르기(trigger · status · q) · jobs=1이면 작업마다 한 줄(결정 8-5 ①)
+// - 입금 대조(recon)는 from · to(90일까지 · 오늘까지 · 없으면 400) · status=<탭> · source · brand · kind — 화면 표와 같은 줄(SC-11 · T-98)
 // - 사건 줄(events)은 job=<작업 ID> 하나 · 화면 거르기(group · error · q). 없거나 다른 고객사의 작업은 404(E14)
 // - 틀린 요청은 400 · 파일을 만들지 않고 기록도 남기지 않는다
 import { randomUUID } from "node:crypto"
@@ -17,6 +18,7 @@ import {
 } from "@/lib/export/sales"
 import { eventFilterOf, getJobDetail } from "@/lib/data/job"
 import { runFilterOf } from "@/lib/data/runs"
+import { reconExportQuery, reconTable } from "@/lib/export/recon"
 import { checkRange, eventsTable, runsTable } from "@/lib/export/runs"
 import { kstToday, parseSalesQuery, type Params } from "@/lib/sales/query"
 import { recordExport } from "@/lib/settings/write"
@@ -69,6 +71,19 @@ export async function GET(
       from: range.from,
       to: range.to,
       jobs: perJob,
+      rows: file.rows.length,
+    }
+  } else if (table === "recon") {
+    const q = reconExportQuery(url.searchParams, today)
+    if ("error" in q) return invalid(q.error)
+    file = await reconTable(s, q)
+    name = `recon-${q.from}-${q.to}.${fmt}`
+    detail = {
+      table,
+      format: fmt,
+      from: q.from,
+      to: q.to,
+      status: q.tab,
       rows: file.rows.length,
     }
   } else if (table === "events") {

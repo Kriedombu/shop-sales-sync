@@ -198,6 +198,16 @@ export async function saveNotifySettings(
       enabled: bool(i.autoPaused, "autoPaused"),
       params: null,
     },
+    // 입금 안 맞음(뒤 순서 13) — 입력에 없으면 그대로 둠(이 칸이 없던 저장과 같은 결과)
+    ...(i.recon === undefined
+      ? []
+      : [
+          {
+            kind: "recon_mismatch" as const,
+            enabled: bool(i.recon, "recon"),
+            params: null,
+          },
+        ]),
     {
       kind: "anomaly",
       enabled: bool(a.enabled, "anomaly.enabled"),

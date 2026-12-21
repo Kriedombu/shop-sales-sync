@@ -72,6 +72,9 @@ const BASE_ROWS: ConnView[] = [
     state: "paused",
     next: DASH,
   }),
+  // 뒤 순서 13 — 정산서 · 은행 통장(브랜드 없음 「고객사 전체」 · 시안 W13 BankListSian)
+  row(10, { name: "정산서 P · 브랜드 A1", kind: C.kind.settlement }),
+  row(11, { name: "모의은행 K · 고객사 전체", kind: C.kind.bank }),
   row(2, {
     name: "오프라인 행사 매출(파일)",
     kind: FILE_KIND,
@@ -89,9 +92,29 @@ const LONG =
 export function listSample(state: string | undefined): ConnList {
   if (state === "error") return { error: true }
   if (state === "empty")
-    return { rows: [], total: 0, all: 0, sales: 0, ad: 0, failed: 0, page: 1 }
+    return {
+      rows: [],
+      total: 0,
+      all: 0,
+      sales: 0,
+      ad: 0,
+      settlement: 0,
+      bank: 0,
+      failed: 0,
+      page: 1,
+    }
   if (state === "none")
-    return { rows: [], total: 0, all: 8, sales: 5, ad: 2, failed: 1, page: 1 }
+    return {
+      rows: [],
+      total: 0,
+      all: 10,
+      sales: 5,
+      ad: 2,
+      settlement: 1,
+      bank: 1,
+      failed: 1,
+      page: 1,
+    }
   if (state === "many") {
     const rows = Array.from({ length: 20 }, (_, i) =>
       row(100 + i, {
@@ -109,7 +132,17 @@ export function listSample(state: string | undefined): ConnList {
         )[i % 7],
       }),
     )
-    return { rows, total: 87, all: 87, sales: 58, ad: 26, failed: 9, page: 2 }
+    return {
+      rows,
+      total: 87,
+      all: 87,
+      sales: 50,
+      ad: 26,
+      settlement: 8,
+      bank: 1,
+      failed: 9,
+      page: 2,
+    }
   }
   if (state === "long")
     return {
@@ -122,19 +155,23 @@ export function listSample(state: string | undefined): ConnList {
         }),
         ...BASE_ROWS,
       ],
-      total: 9,
-      all: 9,
-      sales: 4,
+      total: 11,
+      all: 11,
+      sales: 5,
       ad: 2,
+      settlement: 1,
+      bank: 1,
       failed: 1,
       page: 1,
     }
   return {
     rows: BASE_ROWS,
-    total: 8,
-    all: 8,
-    sales: 4,
+    total: 10,
+    all: 10,
+    sales: 5,
     ad: 2,
+    settlement: 1,
+    bank: 1,
     failed: 1,
     page: 1,
   }

@@ -53,7 +53,7 @@ export type ConnFix = {
 /** 상세 머리 · 탭 — 서버에서 화면 글로 */
 export type DetailView = ConnView & {
   source: string
-  brand: string
+  brand: string | null
   sourceName: string
   brandName: string
   fileName: string | null

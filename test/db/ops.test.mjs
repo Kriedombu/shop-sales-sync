@@ -1063,6 +1063,7 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
     expect(await notifySettings(admin)).toEqual({
       failure: true,
       autoPaused: true,
+      recon: true,
       anomaly: { enabled: false, metric: "sales", pct: 30 },
       daily: { enabled: false, hour: 7 },
       weekly: { enabled: false, hour: 7 },
@@ -1134,6 +1135,7 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
       [{ ...base, daily: { enabled: true, hour: 24 } }, ["daily.hour"]],
       [{ ...base, weekly: { enabled: true, hour: -1 } }, ["weekly.hour"]],
       [{ ...base, failure: "yes" }, ["failure"]],
+      [{ ...base, recon: "no" }, ["recon"]],
       [{ ...base, webhook: { enabled: true, url: "" } }, ["webhook.url"]],
       [
         {
@@ -1217,6 +1219,20 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
       },
       { kind: "report_daily", enabled: true, params: { hour: 9 } },
     ])
+    // 입금 안 맞음(뒤 순서 13): 넣으면 그 규칙만 바뀌고 · 빼면(옛 입력) 그대로
+    const last = { ...next, webhook: { enabled: false, url } }
+    expect(
+      await saveNotifySettings(admin, rid(), { ...last, recon: false }),
+    ).toEqual({ ok: true, data: { changed: 1 } })
+    expect((await notifySettings(admin)).recon).toBe(false)
+    expect(await saveNotifySettings(admin, rid(), last)).toEqual({
+      ok: true,
+      data: { changed: 0 },
+    })
+    expect((await notifySettings(admin)).recon).toBe(false)
+    expect(
+      await saveNotifySettings(admin, rid(), { ...last, recon: true }),
+    ).toEqual({ ok: true, data: { changed: 1 } })
   })
 })
 

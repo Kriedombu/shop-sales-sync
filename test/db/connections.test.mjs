@@ -15,6 +15,7 @@ import { enqueue } from "../../lib/collect/queue.mjs"
 import { addDays, kstDay } from "../../lib/collect/time.mjs"
 import {
   connectionDays,
+  CONNECTIONS_PAGE_SIZE,
   connFilterOf,
   getConnection,
   historyFilterOf,
@@ -125,12 +126,21 @@ describe("연결 목록 · 상세(SC-6)", () => {
 
     const r = await listConnections(s, all, NOW)
     const by = Object.fromEntries(r.rows.map((x) => [x.id, x]))
-    // 은행 계정(브랜드 없음)은 아직 목록에 없음 — SC-6의 정산서 · 은행 줄(「고객사 전체」)은 뒤 순서 13-E(디자인 게이트 뒤).
-    // 13-E에서 고치면 이 두 줄이 빨강이 되어 SEED_ACCOUNTS로 바꾸게 함(남은 몫을 잊지 않게)
-    expect(r.all).toBe(SEED_ACCOUNTS - 1)
-    expect(r.total).toBe(SEED_ACCOUNTS - 1)
+    // 은행 계정(브랜드 없음 — 「고객사 전체」)도 목록에 듦(뒤 순서 13-E · SC-6.7)
+    expect(r.all).toBe(SEED_ACCOUNTS)
+    expect(r.total).toBe(SEED_ACCOUNTS)
     expect(r.sales).toBe(8)
     expect(r.ad).toBe(4)
+    expect(r.settlement).toBe(8)
+    expect(r.bank).toBe(1)
+    // 20줄씩이라 은행 줄(브랜드 없음 — 맨 뒤)은 종류 거르기로 찾음
+    const bank = await listConnections(s, { ...all, kind: "bank" }, NOW)
+    expect(bank.total).toBe(1)
+    expect(bank.rows[0]).toMatchObject({
+      brand: null,
+      brandName: "고객사 전체",
+      sourceName: "모의은행 K",
+    })
     expect(r.failed).toBe(1)
     expect(by[id.pOk]).toMatchObject({
       state: "ok",
@@ -174,7 +184,7 @@ describe("연결 목록 · 상세(SC-6)", () => {
     expect(connFilterOf({ state: "x", kind: "y", page: "-1" })).toEqual(all)
     expect(
       (await listConnections(s, connFilterOf({ page: "9" }), NOW)).page,
-    ).toBe(1)
+    ).toBe(Math.ceil(SEED_ACCOUNTS / CONNECTIONS_PAGE_SIZE))
   })
 
   it("상세: 비밀은 끝 4자만 · 저절로 멈춤의 연속 실패 · 없는 ID · 다른 고객사 ID는 null", async () => {

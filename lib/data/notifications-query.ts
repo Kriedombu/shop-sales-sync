@@ -54,6 +54,7 @@ export type NoteKind =
   | "anomaly"
   | "report_daily"
   | "report_weekly"
+  | "recon_mismatch"
 
 export type NoteRow = {
   id: string
@@ -70,7 +71,7 @@ export type NoteRow = {
 export const noteGroup = (
   k: NoteKind,
 ): Exclude<NoteFilter, "all" | "unread"> =>
-  k === "anomaly"
+  k === "anomaly" || k === "recon_mismatch"
     ? "anomaly"
     : k === "report_daily" || k === "report_weekly"
       ? "report"
@@ -98,6 +99,13 @@ export function noteHref(kind: NoteKind, subject: unknown): string {
     DAY.test(s("to"))
   )
     return `/?from=${s("from")}&to=${s("to")}`
+  // 입금 안 맞음(뒤 순서 13) — 건이 하나면 그 건 서랍 · 여럿이면 안 맞음 탭
+  if (kind === "recon_mismatch") {
+    const ids = Array.isArray(x.caseIds) ? x.caseIds : []
+    return ids.length === 1 && typeof ids[0] === "string" && UUID.test(ids[0])
+      ? `/recon?case=${ids[0]}`
+      : "/recon"
+  }
   return "/notifications"
 }
 
@@ -105,6 +113,8 @@ export function noteHref(kind: NoteKind, subject: unknown): string {
 export type NotifySettings = {
   failure: boolean
   autoPaused: boolean
+  /** 입금 안 맞음(뒤 순서 13 · D-047 13-8) */
+  recon: boolean
   anomaly: {
     enabled: boolean
     metric: "sales" | "ad_cost" | "roas"

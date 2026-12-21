@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest"
 import { addBiz, bizDiff, isOffDay, nextBiz } from "../../lib/recon/bizday.mjs"
 import { reconcile, smallestBatch } from "../../lib/recon/rules.mjs"
+import { STALE_DAYS, staleSources } from "../../lib/data/recon-query"
 
 /** @typedef {import("../../lib/recon/rules.mjs").Statement} Statement */
 /** @typedef {import("../../lib/recon/rules.mjs").Txn} Txn */
@@ -266,5 +267,25 @@ describe("대조 규칙", () => {
       today,
     })
     expect(r2[0]).toMatchObject({ status: "matched", matchKind: "manual" })
+  })
+})
+
+describe("정산서 늦음 띠(SC-11 · D-048)", () => {
+  const src = (/** @type {string | null} */ at) => ({
+    code: "settle-o",
+    name: "정산서 O",
+    mallName: "모의몰 O",
+    at,
+  })
+  it("받지 못한 날 수 = 오늘 − 마지막으로 받은 한국 날짜 · STALE_DAYS부터 띠 · 한 번도 받지 않은 곳은 뺌", () => {
+    expect(STALE_DAYS).toBe(2)
+    const today = "2026-12-22"
+    // 한국 12-20 23:59 → 2일째(띠) · 12-21 00:00 → 1일째(띠 없음) — UTC 날짜가 아니라 한국 날짜
+    expect(staleSources([src("2026-12-20T14:59:00Z")], today)).toEqual([
+      { ...src("2026-12-20T14:59:00Z"), days: 2 },
+    ])
+    expect(staleSources([src("2026-12-20T15:00:00Z")], today)).toEqual([])
+    expect(staleSources([src("2026-12-19T02:10:00Z")], today)[0]?.days).toBe(3)
+    expect(staleSources([src(null), src("not a time")], today)).toEqual([])
   })
 })

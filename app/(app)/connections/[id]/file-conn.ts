@@ -20,7 +20,8 @@ export async function fileConnOf(
       d && {
         id: d.id,
         name: connName(d),
-        kind: d.kind,
+        // 파일 곳은 매출 · 광고비 둘뿐(정산서 · 은행은 API 곳 — file이 거짓)
+        kind: d.kind === "ad" ? "ad" : "sales",
         file: d.transport === "file",
       }
     )

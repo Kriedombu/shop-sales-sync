@@ -25,6 +25,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import {
+  CONN_KINDS,
   CONN_STATES,
   CONNECTIONS_PAGE_SIZE,
   connSearch,
@@ -42,6 +43,8 @@ export type ConnList =
       all: number
       sales: number
       ad: number
+      settlement: number
+      bank: number
       failed: number
       page: number
     }
@@ -127,7 +130,14 @@ export function ConnectionsView({
               : C.description({
                   sales: list.sales,
                   ad: list.ad,
-                  file: list.all - list.sales - list.ad,
+                  settlement: list.settlement,
+                  bank: list.bank,
+                  file:
+                    list.all -
+                    list.sales -
+                    list.ad -
+                    list.settlement -
+                    list.bank,
                   failed: list.failed,
                 }),
       }}
@@ -166,7 +176,7 @@ export function ConnectionsView({
             clearable={false}
             value={filter.kind}
             onChange={(v) => go({ kind: (v ?? "all") as ConnFilter["kind"] })}
-            options={(["all", "sales", "ad", "file"] as const).map((k) => ({
+            options={CONN_KINDS.map((k) => ({
               value: k,
               label: C.kind[k],
             }))}

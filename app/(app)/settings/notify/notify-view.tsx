@@ -120,6 +120,7 @@ function NotifyForm({
   const router = useRouter()
   const [failure, setFailure] = useState(data.failure)
   const [autoPaused, setAutoPaused] = useState(data.autoPaused)
+  const [recon, setRecon] = useState(data.recon)
   const [reports, setReports] = useState<string[]>(
     [
       data.daily.enabled ? "daily" : null,
@@ -154,6 +155,7 @@ function NotifyForm({
       const r = await saveNotify({
         failure,
         autoPaused,
+        recon,
         anomaly: { enabled: anomalyOn, metric, pct },
         daily: { enabled: reports.includes("daily"), hour: dailyHour },
         weekly: { enabled: reports.includes("weekly"), hour: weeklyHour },
@@ -317,6 +319,13 @@ function NotifyForm({
             description={N.fail.autoPausedHelp}
           >
             {N.fail.autoPaused}
+          </Switch>
+          <Switch
+            isSelected={recon}
+            onChange={setRecon}
+            description={N.fail.reconHelp}
+          >
+            {N.fail.recon}
           </Switch>
         </FormSection>
         <FormSection title={N.report.title} description={N.report.description}>

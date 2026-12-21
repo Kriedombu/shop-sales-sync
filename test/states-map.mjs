@@ -939,4 +939,435 @@ export const STATE_MAP = {
       { url: "/mock-inbox?state=long", aria: ["본문 복사"] },
     ],
   },
+
+  // ── SC-11 입금 대조 · SC-11.1 한 건 · SC-11.2 처리 · 되돌리기 · SC-11.3 이어 붙이기 · SC-6.7 통장 연결(뒤 순서 13-E —
+  //    견본 app/layout-preview/recon/samples.ts · app/layout-preview/connections/new/bank/page.tsx)
+  "SC-11 기본": {
+    previews: [
+      {
+        url: "/recon",
+        texts: [
+          "정산서 지급액 합",
+          "맞은 입금 합",
+          "안 맞은 건수",
+          "차액 합",
+          "안 맞음 7",
+          "마지막으로 받은 시각 — 은행",
+          "금액 다름",
+          "입금 없음",
+          "정산서 없는 입금",
+          "중복 입금",
+          "확인 필요",
+        ],
+        aria: ["대조 건"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-98 화면(13-E)"],
+  },
+  "SC-11 로딩": {
+    previews: [
+      { url: "/recon?state=loading", texts: ["입금 대조"], busy: true },
+    ],
+  },
+  "SC-11 빈": {
+    previews: [
+      {
+        url: "/recon?state=empty",
+        texts: ["아직 대조할 입금이 없습니다", "통장 연결하기"],
+      },
+      {
+        url: "/recon?state=filtered",
+        texts: ["이 조건에 맞는 건이 없습니다"],
+      },
+    ],
+  },
+  "SC-11 오류": {
+    previews: [
+      {
+        url: "/recon?state=error",
+        texts: ["대조 건을 불러오지 못했습니다", "다시 시도"],
+      },
+    ],
+  },
+  "SC-11 거절": {
+    previews: [
+      {
+        url: "/recon?state=rejected",
+        texts: ["기간은 90일까지 고를 수 있습니다", "지난 30일로 되돌렸습니다"],
+      },
+    ],
+  },
+  "SC-11 성공 + 경고": {
+    previews: [
+      {
+        url: "/recon",
+        texts: [
+          "정산서 O — 3일째 받지 못했습니다",
+          "모의몰 O 건이 「기다림」에 남아 있을 수 있습니다",
+        ],
+      },
+      {
+        url: "/recon?state=many",
+        texts: ["정산서 4곳을 받지 못했습니다", "정산서 P — 4일째"],
+      },
+    ],
+  },
+  "SC-11 권한 없음": {
+    previews: [
+      {
+        url: "/recon?state=forbidden",
+        texts: ["조회자로 보고 있습니다", "CSV 내려받기"],
+      },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-11 많음": {
+    previews: [
+      { url: "/recon?state=many", texts: ["안 맞음 64"], aria: ["대조 건 쪽"] },
+    ],
+  },
+  "SC-11 긴 문자열": {
+    previews: [
+      {
+        url: "/recon?state=long",
+        texts: ["브랜드 A1 겨울 시즌 한정 협업 라인"],
+      },
+    ],
+  },
+  "SC-11.1 기본": {
+    previews: [
+      {
+        url: "/recon?drawer=diff",
+        texts: [
+          "판매액",
+          "이어진 입금",
+          "정산서 줄 견줌 — 다른 줄 3개",
+          "수수료 견줌",
+          "건 기록",
+          "처리",
+        ],
+      },
+      { url: "/recon?drawer=missing", texts: ["이어 붙이기"] },
+    ],
+    real: ["test/db/recon.test.mjs › T-98 화면(13-E)"],
+  },
+  "SC-11.1 로딩": {
+    previews: [{ url: "/recon?drawer=loading", busy: true }],
+  },
+  "SC-11.1 빈": {
+    previews: [
+      {
+        url: "/recon?drawer=missing",
+        texts: [
+          "이어진 입금이 없습니다",
+          "수수료율을 넣지 않아 셈하지 않았습니다",
+        ],
+      },
+    ],
+  },
+  "SC-11.1 오류": {
+    previews: [
+      {
+        url: "/recon?drawer=error",
+        texts: ["대조 건을 불러오지 못했습니다", "다시 시도"],
+      },
+    ],
+  },
+  "SC-11.1 거절": {
+    previews: [{ url: "/recon?drawer=notfound", texts: ["찾을 수 없습니다"] }],
+    real: ["test/db/recon.test.mjs › T-98 화면(13-E)"],
+  },
+  "SC-11.1 성공": {
+    previews: [
+      {
+        url: "/recon?drawer=resolved",
+        texts: ["처리함 — 수수료 조정 · 「12월부터 수수료율 11.2%", "되돌리기"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-96"],
+  },
+  "SC-11.1 성공 + 경고": {
+    previews: [
+      {
+        url: "/recon?drawer=manual",
+        texts: ["지급 예정일보다 1영업일 늦게 들어왔습니다"],
+      },
+      {
+        url: "/recon?drawer=missing",
+        texts: ["지급 예정일에서 4영업일이 지났습니다"],
+      },
+    ],
+  },
+  "SC-11.1 권한 없음": {
+    previews: [
+      { url: "/recon?state=forbidden&drawer=manual", texts: [NOT_ADMIN] },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-11.1 많음": {
+    previews: [
+      {
+        url: "/recon?drawer=manual",
+        texts: ["떼기", "정산서 2건", "정산서 줄 견줌 — 다른 줄 12개"],
+      },
+    ],
+  },
+  "SC-11.2 기본": {
+    previews: [
+      {
+        url: "/recon?drawer=resolve",
+        texts: ["안 맞는 건 처리", "대상 지급액", "까닭", "메모", "처리함"],
+      },
+      {
+        url: "/recon?drawer=undo",
+        texts: ["처리를 되돌릴까요?", "처리한 까닭", "처리한 사람", "관리자 A"],
+      },
+    ],
+  },
+  "SC-11.2 로딩": {
+    previews: [
+      { url: "/recon?drawer=resolve-pending", busy: true },
+      { url: "/recon?drawer=undo-pending", busy: true },
+    ],
+  },
+  "SC-11.2 오류": {
+    previews: [
+      {
+        url: "/recon?drawer=resolve-failed",
+        texts: ["처리하지 못했습니다", "고른 까닭 · 메모는 그대로 있습니다"],
+      },
+      { url: "/recon?drawer=undo-error", texts: ["되돌리지 못했습니다"] },
+    ],
+  },
+  "SC-11.2 거절": {
+    previews: [
+      {
+        url: "/recon?drawer=resolve-invalid",
+        texts: ["까닭을 고르세요", "메모를 1 – 200자로 적으세요"],
+      },
+      {
+        url: "/recon?drawer=undo-conflict",
+        texts: ["처리한 건이 아닙니다 — 그사이 되돌렸습니다"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-97"],
+  },
+  "SC-11.2 성공": {
+    previews: [
+      {
+        url: "/recon?drawer=resolved-done",
+        texts: ["처리했습니다", "「처리함」 탭으로 옮겼습니다"],
+      },
+      {
+        url: "/recon?drawer=undo-done",
+        texts: ["되돌렸습니다 — 다시 「안 맞음」에 있습니다"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-96"],
+  },
+  "SC-11.2 권한 없음": {
+    previews: [
+      { url: "/recon?state=forbidden&drawer=resolve", texts: [NOT_ADMIN] },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-11.2 긴 문자열": {
+    previews: [{ url: "/recon?drawer=resolve-long", texts: ["198 / 200"] }],
+  },
+  "SC-11.3 기본": {
+    previews: [
+      {
+        url: "/recon?drawer=link",
+        texts: [
+          "맞출 입금",
+
+          "고른 합계(2건)",
+          "남는 차액",
+          "금액이 맞습니다",
+          "이어 붙이기",
+        ],
+        aria: ["후보", "후보 찾기"],
+      },
+      {
+        url: "/recon?drawer=link-missing",
+        texts: ["맞출 정산서", "고른 합계(1건)"],
+      },
+    ],
+  },
+  "SC-11.3 로딩": {
+    previews: [{ url: "/recon?drawer=link-pending", busy: true }],
+  },
+  "SC-11.3 빈": {
+    previews: [
+      {
+        url: "/recon?drawer=link-empty",
+        texts: ["짝 없는 후보가 없습니다", "후보를 고르세요"],
+      },
+    ],
+  },
+  "SC-11.3 오류": {
+    previews: [
+      {
+        url: "/recon?drawer=link-failed",
+        texts: ["이어 붙이지 못했습니다", "후보를 새로 읽었습니다"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-97"],
+  },
+  "SC-11.3 거절": {
+    previews: [
+      {
+        url: "/recon?drawer=link-one",
+        texts: [
+          "남는 차액 +811,500원",
+          "이어 붙이면 「금액 다름」으로 남아 처리할 수 있습니다",
+          "+ 차이 처리",
+        ],
+      },
+    ],
+  },
+  "SC-11.3 성공": {
+    previews: [
+      {
+        url: "/recon?drawer=link-done",
+        texts: ["이어 붙였습니다 — 다시 셈했습니다", "맞음(사람)"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › T-96"],
+  },
+  "SC-11.3 권한 없음": {
+    previews: [
+      { url: "/recon?state=forbidden&drawer=link", texts: [NOT_ADMIN] },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-11.3 많음": {
+    previews: [
+      {
+        url: "/recon?drawer=link-many",
+        texts: ["정산서는 10건까지 고를 수 있습니다", "고른 합계(10건)"],
+      },
+    ],
+  },
+  "SC-6.7 기본": {
+    previews: [
+      {
+        url: "/connections/new/bank",
+        texts: ["은행 통장 연결", "모의은행 K", "모의 계정 · 시드 값으로 채움"],
+        aria: ["은행"],
+      },
+      {
+        url: "/connections/new/bank?state=auth-filled",
+        texts: [
+          "모의은행 K 빠른조회 로그인",
+          "빠른조회 아이디",
+          "사업자등록번호",
+        ],
+      },
+      {
+        url: "/connections/new/bank?state=accounts",
+        texts: ["모의은행 K — 계좌 고르기", "정산 받는 통장", "무엇을 받나요"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › SC-6.7 통장 연결"],
+  },
+  "SC-6.7 로딩": {
+    previews: [
+      { url: "/connections/new/bank?state=loading", busy: true },
+      {
+        url: "/connections/new/bank?state=auth",
+        texts: ["시드 값을 받는 중"],
+        busy: true,
+      },
+      { url: "/connections/new/bank?state=auth-pending", busy: true },
+      { url: "/connections/new/bank?state=accounts-pending", busy: true },
+    ],
+  },
+  "SC-6.7 빈": {
+    previews: [
+      {
+        url: "/connections/new/bank?state=none",
+        texts: ["찾는 은행이 없나요?"],
+      },
+      {
+        url: "/connections/new/bank?state=accounts-none",
+        texts: ["이 인증으로 볼 수 있는 계좌가 없습니다"],
+      },
+    ],
+  },
+  "SC-6.7 오류": {
+    previews: [
+      {
+        url: "/connections/new/bank?state=error",
+        texts: ["불러오지 못했습니다", "다시 시도"],
+      },
+      {
+        url: "/connections/new/bank?state=auth-unreachable",
+        texts: ["은행에 닿지 못했습니다"],
+      },
+      {
+        url: "/connections/new/bank?state=accounts-failed",
+        texts: ["연결하지 못했습니다", "고른 계좌 · 시작일은 그대로 있습니다"],
+      },
+    ],
+  },
+  "SC-6.7 거절": {
+    previews: [
+      {
+        url: "/connections/new/bank?state=unavailable",
+        texts: ["데모에서는 모의은행 K만 연결할 수 있습니다"],
+      },
+      {
+        url: "/connections/new/bank?state=auth-rejected",
+        texts: ["인증하지 못했습니다"],
+      },
+      {
+        url: "/connections/new/bank?state=accounts-invalid",
+        texts: ["계좌를 하나 이상 고르세요"],
+      },
+      {
+        url: "/connections/new/bank?state=lost",
+        texts: ["인증이 풀렸습니다 — 은행을 다시 고르세요"],
+      },
+      {
+        url: "/connections/new/bank?state=noaccount",
+        texts: ["모의은행 K 계정이 없습니다"],
+      },
+    ],
+    real: ["test/db/recon.test.mjs › SC-6.7 통장 연결"],
+  },
+  "SC-6.7 성공": {
+    previews: [
+      { url: "/connections", texts: ["모의은행 K · 고객사 전체", "은행 통장"] },
+    ],
+    real: ["test/db/recon.test.mjs › SC-6.7 통장 연결"],
+  },
+  "SC-6.7 권한 없음": {
+    previews: [
+      {
+        url: "/connections/new/bank?state=forbidden",
+        texts: [NOT_ADMIN, "연결 추가 · 파일 올리기 · 다시 연결"],
+      },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-6.7 많음": {
+    previews: [
+      { url: "/connections/new/bank", texts: ["모의은행 G"] },
+      {
+        url: "/connections/new/bank?state=accounts-many",
+        texts: ["브랜드 A2 수납 통장 6"],
+      },
+    ],
+  },
 }

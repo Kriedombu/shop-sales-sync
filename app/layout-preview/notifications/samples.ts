@@ -75,6 +75,7 @@ export const LONG_TITLE =
 export const notifySample: NotifySettings = {
   failure: true,
   autoPaused: true,
+  recon: true,
   anomaly: { enabled: true, metric: "sales", pct: 30 },
   daily: { enabled: true, hour: 7 },
   weekly: { enabled: false, hour: 7 },

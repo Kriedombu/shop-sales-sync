@@ -16,19 +16,7 @@ const ROOT = join(import.meta.dirname, "../..")
  * 그 키가 copy에 생기면 빨강이다(⑤ 미룬 줄은 키가 없을 때만 — 키를 넣고도 검사를 미루지 않게)
  * @type {Record<string, string>}
  */
-export const PENDING = {
-  F15: "뒤 순서 13-E",
-  F16: "뒤 순서 13-E",
-  F17: "뒤 순서 13-E",
-  F18: "뒤 순서 13-E",
-  F19: "뒤 순서 13-E",
-  F20: "뒤 순서 13-E",
-  F21: "뒤 순서 13-E",
-  E53: "뒤 순서 13-E",
-  E54: "뒤 순서 13-E",
-  E55: "뒤 순서 13-E",
-  E57: "뒤 순서 13-E",
-}
+export const PENDING = {}
 
 /** @type {Record<string, string[] | string>} */
 const SCREEN = {

@@ -7,7 +7,15 @@ import { randomBytes } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
-import { kstDay } from "../../lib/collect/time.mjs"
+import { addDays, kstDay, kstStart } from "../../lib/collect/time.mjs"
+import {
+  caseIdOf,
+  linkCandidates,
+  listRecon,
+  readCase,
+  reconQueryOf,
+} from "../../lib/data/recon"
+import { reconExportQuery, reconTable } from "../../lib/export/recon"
 import { afterRun } from "../../lib/notify/after-run.mjs"
 import {
   linkRecon,
@@ -15,6 +23,14 @@ import {
   resolveRecon,
   unlinkRecon,
 } from "../../lib/recon/actions"
+import {
+  bankAccounts,
+  connectBank,
+  issueSecret,
+  probeHttp,
+  reconnectSource,
+  testConnection,
+} from "../../lib/ops/sources"
 import { recomputeRecon } from "../../lib/recon/recompute.mjs"
 import { OPEN_STATUSES } from "../../lib/recon/rules.mjs"
 import {
@@ -55,6 +71,8 @@ let seq = 0
 beforeAll(async () => {
   Object.assign(process.env, env, { MOCK_ADMIN_KEY: KEY })
   mock = await mockServer()
+  // 시험 연결 · 비밀 다시 만들기 · 통장 연결이 부르는 모의 서버(서버 환경 변수 — lib/ops/sources probeHttp · faults mockAdmin)
+  process.env.MOCK_BASE_URL = mock.base
   await clean()
 }, 60_000)
 afterAll(async () => {
@@ -450,6 +468,121 @@ describe("입금 대조(뒤 순서 13)", () => {
     )
   }, 120_000)
 
+  it("T-98 화면(13-E): 요약 = 건 표를 따로 센 SQL · 탭 수 합 = 전체 · 내보내기 줄 = 화면 표의 모든 쪽 · 한 건 · 후보 · 다른 고객사", async () => {
+    const from = addDays(TODAY, -89)
+    const all = reconQueryOf({ from, to: TODAY, tab: "all" }, TODAY)
+    expect(all.rejected).toBeNull()
+    const page = await listRecon({ db }, all)
+    const [sql] = await q(
+      URL_A,
+      `SELECT
+        coalesce(sum(expected_won) FILTER (WHERE jsonb_array_length(statement_refs) > 0), 0)::float8 AS expected,
+        count(*) FILTER (WHERE jsonb_array_length(statement_refs) > 0)::int AS expected_count,
+        coalesce(sum(received_won) FILTER (WHERE status IN ('matched', 'late')), 0)::float8 AS matched,
+        count(*) FILTER (WHERE status IN ('matched', 'late'))::int AS matched_count,
+        count(*) FILTER (WHERE status = ANY($3::text[]) AND resolved_at IS NULL)::int AS open,
+        count(*) FILTER (WHERE status = 'waiting')::int AS waiting,
+        coalesce(sum(diff_won) FILTER (WHERE jsonb_array_length(statement_refs) > 0 AND status <> 'waiting'), 0)::float8 AS diff,
+        count(*)::int AS n
+       FROM recon_case WHERE coalesce(pay_date, received_on) BETWEEN $1::date AND $2::date`,
+      [from, TODAY, OPEN],
+    )
+    expect(page.summary).toEqual({
+      expected: sql.expected,
+      expectedCount: sql.expected_count,
+      matched: sql.matched,
+      matchedCount: sql.matched_count,
+      open: sql.open,
+      waiting: sql.waiting,
+      diff: sql.diff,
+    })
+    expect(page.counts.all).toBe(sql.n)
+    expect(
+      page.counts.mismatch +
+        page.counts.waiting +
+        page.counts.matched +
+        page.counts.resolved,
+    ).toBe(page.counts.all)
+    expect(page.counts.mismatch).toBe(sql.open)
+    expect(page.lastAt.bank).not.toBeNull()
+    expect(page.malls.map((m) => m.code)).toEqual([
+      "mall-p",
+      "mall-c",
+      "mall-o",
+      "mall-l",
+    ])
+    // 정산서 곳마다 마지막으로 받은 시각 — 계정 여럿이면 가장 늦은 것 · 판매 곳 이름과 짝(늦음 띠 staleSources)
+    const [last] = await q(
+      URL_A,
+      `SELECT max(a.watermark->>'last_success_at') AS at FROM source_account a
+       WHERE a.source_code = 'settle-o'`,
+    )
+    expect(page.statementSources.map((x) => x.code)).toEqual([
+      "settle-p",
+      "settle-c",
+      "settle-o",
+      "settle-l",
+    ])
+    expect(page.statementSources[2]).toEqual({
+      code: "settle-o",
+      name: "정산서 O",
+      mallName: "모의몰 O",
+      at: last.at,
+    })
+    // 내보내기 = 화면 표(모든 쪽을 이어 붙인 것) — 탭 「전체」 · 「안 맞음」
+    for (const tab of /** @type {const} */ (["all", "mismatch"])) {
+      const q0 = reconQueryOf({ from, to: TODAY, tab }, TODAY)
+      /** @type {string[]} */
+      const ids = []
+      for (let n = 1; ; n++) {
+        const p = await listRecon({ db }, { ...q0, page: n })
+        ids.push(...p.rows.map((r) => r.id))
+        if (n >= p.pages) break
+      }
+      const t = await reconTable({ db }, q0)
+      expect(t.rows.map((r) => r[0])).toEqual(ids)
+      expect(ids).toHaveLength(page.counts[tab])
+    }
+    // 내보내기 주소: 기간이 없거나 90일을 넘으면 거절
+    const sp = (/** @type {Record<string, string>} */ o) =>
+      new URLSearchParams({ format: "csv", ...o })
+    expect(reconExportQuery(sp({ status: "all" }), TODAY)).toEqual({
+      error: "range",
+    })
+    expect(
+      reconExportQuery(sp({ from: addDays(TODAY, -90), to: TODAY }), TODAY),
+    ).toEqual({ error: "range" })
+    expect(
+      reconExportQuery(sp({ from, to: TODAY, status: "mismatch" }), TODAY),
+    ).toMatchObject({ from, to: TODAY, tab: "mismatch" })
+
+    // 한 건(SC-11.1): 금액 다름 — 정산서 · 입금 · 차액 · 기록
+    const short = await caseOfSettle(PA(2))
+    const c = await readCase({ db }, short.id, TODAY)
+    if (!c) throw new Error("건 없음")
+    expect(c.statementList.map((x) => x.settleId)).toEqual([PA(2)])
+    expect(c.deposits.map((d) => d.txnId)).toEqual(short.txn_ids)
+    expect([c.status, c.diff, c.expected]).toEqual([
+      "amount_diff",
+      short.diff_won,
+      short.expected_won,
+    ])
+    expect(c.events.map((e) => e.kind)).toContain("opened")
+    expect(await caseIdOf({ db }, short.case_key)).toBe(short.id)
+    // 없는 건 · 다른 고객사의 건은 같은 null(E57)
+    expect(
+      await readCase({ db }, "00000000-0000-4000-8000-000000000000", TODAY),
+    ).toBeNull()
+    expect(await readCase({ db: dbB }, short.id, TODAY)).toBeNull()
+    // 이어 붙이기 후보(SC-11.3): 입금 없음(표기 바꿈 F20) → 그 입금이 첫 후보(금액 차 0)
+    const rel = await caseOfSettle(PA(7))
+    const rc = await readCase({ db }, rel.id, TODAY)
+    if (!rc) throw new Error("건 없음")
+    const cand = await linkCandidates({ db }, rc)
+    expect(cand[0]).toMatchObject({ kind: "txn", txnId: await relabeledTxn() })
+    expect(cand[0].amount).toBe(rel.expected_won)
+  }, 60_000)
+
   it("T-96: 처리 · 되돌리기 · 이어 붙이기 · 떼기 → 상태가 바뀌고 기록에 남음 · 다시 셈해도 처리 · 짝이 남음", async () => {
     await q(URL_A, "DELETE FROM operator_action WHERE kind LIKE 'recon.%'")
     const short = await caseOfSettle(PA(2))
@@ -681,6 +814,114 @@ describe("입금 대조(뒤 순서 13)", () => {
     const all = await sent()
     expect(all).toHaveLength(2)
     expect(all[1].subject.caseIds).toEqual([(await caseOfSettle(PA(8))).id])
+  }, 120_000)
+
+  it("SC-6 다시 연결: 정산서 넷 · 은행이 시험 연결을 가짐(새 비밀은 맞음 · 틀린 비밀은 auth) · 저장 뒤 다시 받아짐", async () => {
+    for (const code of [...SETTLE, "bank-k"]) {
+      const [accountId] = await accountsOf([code])
+      const fresh = await issueSecret(who, `sec-${code}`, { accountId })
+      if (!fresh.ok) throw new Error(JSON.stringify(fresh))
+      const wrong = await testConnection(who, {
+        accountId,
+        clientId: fresh.data.clientId,
+        secret: "wrong-secret-0000",
+      })
+      expect(wrong, code).toEqual({
+        ok: true,
+        data: { ok: false, error: "auth" },
+      })
+      const saved = await reconnectSource(who, `rec-${code}`, {
+        accountId,
+        clientId: fresh.data.clientId,
+        secret: fresh.data.secret,
+      })
+      expect(saved.ok, `${code} ${JSON.stringify(saved)}`).toBe(true)
+    }
+    // 새 비밀로 다시 받아짐(앞 비밀은 모의 곳에서 못 씀)
+    await collect(await accountsOf([...SETTLE, "bank-k"]), WIN_NOW)
+  }, 120_000)
+
+  it("SC-6.7 통장 연결: 계좌 목록(틀린 비밀은 auth · 저장 0) → 계좌 · 시작일 → 자격 증명 저장 · 시작일부터 받는 작업 · 기록(비밀 없음)", async () => {
+    await resetQueue(URL_A)
+    const [bank] = await accountsOf(["bank-k"])
+    const fresh = await issueSecret(who, "sec-bank", { accountId: bank })
+    if (!fresh.ok) throw new Error(JSON.stringify(fresh))
+    const cred = { clientId: fresh.data.clientId, secret: fresh.data.secret }
+    const before = await q(
+      URL_A,
+      "SELECT secret FROM source_credential WHERE account_id = $1::uuid",
+      [bank],
+    )
+    const bad = await bankAccounts(who, {
+      ...cred,
+      secret: "wrong-secret-0000",
+    })
+    expect(bad).toMatchObject({ ok: false, code: "INVALID", reason: "auth" })
+    const list = await bankAccounts(who, cred)
+    if (!list.ok) throw new Error(JSON.stringify(list))
+    expect(list.data.accountId).toBe(bank)
+    expect(list.data.items.map((x) => x.masked)).toEqual([
+      "****4097",
+      "****1182",
+    ])
+    const from = addDays(TODAY, -20)
+    // 거절: 시작일이 90일 넘음 · 모르는 계좌 · 계좌 없음 · 틀린 비밀 — 저장 0
+    for (const input of [
+      { ...cred, accounts: ["4097"], from: addDays(TODAY, -90) },
+      { ...cred, accounts: ["4097"], from: addDays(TODAY, 1) },
+      { ...cred, accounts: ["9999"], from },
+      { ...cred, accounts: [], from },
+      { ...cred, secret: "wrong-secret-0000", accounts: ["4097"], from },
+    ])
+      expect(
+        (await connectBank(who, "bank-bad", input, probeHttp())).ok,
+        JSON.stringify(input.accounts),
+      ).toBe(false)
+    expect(
+      await q(
+        URL_A,
+        "SELECT secret FROM source_credential WHERE account_id = $1::uuid",
+        [bank],
+      ),
+    ).toEqual(before)
+    const r = await connectBank(who, "bank-connect-1", {
+      ...cred,
+      accounts: ["4097"],
+      from,
+    })
+    if (!r.ok) throw new Error(JSON.stringify(r))
+    expect(r.data.accountId).toBe(bank)
+    expect(r.data.jobIds).toHaveLength(1)
+    const [saved] = await q(
+      URL_A,
+      "SELECT client_id, secret, access_token FROM source_credential WHERE account_id = $1::uuid",
+      [bank],
+    )
+    expect(saved).toEqual({
+      ...{ client_id: cred.clientId },
+      secret: cred.secret,
+      access_token: null,
+    })
+    const [job] = await q(
+      URL_A,
+      "SELECT account_id::text, window_from, status FROM collect_job WHERE id = $1::uuid",
+      [r.data.jobIds[0]],
+    )
+    expect(job.account_id).toBe(bank)
+    expect(new Date(job.window_from).getTime()).toBe(kstStart(from))
+    const [act] = await q(
+      URL_A,
+      "SELECT kind, detail FROM operator_action WHERE request_id = 'bank-connect-1'",
+    )
+    expect(act.kind).toBe("source.connect")
+    expect(act.detail).toMatchObject({
+      accountId: bank,
+      accounts: ["****4097"],
+      from,
+    })
+    expect(JSON.stringify(act.detail)).not.toContain(cred.secret)
+    // 받으면 끝남(새 비밀로)
+    await collect([bank], WIN_NOW)
   }, 120_000)
 })
 

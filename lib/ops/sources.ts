@@ -1,7 +1,10 @@
 // 연결 쪽 쓰기(SC-6 — 먼저 순서 8 · 결정 8-3 · 8-6 ①): 멈춤 · 다시 켜기 · 저절로 멈춤 기준 · 시험 연결 · 다시 연결 ·
 // 파일로 넣는 곳 더하기 · 비밀 다시 만들기(모의 곳). 시험 연결은 트랜잭션 밖에서 모의 서버를 한 번 부르고, 저장은 그 뒤 한 트랜잭션(E38)
 import { REQUEST_TIMEOUT_MS } from "../collect/config.mjs"
-import { probe, PROBE_SOURCES } from "../collect/probe.mjs"
+import { bankAccountList, probe, PROBE_SOURCES } from "../collect/probe.mjs"
+import { AllPaused } from "../collect/errors.mjs"
+import { enqueue } from "../collect/queue.mjs"
+import { addDays, isDay, kstDay, kstStart } from "../collect/time.mjs"
 import { AUTO_PAUSE_MAX, AUTO_PAUSE_MIN } from "../data/connections-query"
 import type { FieldError } from "../settings/rules"
 import {
@@ -311,4 +314,129 @@ export async function issueSecret(
     logAction(tx, who, requestId, "source.secret", { accountId }),
   )
   return ok({ clientId, secret })
+}
+
+// ── 통장 연결(SC-6.7 · 뒤 순서 13 · 결정 D-048) ──
+
+/** 거래 내역을 받을 시작일 — 오늘부터 이 날 수 전까지(시안 W13 BankAccountsSian 「최대 90일 전까지」) */
+export const BANK_FROM_MAX_DAYS = 90
+const BANK_CODE = "bank-k"
+
+/** 고객사의 은행 계정(고객사에 하나 · 데모는 시드가 만든 모의은행 K 계정) */
+async function bankAccountOf(who: Who) {
+  const rows: { id: string; has_cred: boolean }[] = await who.db.$queryRaw`
+    SELECT a.id::text, (c.account_id IS NOT NULL) AS has_cred FROM source_account a
+    LEFT JOIN source_credential c ON c.account_id = a.id
+    WHERE a.source_code = ${BANK_CODE} LIMIT 1`
+  return rows[0] ?? null
+}
+
+/**
+ * 통장 연결 ③ 인증: 빠른조회 자격 증명이 맞으면 그 계정에서 볼 수 있는 계좌 목록(저장 0 — 시험 연결과 같은 꼴).
+ * 틀리면 INVALID(까닭 auth) · 은행에 닿지 못하면 INVALID(까닭 unreachable)
+ */
+export async function bankAccounts(
+  who: Who,
+  input: unknown,
+  http = probeHttp(),
+): Promise<
+  OpsResult<{
+    accountId: string
+    items: { id: string; nickname: string; masked: string }[]
+  }>
+> {
+  const i = (input ?? {}) as Record<string, unknown>
+  const errors = credErrors(i)
+  if (errors.length) return invalid(errors)
+  const acc = await bankAccountOf(who)
+  if (!acc) return notFound()
+  const c = i as unknown as CredInput
+  const r = await bankAccountList(http, {
+    clientId: c.clientId.trim(),
+    secret: c.secret.trim(),
+  })
+  if (!r.ok) return invalid([], r.error)
+  return ok({ accountId: acc.id, items: r.items })
+}
+
+/**
+ * 통장 연결 ④ 연결: 고른 계좌(1개 이상) · 시작일(오늘부터 90일 전까지) → 자격 증명 저장(다시 연결과 같은 꼴 — 토큰 비움 ·
+ * 저절로 멈춤 풀기) → 시작일부터 오늘까지 받기(기간 다시 수집 작업 · 기록 source.connect). 자격이 틀리면 저장 0
+ */
+export async function connectBank(
+  who: Who,
+  requestId: string,
+  input: unknown,
+  http = probeHttp(),
+  now = Date.now(),
+): Promise<OpsResult<{ accountId: string; jobIds: string[] }>> {
+  const i = (input ?? {}) as Record<string, unknown>
+  const errors = credErrors(i)
+  const today = kstDay(now)
+  const picked = Array.isArray(i.accounts) ? i.accounts : []
+  if (
+    picked.length === 0 ||
+    picked.length > 10 ||
+    !picked.every((x) => typeof x === "string") ||
+    new Set(picked).size !== picked.length
+  )
+    errors.push({ field: "accounts", code: "required" })
+  if (!isDay(i.from)) errors.push({ field: "from", code: "format" })
+  else {
+    const from = i.from as string
+    if (from > today || from < addDays(today, -(BANK_FROM_MAX_DAYS - 1)))
+      errors.push({ field: "from", code: "range" })
+  }
+  if (errors.length) return invalid(errors)
+  const acc = await bankAccountOf(who)
+  if (!acc) return notFound()
+  const c = i as unknown as CredInput
+  const cred = { clientId: c.clientId.trim(), secret: c.secret.trim() }
+  const list = await bankAccountList(http, cred)
+  if (!list.ok) return invalid([], list.error)
+  const chosen = list.items.filter((x) => picked.includes(x.id))
+  if (chosen.length !== picked.length)
+    return invalid([{ field: "accounts", code: "unknown" }])
+  const accountId = acc.id
+  const from = i.from as string
+  await who.db.$transaction(async (tx) => {
+    const a = await lockAccount(tx, accountId)
+    if (!a) return
+    if (acc.has_cred)
+      await tx.$executeRaw`
+        UPDATE source_credential SET client_id = ${cred.clientId}, secret = ${cred.secret},
+          access_token = NULL, access_expires_at = NULL, updated_at = clock_timestamp()
+        WHERE account_id = ${accountId}::uuid`
+    else
+      await tx.$executeRaw`
+        INSERT INTO source_credential (account_id, client_id, secret, updated_at)
+        VALUES (${accountId}::uuid, ${cred.clientId}, ${cred.secret}, clock_timestamp())`
+    if (a.paused_at !== null && a.pause_reason === "auto")
+      await tx.$executeRaw`
+        UPDATE source_account SET paused_at = NULL, paused_by = NULL, pause_reason = NULL, consecutive_failures = 0
+        WHERE id = ${accountId}::uuid`
+  })
+  try {
+    const r = await enqueue(who.db, {
+      kind: "recollect",
+      requestId,
+      operatorId: who.operatorId,
+      accountIds: [accountId],
+      window: {
+        from: new Date(kstStart(from)),
+        to: new Date(kstStart(addDays(today, 1))),
+      },
+      rejectAllPaused: true,
+      // 비밀은 기록에 남기지 않는다 · 계좌는 가린 번호만
+      action: {
+        kind: "source.connect",
+        detail: { accountId, accounts: chosen.map((x) => x.masked), from },
+      },
+      now,
+    })
+    return ok({ accountId, jobIds: r.jobIds })
+  } catch (e) {
+    if (e instanceof AllPaused) return conflict("all_paused")
+    throw e
+  }
 }

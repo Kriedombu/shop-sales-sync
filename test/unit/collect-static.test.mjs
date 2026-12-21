@@ -301,8 +301,6 @@ describe("계정을 브랜드와 묶는 조회는 LEFT JOIN (뒤 순서 13 · li
     "lib/recon/recompute.mjs": "정산서 계정만(늘 브랜드가 있음)",
     "lib/agent/runs.ts": "광고 예산 제안(매체 계정 — 늘 브랜드가 있음)",
     "lib/agent/spikes.mjs": "광고비 급증(매체 계정 — 늘 브랜드가 있음)",
-    "lib/data/connections.ts":
-      "뒤 순서 13-E — SC-6 은행 줄(「고객사 전체」 · 종류 은행 · 정산서)은 디자인 게이트 뒤 화면과 함께 · 시험이 SEED_ACCOUNTS − 1로 표시",
   }
   it("lib · app에 예외 밖 INNER JOIN 없음 · 예외는 아직 INNER JOIN을 씀(낡은 예외 없음)", () => {
     const all = [

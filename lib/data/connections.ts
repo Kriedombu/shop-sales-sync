@@ -6,6 +6,7 @@
 // - 자격 증명은 클라이언트 ID와 비밀 끝 4자만 내보낸다(비밀 · 토큰은 화면으로 넘기지 않음)
 import { addDays, kstDay, kstStart } from "../collect/time.mjs"
 import type { Session } from "../auth/session-core"
+import { BRAND_NAME } from "../db/brand.mjs"
 import { isUuid } from "../ops/common"
 import { reflectedThrough } from "../sales/read"
 import { nextSchedule } from "./runs"
@@ -16,6 +17,7 @@ import {
   type ConnectionRow,
   type ConnFilter,
   type ConnState,
+  type SourceKind,
   type HistoryFilter,
 } from "./connections-query"
 
@@ -25,9 +27,9 @@ type Raw = {
   id: string
   source_code: string
   source_name: string
-  kind: "sales" | "ad"
+  kind: SourceKind
   transport: "api" | "file"
-  brand_id: string
+  brand_id: string | null
   brand_name: string
   display_name: string | null
   paused_at: Date | null
@@ -43,18 +45,18 @@ type Raw = {
 
 const ROWS_SQL = `
 SELECT a.id::text, a.source_code, s.display_name AS source_name, s.kind::text AS kind, s.transport::text AS transport,
-  a.brand_id, b.name AS brand_name, a.display_name, a.paused_at, a.pause_reason::text AS pause_reason,
+  a.brand_id, ${BRAND_NAME} AS brand_name, a.display_name, a.paused_at, a.pause_reason::text AS pause_reason,
   a.consecutive_failures, a.auto_pause_threshold, a.watermark,
   j.id::text AS job_id, j.status::text AS job_status, j.next_run_at, j.last_error_type
 FROM source_account a
 JOIN source s ON s.code = a.source_code
-JOIN brand b ON b.id = a.brand_id
+LEFT JOIN brand b ON b.id = a.brand_id
 LEFT JOIN LATERAL (
   SELECT id, status, next_run_at, last_error_type FROM collect_job
   WHERE account_id = a.id ORDER BY created_at DESC, id DESC LIMIT 1
 ) j ON TRUE`
 
-const ORDER = ` ORDER BY s.transport, a.brand_id, a.source_code, a.display_name NULLS FIRST, a.id`
+const ORDER = ` ORDER BY s.transport, a.brand_id NULLS LAST, a.source_code, a.display_name NULLS FIRST, a.id`
 
 function stateOf(r: Raw, reflected: string | null, today: string): ConnState {
   if (r.paused_at) return "paused"
@@ -107,6 +109,9 @@ export type ConnectionsPage = {
   all: number
   sales: number
   ad: number
+  /** 정산서 · 은행 통장(뒤 순서 13 · 입금 대조) */
+  settlement: number
+  bank: number
   failed: number
   page: number
   pages: number
@@ -147,6 +152,8 @@ export async function listConnections(
     sales: all.filter((r) => r.transport === "api" && r.kind === "sales")
       .length,
     ad: all.filter((r) => r.transport === "api" && r.kind === "ad").length,
+    settlement: all.filter((r) => r.kind === "settlement").length,
+    bank: all.filter((r) => r.kind === "bank").length,
     failed: all.filter((r) => r.state === "failed").length,
     page,
     pages,
@@ -365,13 +372,21 @@ export async function brandList(s: Pick<Session, "db">) {
   )
 }
 
+/** 통장 연결(SC-6.7) — 고객사의 은행 계정 ID(고객사에 하나 · 없으면 null) */
+export async function bankAccountId(s: Pick<Session, "db">) {
+  const rows = await s.db.$queryRawUnsafe<{ id: string }[]>(
+    "SELECT a.id::text FROM source_account a WHERE a.source_code = 'bank-k' LIMIT 1",
+  )
+  return rows[0]?.id ?? null
+}
+
 /** 연결 추가 ① 곳 고르기 — 곳마다 연결된 계정 수(파일 곳은 종류마다) */
 export async function sourceTiles(s: Pick<Session, "db">) {
   return s.db.$queryRawUnsafe<
     {
       code: string
       name: string
-      kind: "sales" | "ad"
+      kind: SourceKind
       transport: "api" | "file"
       connected: number
     }[]

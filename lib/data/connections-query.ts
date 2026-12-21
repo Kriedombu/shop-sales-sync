@@ -22,13 +22,17 @@ export const CONN_STATES = [
 ] as const
 export type ConnState = (typeof CONN_STATES)[number]
 
+/** 곳 종류 — 정산서 · 은행 통장은 뒤 순서 13(입금 대조 · 결정 D-047) */
+export type SourceKind = "sales" | "ad" | "settlement" | "bank"
+
 export type ConnectionRow = {
   id: string
   source: string
   sourceName: string
-  kind: "sales" | "ad"
+  kind: SourceKind
   transport: "api" | "file"
-  brand: string
+  /** 은행 계정은 고객사에 하나라 브랜드가 없음(null · 이름은 「고객사 전체」) */
+  brand: string | null
   brandName: string
   /** 파일 곳은 넣은 사람이 정한 이름 · API 곳은 null */
   fileName: string | null
@@ -50,13 +54,21 @@ export type ConnectionRow = {
 
 export type ConnFilter = {
   page: number
-  kind: "all" | "sales" | "ad" | "file"
+  kind: (typeof CONN_KINDS)[number]
   state: ConnState | "all"
   /** 곳 · 브랜드 · 이름 일부 */
   q: string
 }
 
-const KINDS = ["all", "sales", "ad", "file"] as const
+export const CONN_KINDS = [
+  "all",
+  "sales",
+  "ad",
+  "settlement",
+  "bank",
+  "file",
+] as const
+const KINDS = CONN_KINDS
 
 /** 주소 → 거르기(모르는 값은 기본) */
 export function connFilterOf(
