@@ -88,6 +88,42 @@ describe("watch_run — 중단 낱말이면 묶음째 끊음 (D-043)", () => {
   })
 })
 
+describe("watch_run — 감시 고리가 비정상으로 끝나면 단계 결과를 믿지 않음 (R-086)", () => {
+  it("감시 고리를 SIGKILL → 쓰기 실패를 무시하고 0으로 끝나는 단계도 99 · 「출력 감시가 끊김」(거짓 통과 없음)", async () => {
+    const part = join(TMP, "lost.txt")
+    // 단계: 출력이 끊겨도(EPIPE) 무시하고 0으로 끝남 — 고치기 전 Ctrl-C 뒤 e2e가 요약에 「✓」로 남은 꼴
+    const child = spawn(
+      "bash",
+      [
+        "-c",
+        `source ${LIB}; watch_run ${part} sh -c 'trap "" PIPE; echo 시작; sleep 2; echo 끝 2>/dev/null; exit 0'; echo "code=$? line=$FATAL_LINE"`,
+      ],
+      { cwd: ROOT },
+    )
+    let stdout = ""
+    child.stdout.on("data", (d) => (stdout += d))
+    const exited = new Promise((res) => child.on("exit", res))
+    for (let i = 0; i < 100; i++) {
+      try {
+        if (readFileSync(part, "utf8").includes("시작")) break
+      } catch {
+        // 아직 없음
+      }
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    // 감시 고리 = 실행기 bash의 자식 중 bash(단계는 sh)
+    const kids = spawnSync("pgrep", ["-P", String(child.pid), "-x", "bash"], {
+      encoding: "utf8",
+    }).stdout.trim()
+    expect(kids).toMatch(/^\d+$/)
+    process.kill(Number(kids), "SIGKILL")
+    await exited
+    expect(stdout.trim()).toMatch(
+      /^code=99 line=출력 감시가 끊김 — 이 단계 결과를 믿을 수 없음 \(감시 종료 코드 137\)$/,
+    )
+  }, 20_000)
+})
+
 describe("fingerprint — 커밋 안 한 변경 · 새 파일까지 담은 작업 트리 지문", () => {
   it("새 파일이 생기면 바뀌고 지우면 돌아옴", () => {
     const repo = mkdtempSync(join(TMP, "repo-"))

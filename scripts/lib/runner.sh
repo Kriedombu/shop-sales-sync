@@ -14,6 +14,7 @@
 FATAL_RE='EADDRINUSE|JavaScript heap out of memory|ENOSPC|dockerDesktopLinuxEngine|Cannot connect to the Docker daemon|ECONNREFUSED 127\.0\.0\.1:55432|reach database server at .?127\.0\.0\.1.?:55432'
 FATAL_LINE=""
 STOPPED_LINE="사람이 멈춤(Ctrl-C · 터미널 닫음 · 종료 신호)"
+LOST_LINE="출력 감시가 끊김 — 이 단계 결과를 믿을 수 없음"
 
 # watch_run <출력 파일> <명령…> — 명령의 종료 코드 · 중단이면 99(FATAL_LINE에 걸린 줄)
 watch_run() {
@@ -40,7 +41,13 @@ watch_run() {
       fi
     done
   }
-  code=${PIPESTATUS[0]}
+  local codes=("${PIPESTATUS[@]}")
+  code=${codes[0]}
+  # 감시 고리가 끝까지 읽지 못하고 끝남(신호 처리 밖의 죽음 — SIGKILL 등) → 단계 출력을 못 봤으니 단계의 종료 코드를 믿지 않음.
+  # 고치기 전 Ctrl-C 뒤 e2e가 출력을 버린 채 0으로 끝나 요약에 거짓 「✓」가 남았다(2026-12-21 · R-084 · R-086)
+  if [ "${codes[1]}" != 0 ] && [ ! -s "$hitf" ]; then
+    printf '%s\n' "$LOST_LINE (감시 종료 코드 ${codes[1]})" > "$hitf"
+  fi
   if [ -s "$hitf" ]; then
     kill -KILL -- "-$(cat "$pidf")" 2>/dev/null
     FATAL_LINE=$(head -c 300 "$hitf")
