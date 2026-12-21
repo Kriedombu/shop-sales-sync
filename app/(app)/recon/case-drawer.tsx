@@ -5,7 +5,13 @@
 // 처리함: 되돌리기(가운데 확인 창), 조회자: 「관리자만 할 수 있습니다」. 이어 붙이기(SC-11.3 · ?step=link)는 같은 서랍 안 단계
 // 다른 고객사의 건 · 없는 건은 같은 「찾을 수 없습니다」(E57)
 import { useRouter } from "next/navigation"
-import { useState, useTransition, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react"
 import {
   Alert,
   Button,
@@ -117,6 +123,29 @@ function eventText(e: ReconCase["events"][number]) {
     return st ? `${label} — ${st}` : label
   }
   return label
+}
+
+/**
+ * 임시(협업 요청 K-19): kui 떠남 막기는 확인 창이 잠긴 동안 같은 주소 기록을 더했다가 풀릴 때 history.back()으로 지우는데, 그 popstate가
+ * 서랍의 뒤로 가기 감시(use-overlay onPop)에 닿는다. 서랍은 줄을 누른 순간(주소가 ?case=로 바뀌기 전) 열려 「연 주소」를 /recon으로
+ * 기억하므로 「뒤로 갔다」고 보고 닫는다(2026-12-22 e2e 흔적 — 확인 창 「되돌리기」 클릭과 같은 호출 줄). 닫기 요청이 popstate에서 왔고
+ * 주소의 case가 아직 이 건이면 무시한다 — 진짜 뒤로 가기(주소에서 건이 빠지거나 바뀜)는 그대로 닫힘. test/e2e/recon-screen.test.mjs가 지킴
+ */
+function usePopstateClose() {
+  const popping = useRef(false)
+  useEffect(() => {
+    const mark = () => {
+      popping.current = true
+      setTimeout(() => (popping.current = false), 0)
+    }
+    window.addEventListener("popstate", mark, true)
+    return () => window.removeEventListener("popstate", mark, true)
+  }, [])
+  /** 이 닫기 요청을 무시할지 — popstate에서 왔고 주소가 아직 이 건 */
+  return (caseId: string | null) =>
+    popping.current &&
+    caseId !== null &&
+    new URLSearchParams(location.search).get("case") === caseId
 }
 
 /** 처리 덩이(SC-11.2) — 서랍 맨 위 제자리 */
@@ -711,6 +740,7 @@ export function CaseDrawer({
   const router = useRouter()
   const c = drawer && "data" in drawer ? drawer.data : null
   const admin = role === "admin"
+  const leakedPop = usePopstateClose()
   const [flash, setFlash] = useState<Flash | null>(
     sample?.flash && c ? { ...sample.flash, id: c.id } : null,
   )
@@ -879,7 +909,9 @@ export function CaseDrawer({
         placement="right"
         size="panel"
         isOpen={drawer !== null || loading}
-        onOpenChange={(o) => (o ? undefined : onClose())}
+        onOpenChange={(o) =>
+          o || leakedPop(c?.id ?? null) ? undefined : onClose()
+        }
         closeLabel={D.close}
         footer={footer}
       >
@@ -915,42 +947,47 @@ export function CaseDrawer({
             onResolve={() => onStep("resolve")}
           />
         ) : (
-          <CaseBody
-            key={drawer.data.id}
-            c={drawer.data}
-            role={role}
-            onUnlink={unlink}
-            unlinking={unlinking}
-            top={
-              <>
-                {shownFlash ? (
-                  <Alert
-                    tone={shownFlash.tone}
-                    title={shownFlash.title}
-                    {...(shownFlash.description
-                      ? { description: shownFlash.description }
-                      : {})}
-                  />
-                ) : null}
-                {inResolve ? (
-                  <ResolveBlock
-                    c={drawer.data}
-                    {...(sample?.resolve ? { sample: sample.resolve } : {})}
-                    onCancel={() => onStep(null)}
-                    onDone={() => {
-                      setFlash({
-                        id: drawer.data.id,
-                        tone: "success",
-                        title: RS.done,
-                        description: RS.doneHelp,
-                      })
-                      onStep(null)
-                    }}
-                  />
-                ) : null}
-              </>
-            }
-          />
+          // 임시(협업 요청 K-18): 서랍 폭에서 표는 목록 꼴이고 숨은 표(grid · tabindex 0)가 DOM에 남는다 — kui DialogBody는 숨은 것까지
+          // 「초점 갈 곳」으로 세어 스크롤되는 몸에 tabIndex를 주지 않아(dialog-parts.js FOCUSABLE) 키보드로 몸을 넘길 수 없음(axe
+          // scrollable-region-focusable). 고쳐지면 이 묶음을 뺀다 — test/e2e/recon-previews.test.mjs의 axe가 지킴
+          <div role="region" aria-label={D.body} tabIndex={0}>
+            <CaseBody
+              key={drawer.data.id}
+              c={drawer.data}
+              role={role}
+              onUnlink={unlink}
+              unlinking={unlinking}
+              top={
+                <>
+                  {shownFlash ? (
+                    <Alert
+                      tone={shownFlash.tone}
+                      title={shownFlash.title}
+                      {...(shownFlash.description
+                        ? { description: shownFlash.description }
+                        : {})}
+                    />
+                  ) : null}
+                  {inResolve ? (
+                    <ResolveBlock
+                      c={drawer.data}
+                      {...(sample?.resolve ? { sample: sample.resolve } : {})}
+                      onCancel={() => onStep(null)}
+                      onDone={() => {
+                        setFlash({
+                          id: drawer.data.id,
+                          tone: "success",
+                          title: RS.done,
+                          description: RS.doneHelp,
+                        })
+                        onStep(null)
+                      }}
+                    />
+                  ) : null}
+                </>
+              }
+            />
+          </div>
         )}
       </Drawer>
       {c && c.resolved && admin ? (

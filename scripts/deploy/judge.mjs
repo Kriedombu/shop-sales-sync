@@ -65,6 +65,8 @@ export function mainPages(jobId) {
     ...(jobId ? [`/collect/jobs/${jobId}`] : []),
     "/collect/faults",
     "/connections",
+    "/connections/new/bank",
+    "/recon",
     "/notifications",
     "/settings/costs",
     "/settings/members",

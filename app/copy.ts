@@ -1722,6 +1722,7 @@ export const COPY = {
       },
       drawer: {
         close: "닫기",
+        body: "대조 건 내용",
         loading: "대조 건을 불러오는 중",
         payout: (won: string) => `지급액 ${won}`,
         statement: "정산서",

@@ -366,7 +366,8 @@ function AccountsStep({
     try {
       const r = await connectBankAccount({ ...cred, accounts: picked, from })
       if (r.ok) {
-        router.push("/connections")
+        // 새 통장 줄이 맨 위에 보이게 종류 「은행 통장」으로 거른 목록(시안 W13 통장 줄 — 브랜드 없는 계정은 전체 목록 끝)
+        router.push("/connections?kind=bank")
         return
       }
       const reason = (r as { reason?: string }).reason
