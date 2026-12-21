@@ -27,6 +27,7 @@ import {
   FAULT_CATALOG,
   FAULT_SOURCES,
   FAULT_TTL_MIN,
+  faultSupported,
 } from "@/lib/faults/catalog.mjs"
 import type { FaultOn } from "@/lib/ops/faults"
 import { clearFaults, setFault } from "./actions"
@@ -209,7 +210,8 @@ function FaultsBoard({
       srLabel: faultName(f),
       isNowrap: true,
       cell: (r) => {
-        if (!(f.sources as readonly string[]).includes(r.letter)) return ""
+        // 글자만 보면 정산서 P · 모의몰 P가 같아 은행 · 정산서 사고 칸이 판매 곳에도 생김 — 종류까지 보는 판정 하나로
+        if (!faultSupported(r.code, f.code)) return ""
         const k = key(r.code, f.code)
         const until = untilOf.get(k)
         const isOn = override.get(k) ?? until !== undefined

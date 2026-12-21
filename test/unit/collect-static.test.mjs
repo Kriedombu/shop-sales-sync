@@ -328,6 +328,37 @@ describe("계정을 브랜드와 묶는 조회는 LEFT JOIN (뒤 순서 13 · li
   })
 })
 
+describe("곳이 사고를 받는지는 글자만 보지 않음 (뒤 순서 13 · lib/faults/catalog.mjs faultSupported)", () => {
+  // 정산서 P와 모의몰 P는 글자가 같다 — 글자만 보면 은행 · 정산서 사고 칸이 판매 곳에도 생겼다(사고 스위치 칸 98 ≠ 61 · 0654072 CI)
+  const LETTER_ONLY = /\.sources\b[^;\n]*\.includes\(\s*\w+\.letter\s*\)/
+  /** @type {Record<string, string>} */
+  const EXCEPT = {
+    "lib/faults/catalog.mjs": "faultSupported 자신(글자 뒤에 종류를 봄)",
+    "lib/mock/store.mjs":
+      "모의 서버의 supports(글자 뒤에 종류를 봄 · 앱과 따로 도는 서버)",
+  }
+  it("lib · app에 예외 밖 글자만 보는 판정 없음 · 예외는 아직 그 꼴(낡은 예외 없음)", () => {
+    const all = [
+      ...sourcesUnder(join(DIR, "..")),
+      ...sourcesUnder(join(DIR, "../../app")),
+    ]
+    const hit = all
+      .filter(({ src }) => LETTER_ONLY.test(src))
+      .map(({ file }) => file)
+    expect(hit.filter((f) => !(f in EXCEPT))).toEqual([])
+    expect(Object.keys(EXCEPT).filter((f) => !hit.includes(f))).toEqual([])
+  })
+  it("견본: 글자만 보는 판정을 잡고 공용 함수는 넘김", () => {
+    expect(
+      LETTER_ONLY.test(
+        'if (!(f.sources as readonly string[]).includes(r.letter)) return ""',
+      ),
+    ).toBe(true)
+    expect(LETTER_ONLY.test("!f.sources.includes(s.letter)")).toBe(true)
+    expect(LETTER_ONLY.test("if (!faultSupported(r.code, f.code))")).toBe(false)
+  })
+})
+
 describe("겹쳐 받기 꼴 (먼저 순서 6)", () => {
   it("모의몰 O: 다음 오프셋은 offset + 100 − 겹침(20) · 끝 응답의 total을 첫 total과 견줌", async () => {
     const { OFFSET_OVERLAP } = await import("../../lib/collect/config.mjs")
