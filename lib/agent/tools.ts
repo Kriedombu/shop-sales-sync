@@ -84,7 +84,7 @@ export const TOOL_DEFS = [
     name: "find_spikes",
     description:
       "광고비가 급증한 캠페인을 찾는다. 기준: 그날 광고비 ≥ 앞 7일 평균 × 2.5 그리고 1만 원 이상(앞 7일 가운데 빠진 날이 있는 캠페인은 견주지 않음). " +
-      "day를 주지 않으면 어제(한국 날짜). 결과마다 매체에서 읽은 지금 일 예산 budgetWon을 준다(읽지 못하면 null).",
+      "day를 주지 않으면 어제(한국 날짜). 결과마다 매체에서 읽은 지금 일 예산 budgetWon과 제안 금액 범위 proposalMinWon – proposalMaxWon을 준다(예산을 읽지 못하면 모두 null).",
     strict: true,
     input_schema: {
       type: "object",
@@ -302,8 +302,9 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
 
 // ── find_spikes ──
 
-/** 모델에 주는 급증 한 줄(계정 ID는 내부용이라 뺌) */
-const spikeOut = (s: Spike, budgetWon: number | null) => ({
+/** 모델에 주는 급증 한 줄(계정 ID는 내부용이라 뺌) · 제안 범위는 서버가 셈해 준다 —
+ * 모델이 0.3배를 스스로 셈하면 그 숫자가 근거에 없어 「확인 못 한 숫자」가 됨(재현 R-089) */
+export const spikeOut = (s: Spike, budgetWon: number | null) => ({
   source: s.source,
   sourceName: s.sourceName,
   brand: s.brand,
@@ -317,6 +318,8 @@ const spikeOut = (s: Spike, budgetWon: number | null) => ({
   from: s.from,
   to: s.to,
   budgetWon,
+  proposalMinWon: budgetWon === null ? null : proposalRange(budgetWon).min,
+  proposalMaxWon: budgetWon === null ? null : proposalRange(budgetWon).max,
 })
 
 async function spikesTool(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
