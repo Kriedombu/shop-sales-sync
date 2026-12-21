@@ -215,7 +215,7 @@
 - [요구 구체화](docs/spec/README.md) — 요구 ID · 시험 목록(T-01–T-79) · 요구사항-검증 추적표 · 정한 값
   - [화면 동작](docs/spec/screens.md) · [API 계약](docs/spec/api.md) · [데이터 모델](docs/spec/data-model.md) · [예외 처리 기준](docs/spec/exceptions.md)
 - [결정 기록](docs/decisions.md) — D-001–D-041. 고른 것 · 견준 안 · 대가 · 확인 방법
-- [재현 기록](docs/repro-log.md) — 원문이 정한 네 사고 R-101–R-104(옛 꼴에서 사고가 나고 지금 코드에서 막히는 것 · 화면 캡처 `docs/repro/`) · 만들며 난 결함 R-001–R-083 · 배포 뒤 확인 R-201–R-203
+- [재현 기록](docs/repro-log.md) — 원문이 정한 네 사고 R-101–R-104(옛 꼴에서 사고가 나고 지금 코드에서 막히는 것 · 화면 캡처 `docs/repro/`) · 만들며 난 결함 R-001–R-085 · 배포 뒤 확인 R-201–R-203
 - [협업 요청](docs/협업-요청.md) — 사람 단계 · 판정 · 다른 레포 요청
 
 <!-- sql:start — pnpm sql:plans가 다시 씀 · 손으로 고치지 않음 -->
@@ -1811,9 +1811,9 @@ WITH runs AS (
     coalesce(sum(j.deduped), 0)::int AS deduped, coalesce(sum(j.stale), 0)::int AS stale,
     coalesce(sum(j.attempts), 0)::int AS retries,
     count(*) FILTER (WHERE j.status = 'running' OR (j.status = 'queued' AND j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => 600)))::int AS active,
+      AND t.received_at > clock_timestamp() - make_interval(secs => 600::float8)))::int AS active,
     count(*) FILTER (WHERE j.status = 'queued' AND NOT (j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => 600)))::int AS later,
+      AND t.received_at > clock_timestamp() - make_interval(secs => 600::float8)))::int AS later,
     count(*) FILTER (WHERE j.status = 'retry_wait')::int AS waiting,
     count(*) FILTER (WHERE j.status = 'done')::int AS done,
     count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed,
@@ -1960,9 +1960,9 @@ WITH runs AS (
     coalesce(sum(j.deduped), 0)::int AS deduped, coalesce(sum(j.stale), 0)::int AS stale,
     coalesce(sum(j.attempts), 0)::int AS retries,
     count(*) FILTER (WHERE j.status = 'running' OR (j.status = 'queued' AND j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => 600)))::int AS active,
+      AND t.received_at > clock_timestamp() - make_interval(secs => 600::float8)))::int AS active,
     count(*) FILTER (WHERE j.status = 'queued' AND NOT (j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => 600)))::int AS later,
+      AND t.received_at > clock_timestamp() - make_interval(secs => 600::float8)))::int AS later,
     count(*) FILTER (WHERE j.status = 'retry_wait')::int AS waiting,
     count(*) FILTER (WHERE j.status = 'done')::int AS done,
     count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed,

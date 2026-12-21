@@ -41,6 +41,8 @@ step() {
   local start end code part
   [ "$STOP" = 0 ] || return 99
   start=$(date +%s)
+  # 터미널에만(요약 파일에는 안 씀) — 긴 단계(e2e 수십 분)가 멈춘 것처럼 보이지 않게
+  echo "… $name 도는 중 — $(date +%H:%M:%S) 시작 · 멈추려면 Ctrl-C(단계를 끊고 「중단」으로 요약 · 알림)"
   part="$OUT_DIR/verify-step.log"
   echo "===== $name: $*" >> "$LOG"
   watch_run "$part" "$@"

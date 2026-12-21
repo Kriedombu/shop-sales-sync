@@ -1,8 +1,9 @@
 // 결정 D-043 — 사람이 돌리는 긴 실행기(scripts/verify-run.sh · scripts/shots-run.sh)가 시간을 헛되이 쓰지 않음
 // - 남은 단계를 못 쓰게 하는 실패(포트 · 메모리 · 디스크 · Docker · 시험 DB)가 출력에 보이면 그 자리에서 묶음째 끊고 「중단」
 // - 보통 실패는 끊지 않음(한 번에 모든 실패를 봄) · 시작 전 Docker 확인 · 요약 머리의 작업 트리 지문 · 도는 중 고쳐도 안전(main)
+// - 사람이 멈춤(Ctrl-C): 단계는 새 세션이라 터미널 신호가 닿지 않음 → 감시 고리가 받아 단계를 끊고 「중단」 · 알림(재현 R-084)
 // 가짜 docker · pnpm을 PATH 앞에 두는 위반 주입 — 실제 요약 파일을 덮지 않게 VERIFY_OUT_DIR · 알림이 가지 않게 HOME을 임시 폴더로
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import {
   chmodSync,
   mkdtempSync,
@@ -159,6 +160,59 @@ describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
     expect(b.sum).toContain("✗ guard 종료 코드 1")
     expect(b.sum).toContain("✓ test:unit")
   })
+})
+
+describe("verify-run.sh — 사람이 멈춤(Ctrl-C)이면 단계를 끊고 「중단」 (R-084)", () => {
+  it("터미널 묶음에 SIGINT → 곧 끝남 · 요약 머리 「중단 — guard」 · 손주 sleep까지 끊김 · 뒤 단계 안 돎", async () => {
+    const out = mkdtempSync(join(TMP, "out-"))
+    const bin = fakeBin({
+      pnpm: 'if [ "$1" = guard ]; then sleep $((42+1)).7 & echo 시작; sleep 30; fi; echo "pnpm $*"; exit 0',
+    })
+    // detached: 터미널처럼 실행기만의 묶음(process group) — 그 묶음에 보낸 신호 = 터미널의 Ctrl-C
+    const child = spawn("bash", ["scripts/verify-run.sh", "fast"], {
+      cwd: ROOT,
+      detached: true,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        VERIFY_OUT_DIR: out,
+        HOME: out,
+      },
+    })
+    let stdout = ""
+    child.stdout.on("data", (d) => (stdout += d))
+    const exited = new Promise((res) => child.on("exit", (code) => res(code)))
+    const until = async (/** @type {() => boolean} */ ok) => {
+      for (let i = 0; i < 200 && !ok(); i++)
+        await new Promise((r) => setTimeout(r, 50))
+      return ok()
+    }
+    const part = join(out, "verify-step.log")
+    const started = await until(() => {
+      try {
+        return readFileSync(part, "utf8").includes("시작")
+      } catch {
+        return false
+      }
+    })
+    expect(started).toBe(true)
+    expect(stdout).toMatch(/… guard 도는 중 — [0-9]{2}:[0-9]{2}:[0-9]{2} 시작/)
+    const t = Date.now()
+    process.kill(-(/** @type {number} */ (child.pid)), "SIGINT")
+    const code = await Promise.race([
+      exited,
+      new Promise((r) => setTimeout(() => r("시간 넘김"), 15_000)),
+    ])
+    if (code === "시간 넘김")
+      process.kill(-(/** @type {number} */ (child.pid)), "SIGKILL")
+    expect(code).toBe(1)
+    expect(Date.now() - t).toBeLessThan(10_000)
+    const sum = readFileSync(join(out, "verify-fast.txt"), "utf8")
+    expect(sum.split("\n")[0]).toMatch(/^판정: 중단 — guard/)
+    expect(sum).toContain("사람이 멈춤")
+    expect(sum).not.toContain("spec:check")
+    expect(leftover("43.7")).toBe(false)
+  }, 30_000)
 })
 
 describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고쳐도 안전)", () => {

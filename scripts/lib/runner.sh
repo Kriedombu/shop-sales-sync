@@ -5,11 +5,15 @@
 #   (보통 시험 실패는 끊지 않음 — 한 번에 모든 실패를 봐야 원인 꼴을 묶어 고침)
 # - fingerprint: 커밋 안 한 변경 · 새 파일까지 담은 작업 트리 지문 — 요약 머리에 적어, 결과가 지금 코드의 것인지 견줌
 #   (실행 뒤 `bash scripts/lib/runner.sh fingerprint`가 요약 머리와 다르면 그 결과는 낡음)
+# - 사람이 멈춤(Ctrl-C · 터미널 닫음 · 종료 신호): 단계는 새 세션(setsid)이라 터미널의 Ctrl-C가 닿지 않는다 → 감시 고리가 신호를 받아
+#   단계를 묶음째 끊고 99(FATAL_LINE = STOPPED_LINE) · 실행기는 「중단」으로 요약 · 끝 알림 한 번. 고치기 전에는 Ctrl-C가 감시 고리만
+#   죽여 단계는 출력을 버린 채 끝까지 돌고 실행기도 그 단계를 기다렸다(2026-12-21 · 재현 R-084)
 # 백그라운드 작업(&)을 쓰지 않음: 단계 출력을 파이프로 받는 감시 고리가 끊음
 
 # 이 낱말이 단계 출력에 나오면 남은 시험 · 그림은 모두 빨강이거나 뜻이 없음
 FATAL_RE='EADDRINUSE|JavaScript heap out of memory|ENOSPC|dockerDesktopLinuxEngine|Cannot connect to the Docker daemon|ECONNREFUSED 127\.0\.0\.1:55432|reach database server at .?127\.0\.0\.1.?:55432'
 FATAL_LINE=""
+STOPPED_LINE="사람이 멈춤(Ctrl-C · 터미널 닫음 · 종료 신호)"
 
 # watch_run <출력 파일> <명령…> — 명령의 종료 코드 · 중단이면 99(FATAL_LINE에 걸린 줄)
 watch_run() {
@@ -26,6 +30,8 @@ watch_run() {
     echo "$BASHPID" > "$pidf"
     exec setsid "$@"
   ) 2>&1 | {
+    # 터미널의 Ctrl-C는 이 고리(실행기와 같은 묶음)에만 온다 — 단계 묶음을 끊고 출력이 끝날 때까지 마저 읽음
+    trap 'printf "%s\n" "$STOPPED_LINE" > "$hitf"; kill -TERM -- "-$(cat "$pidf")" 2>/dev/null' INT TERM HUP
     while IFS= read -r line || [ -n "$line" ]; do
       printf '%s\n' "$line" >> "$part"
       if [ ! -s "$hitf" ] && [[ $line =~ $FATAL_RE ]]; then
