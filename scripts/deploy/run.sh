@@ -3,7 +3,8 @@
 #   pnpm deploy:env                운영 환경 변수를 Vercel에 넣음(비밀 파일 → vercel env add 표준 입력 · 값은 찍지 않음)
 #   pnpm deploy:prod               운영 배포(vercel deploy --prod)
 #   pnpm check:deploy before       배포 바로 앞: 고객사 DB 지문
-#   pnpm check:deploy after        배포 바로 뒤: 지문 견줌 · 공개 주소 확인 D1 – D6 · 서버 로그
+#   pnpm check:deploy after        배포 바로 뒤: 지문 견줌 · 공개 주소 확인 D1 – D6 · 에이전트 A1 – A5 · 서버 로그
+#   pnpm check:deploy agent        에이전트 줄만 다시(A1 – A5 · 모의 모드 · 제안 → 승인 → 실행 → 기록)
 #   pnpm check:deploy cron         배포 뒤 첫 예약 다음: 예약이 실제로 큐를 비웠는지
 # 연결 정보는 레포 밖 비밀 파일(SSS_SUPABASE_ENV · 기본 ~/.config/shop-sales-sync/supabase.env)을 node --env-file로만 넘긴다 —
 # 이 스크립트는 파일을 읽지 않는다(있는지만 봄). 결과 파일 .test-tmp/deploy-<꼴>.txt → 끝나면(성공 · 실패 모두) 알림
@@ -48,8 +49,8 @@ cd "$ROOT"
       STATUS=${PIPESTATUS[0]}
     fi
   elif [ "$KIND" = check ]; then
-    case "$MODE" in before | after | cron) ;; *)
-      echo "꼴은 before · after · cron 가운데 하나"
+    case "$MODE" in before | after | agent | cron) ;; *)
+      echo "꼴은 before · after · agent · cron 가운데 하나"
       STATUS=2
       ;;
     esac

@@ -35,6 +35,7 @@
     "repro:auth-stop": "bash scripts/repro/run.sh auth-stop",
     "repro:all": "bash scripts/repro/run.sh all",
     "sql:plans": "bash scripts/sql/plans.sh",
+    "agent:live": "bash scripts/agent-live.sh",
     "deploy:env": "bash scripts/deploy/run.sh env",
     "deploy:prod": "bash scripts/deploy/run.sh prod",
     "check:deploy": "bash scripts/deploy/run.sh check",

@@ -2,6 +2,8 @@
 // `node --env-file=<비밀 파일>`로 부른다. 연결 정보 · 비밀 값은 찍지 않는다. 결과는 판정 · 지문(해시 · 줄 수)뿐.
 //   before  배포 바로 앞: 고객사 DB마다 지문(표마다 줄 수 · 내용 해시)을 .test-tmp/deploy-before.json에 남김
 //   after   배포 바로 뒤: 지문을 다시 떠 견줌(D5) → 공개 주소로 D1 – D4 · D6 → 서버 로그(D4)
+//   (after 끝) 에이전트 줄 A1 – A5(scripts/deploy/agent-check.mjs · 뒤 순서 12-G) — 데이터를 바꾸므로 D5 지문 뒤에 돈다
+//   agent   에이전트 줄만 다시(A1 – A5)
 //   cron    배포 뒤 첫 예약(한국 06 · 18시 ± 59분) 다음: 예약 기록 · 작업이 실제로 생겼는지(P5) · 사고 넷의 운영 데이터 검사(incidents.mjs)
 // 공개 주소는 scripts/deploy/target.mjs(DEPLOY_URL로 바꿀 수 있음 — 로컬 next start에 미리 돌려 볼 때)
 import { spawnSync } from "node:child_process"
@@ -10,6 +12,7 @@ import { join } from "node:path"
 import pg from "pg"
 import puppeteer from "puppeteer"
 import { readTenants } from "../../lib/db/tenants.mjs"
+import { agentChecks } from "./agent-check.mjs"
 import { runIncidentChecks } from "./incidents.mjs"
 import { LOAD_ERROR, jobPage, mainPages, runtimeLogs } from "./judge.mjs"
 import { PROJECT, PROD_URL } from "./target.mjs"
@@ -401,8 +404,11 @@ async function main() {
       }
     }
     await httpChecks()
+    await agentChecks({ base: BASE, tenant: tenants[0], withDb, check, say })
     await new Promise((r) => setTimeout(r, 20000)) // 로그가 모이는 시간
     serverLogs(since)
+  } else if (MODE === "agent") {
+    await agentChecks({ base: BASE, tenant: tenants[0], withDb, check, say })
   } else if (MODE === "cron") {
     say("\nP5 배포 뒤 예약")
     const since = existsSync(BEFORE)
@@ -447,7 +453,7 @@ async function main() {
         check(`${r.incident} ${t.id} ${r.label}`, r.ok, r.detail)
     }
   } else {
-    say("쓰는 법: check.mjs before | after | cron")
+    say("쓰는 법: check.mjs before | after | agent | cron")
     return 2
   }
   const bad = verdicts.filter((v) => !v.ok)

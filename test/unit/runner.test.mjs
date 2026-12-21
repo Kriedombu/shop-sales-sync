@@ -198,6 +198,25 @@ describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
   })
 })
 
+describe("agent-live.sh — 키 비밀 파일이 없으면 시작 전 확인에서 멈춤(T-87 실행기)", () => {
+  it("없는 키 파일 → 몇 초 안에 「판정: 중단 — 시작 전 확인」 · 실제 모드 단계는 돌지 않음", () => {
+    const out = mkdtempSync(join(TMP, "live-"))
+    const t = Date.now()
+    const r = bash("bash scripts/agent-live.sh", {
+      SSS_AI_ENV: join(out, "no-such.env"),
+      AGENT_LIVE_OUT_DIR: out,
+      HOME: out,
+    })
+    const sum = readFileSync(join(out, "agent-live.txt"), "utf8")
+    expect(r.status).toBe(1)
+    expect(sum.split("\n")[0]).toMatch(/^판정: 중단 — 시작 전 확인/)
+    expect(sum).toContain("키 비밀 파일이 없음")
+    expect(sum).not.toContain("T-87 실제 모드")
+    expect(sum).toMatch(/트리 [0-9a-f]{12}/)
+    expect(Date.now() - t).toBeLessThan(15_000)
+  })
+})
+
 describe("verify-run.sh — 사람이 멈춤(Ctrl-C)이면 단계를 끊고 「중단」 (R-084)", () => {
   it("터미널 묶음에 SIGINT → 곧 끝남 · 요약 머리 「중단 — guard」 · 손주 sleep까지 끊김 · 뒤 단계 안 돎", async () => {
     const out = mkdtempSync(join(TMP, "out-"))
@@ -263,8 +282,12 @@ describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고
     if (!src.includes("$(fingerprint)")) bad.push("트리 지문 없음")
     return bad
   }
-  it("verify-run.sh · shots-run.sh", () => {
-    for (const f of ["scripts/verify-run.sh", "scripts/shots-run.sh"])
+  it("verify-run.sh · shots-run.sh · agent-live.sh", () => {
+    for (const f of [
+      "scripts/verify-run.sh",
+      "scripts/shots-run.sh",
+      "scripts/agent-live.sh",
+    ])
       expect(problems(readFileSync(join(ROOT, f), "utf8")), f).toEqual([])
   })
   it("검사가 위반을 잡음(견본)", () => {
