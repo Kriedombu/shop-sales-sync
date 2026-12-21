@@ -8,6 +8,8 @@
 # 단계는 package.json gate:fast · gate와 같다. 앞 단계가 실패해도 뒤 단계를 돈다(한 번에 모든 실패를 봄) — 다만 DB를 못 띄우거나 빌드가 실패하면 그 뒤 db · e2e는 건너뜀.
 # 시험 DB: DATABASE_URL_TEST가 없으면 로컬 Docker compose(127.0.0.1:55432) — Docker Desktop이 켜져 있어야 함. 끝나면(성공 · 실패 모두) 알림
 set -uo pipefail
+# 전체를 main 안에 — bash가 끝까지 읽은 뒤 돌므로 도는 동안 이 파일이 바뀌어도 엉뚱한 줄이 돌지 않음(D-043)
+main() {
 MODE="${1:-all}"
 shift || true
 case "$MODE" in all | fast | db | e2e | repeat) ;; *)
@@ -16,7 +18,9 @@ case "$MODE" in all | fast | db | e2e | repeat) ;; *)
   ;;
 esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR="$ROOT/.test-tmp"
+# shellcheck source=lib/runner.sh
+source "$ROOT/scripts/lib/runner.sh"
+OUT_DIR="${VERIFY_OUT_DIR:-$ROOT/.test-tmp}" # 시험(test/unit/runner.test.mjs)은 임시 폴더로
 OUT="$OUT_DIR/verify-$MODE.txt"
 LOG="$OUT_DIR/verify-$MODE.log"
 mkdir -p "$OUT_DIR"
@@ -28,22 +32,29 @@ export NO_COLOR=1 FORCE_COLOR=0
 say() { echo "$*" | tee -a "$OUT"; }
 FAILED=0
 BLOCKED=0
+STOP=0
 
 # 단계 하나 — 이름 · 명령. 요약에 한 줄(+ 실패면 실패한 시험 이름이나 끝 몇 줄)
 step() {
   local name="$1"
   shift
   local start end code part
+  [ "$STOP" = 0 ] || return 99
   start=$(date +%s)
   part="$OUT_DIR/verify-step.log"
   echo "===== $name: $*" >> "$LOG"
-  "$@" > "$part" 2>&1
+  watch_run "$part" "$@"
   code=$?
   end=$(date +%s)
   cat "$part" >> "$LOG"
   local tests
   tests=$(grep -E "^ +Tests +[0-9]" "$part" | tail -1 | sed -E 's/^ +//')
-  if [ "$code" = 0 ]; then
+  if [ "$code" = 99 ]; then
+    FAILED=$((FAILED + 1))
+    STOP="$name"
+    say "✗ $name 중단 · $((end - start))초 — 남은 단계를 못 쓰게 하는 실패: $FATAL_LINE"
+    say "  뒤 단계는 돌지 않음 — 위 원인을 고친 뒤 다시"
+  elif [ "$code" = 0 ]; then
     say "✓ $name $((end - start))초${tests:+ · $tests}"
   else
     FAILED=$((FAILED + 1))
@@ -58,8 +69,17 @@ step() {
   return "$code"
 }
 
-say "shop-sales-sync verify:$MODE · $(date '+%Y-%m-%d %H:%M:%S %Z') · $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . 2>/dev/null || echo ' + 커밋 안 한 변경')${*:+ · 파일: $*}"
+say "shop-sales-sync verify:$MODE · $(date '+%Y-%m-%d %H:%M:%S %Z') · $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . 2>/dev/null || echo ' + 커밋 안 한 변경') · 트리 $(fingerprint)${*:+ · 파일: $*}"
 T0=$(date +%s)
+
+# 시작 전 짧은 확인 — 시험 DB가 필요한 꼴은 Docker부터(몇 초). 닿지 않으면 긴 단계로 들어가지 않음
+if [ "$MODE" = all ] || [ "$MODE" = db ] || [ "$MODE" = e2e ]; then
+  if ! docker info > /dev/null 2>&1; then
+    FAILED=1
+    STOP="시작 전 확인"
+    say "✗ 시작 전 확인: Docker에 닿지 않음 — Docker Desktop을 켜고(설정 → Resources → WSL integration → Ubuntu) 다시"
+  fi
+fi
 
 if [ "$MODE" = all ] || [ "$MODE" = fast ]; then
   step guard pnpm guard
@@ -105,7 +125,7 @@ if [ "$MODE" = repeat ]; then
   done
   if [ "$NEED_DB" = 1 ]; then
     step "로컬 DB(Docker)" docker compose -p shop-sales-sync up -d --wait || {
-      say "  Docker Desktop을 켠 뒤 다시 돌리세요"
+      [ "$STOP" = 0 ] && say "  Docker Desktop을 켠 뒤 다시 돌리세요"
       BLOCKED=1
     }
   fi
@@ -125,14 +145,14 @@ fi
 
 if [ "$MODE" != fast ] && [ "$MODE" != repeat ]; then
   step "로컬 DB(Docker)" docker compose -p shop-sales-sync up -d --wait || {
-    say "  Docker Desktop을 켠 뒤 다시 돌리세요 — db · e2e 건너뜀"
+    [ "$STOP" = 0 ] && say "  Docker Desktop을 켠 뒤 다시 돌리세요 — db · e2e 건너뜀"
     BLOCKED=1
   }
 fi
 if [ "$BLOCKED" = 0 ] && { [ "$MODE" = all ] || [ "$MODE" = e2e ]; }; then
   # e2e는 빌드한 앱을 띄워 시험하므로 늘 지금 코드로 빌드
   step build pnpm build || {
-    say "  빌드 실패 — e2e 건너뜀"
+    [ "$STOP" = 0 ] && say "  빌드 실패 — e2e 건너뜀"
     BLOCKED=2
   }
 fi
@@ -145,7 +165,11 @@ fi
 
 STATUS=0
 [ "$FAILED" -gt 0 ] && STATUS=1
-VERDICT="판정: $([ "$STATUS" = 0 ] && echo 통과 || echo "실패 $FAILED단계") · 모두 $(($(date +%s) - T0))초"
+if [ "$STOP" != 0 ]; then
+  VERDICT="판정: 중단 — $STOP · 모두 $(($(date +%s) - T0))초"
+else
+  VERDICT="판정: $([ "$STATUS" = 0 ] && echo 통과 || echo "실패 $FAILED단계") · 모두 $(($(date +%s) - T0))초"
+fi
 echo "$VERDICT"
 # 판정을 맨 위로 — Discord 알림은 요약 파일 앞 1,500자만 붙이므로 실패가 길어도 판정이 보이게
 {
@@ -157,3 +181,6 @@ echo "결과 파일: $OUT"
 NOTIFY="$HOME/.claude/hooks/notify-done.sh"
 [ -x "$NOTIFY" ] && "$NOTIFY" "verify:$MODE" "$OUT"
 exit "$STATUS"
+}
+main "$@"
+exit $?

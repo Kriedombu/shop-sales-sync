@@ -1,0 +1,189 @@
+// 결정 D-043 — 사람이 돌리는 긴 실행기(scripts/verify-run.sh · scripts/shots-run.sh)가 시간을 헛되이 쓰지 않음
+// - 남은 단계를 못 쓰게 하는 실패(포트 · 메모리 · 디스크 · Docker · 시험 DB)가 출력에 보이면 그 자리에서 묶음째 끊고 「중단」
+// - 보통 실패는 끊지 않음(한 번에 모든 실패를 봄) · 시작 전 Docker 확인 · 요약 머리의 작업 트리 지문 · 도는 중 고쳐도 안전(main)
+// 가짜 docker · pnpm을 PATH 앞에 두는 위반 주입 — 실제 요약 파일을 덮지 않게 VERIFY_OUT_DIR · 알림이 가지 않게 HOME을 임시 폴더로
+import { spawnSync } from "node:child_process"
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+
+const ROOT = join(import.meta.dirname, "../..")
+const LIB = join(ROOT, "scripts/lib/runner.sh")
+const TMP = mkdtempSync(join(tmpdir(), "runner-test-"))
+afterAll(() => rmSync(TMP, { recursive: true, force: true }))
+
+/** @param {string} script @param {Record<string, string>} [env] */
+const bash = (script, env = {}) =>
+  spawnSync("bash", ["-c", script], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 60_000,
+    env: { ...process.env, ...env },
+  })
+
+/** PATH 앞에 둘 가짜 명령 폴더 @param {Record<string, string>} bins */
+function fakeBin(bins) {
+  const dir = mkdtempSync(join(TMP, "bin-"))
+  for (const [name, body] of Object.entries(bins)) {
+    const f = join(dir, name)
+    writeFileSync(f, `#!/bin/sh\n${body}\n`)
+    chmodSync(f, 0o755)
+  }
+  return dir
+}
+
+/** 남은 sleep(줄 처음부터 맞춤 — 이 시험 명령 글 자체를 찾지 않게) */
+const leftover = (/** @type {string} */ secs) =>
+  spawnSync("pgrep", ["-f", `^sleep ${secs.replace(".", "\\.")}$`]).status === 0
+
+describe("watch_run — 중단 낱말이면 묶음째 끊음 (D-043)", () => {
+  it("포트가 이미 쓰임이 나오면 바로 99 · 걸린 줄 · 손주 프로세스까지 끊김", () => {
+    const part = join(TMP, "a.txt")
+    const t = Date.now()
+    const r = bash(
+      `source ${LIB}; watch_run ${part} sh -c 'sleep $((40+1)).3 & echo 시작; echo "Error: listen EADDRINUSE: address already in use :::3931"; sleep 30; echo 끝'; echo "code=$? line=$FATAL_LINE"`,
+    )
+    expect(r.stdout).toContain("code=99 line=Error: listen EADDRINUSE")
+    expect(Date.now() - t).toBeLessThan(10_000)
+    expect(readFileSync(part, "utf8")).not.toContain("끝")
+    expect(leftover("41.3")).toBe(false)
+  })
+
+  it("보통 실패는 끊지 않고 종료 코드 · 출력 그대로", () => {
+    const part = join(TMP, "b.txt")
+    const r = bash(
+      `source ${LIB}; watch_run ${part} sh -c 'echo 하나; echo "FAIL test/x.test.mjs"; echo 둘; exit 3'; echo "code=$? line=$FATAL_LINE"`,
+    )
+    expect(r.stdout.trim()).toBe("code=3 line=")
+    expect(readFileSync(part, "utf8")).toBe("하나\nFAIL test/x.test.mjs\n둘\n")
+  })
+
+  it("중단 낱말 견본 — 시험 DB · 메모리 · 디스크 · Docker는 걸리고, 시험 안의 일부러 낸 연결 실패는 걸리지 않음", () => {
+    const hit = (/** @type {string} */ line) =>
+      // 줄은 환경 변수로 — 따옴표 안에 넣으면 백틱 · $를 bash가 풀어 버림
+      bash(`source ${LIB}; [[ $LINE =~ $FATAL_RE ]]`, { LINE: line }).status ===
+      0
+    for (const line of [
+      "connect ECONNREFUSED 127.0.0.1:55432",
+      "Can't reach database server at `127.0.0.1:55432`",
+      "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+      "ENOSPC: no space left on device",
+      "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine",
+    ])
+      expect(hit(line), line).toBe(true)
+    for (const line of [
+      "connect ECONNREFUSED 127.0.0.1:59999",
+      "mock 오류 ad-g P2010",
+      "× M18 예산 읽기 · 바꾸기",
+    ])
+      expect(hit(line), line).toBe(false)
+  })
+})
+
+describe("fingerprint — 커밋 안 한 변경 · 새 파일까지 담은 작업 트리 지문", () => {
+  it("새 파일이 생기면 바뀌고 지우면 돌아옴", () => {
+    const repo = mkdtempSync(join(TMP, "repo-"))
+    const git = (/** @type {string} */ s) =>
+      bash(`cd ${repo} && git -c user.name=t -c user.email=t@t.invalid ${s}`)
+    git("init -q")
+    writeFileSync(join(repo, "a.txt"), "a")
+    git("add -A")
+    git("commit -qm a")
+    const fp = () => bash(`cd ${repo} && bash ${LIB} fingerprint`).stdout.trim()
+    const a = fp()
+    expect(a).toMatch(/^[0-9a-f]{12}$/)
+    writeFileSync(join(repo, "b.txt"), "b")
+    const b = fp()
+    expect(b).not.toBe(a)
+    rmSync(join(repo, "b.txt"))
+    expect(fp()).toBe(a)
+    // 지문을 재도 실제 스테이징은 그대로
+    expect(git("status --porcelain").stdout).toBe("")
+  })
+})
+
+describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
+  const run = (/** @type {string} */ mode, /** @type {string} */ bin) => {
+    const out = mkdtempSync(join(TMP, "out-"))
+    const t = Date.now()
+    const r = bash(`bash scripts/verify-run.sh ${mode}`, {
+      PATH: `${bin}:${process.env.PATH}`,
+      VERIFY_OUT_DIR: out,
+      HOME: out,
+    })
+    return {
+      r,
+      ms: Date.now() - t,
+      sum: readFileSync(join(out, `verify-${mode}.txt`), "utf8"),
+    }
+  }
+
+  it("Docker에 닿지 않으면 시작 전 확인에서 멈춤 — 긴 단계(빌드 · db 시험)는 돌지 않음", () => {
+    const bin = fakeBin({
+      docker: "exit 1",
+      pnpm: 'echo "pnpm $*" >> "$VERIFY_OUT_DIR/pnpm-called"; exit 0',
+    })
+    const { r, sum, ms } = run("db", bin)
+    expect(r.status).toBe(1)
+    expect(sum.split("\n")[0]).toMatch(/^판정: 중단 — 시작 전 확인/)
+    expect(sum).toContain("Docker에 닿지 않음")
+    expect(sum).not.toContain("test:db")
+    expect(ms).toBeLessThan(15_000)
+    expect(sum).toMatch(/트리 [0-9a-f]{12}/)
+  })
+
+  it("단계 도중 중단 낱말 → 그 단계를 끊고 뒤 단계는 돌지 않음 · 보통 실패는 뒤 단계가 돎", () => {
+    const fatal = fakeBin({
+      pnpm: 'if [ "$1" = guard ]; then echo "Error: listen EADDRINUSE :::3931"; sleep 30; fi; echo "pnpm $*"; exit 0',
+    })
+    const a = run("fast", fatal)
+    expect(a.sum.split("\n")[0]).toBe(
+      `판정: 중단 — guard · 모두 ${a.sum.match(/모두 (\d+)초/)?.[1]}초`,
+    )
+    expect(a.sum).toContain("✗ guard 중단")
+    expect(a.sum).not.toContain("spec:check")
+    expect(a.ms).toBeLessThan(15_000)
+
+    const plain = fakeBin({
+      pnpm: 'if [ "$1" = guard ]; then echo "가드 실패 1건"; exit 1; fi; exit 0',
+    })
+    const b = run("fast", plain)
+    expect(b.sum.split("\n")[0]).toMatch(/^판정: 실패 1단계/)
+    expect(b.sum).toContain("✗ guard 종료 코드 1")
+    expect(b.sum).toContain("✓ test:unit")
+  })
+})
+
+describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고쳐도 안전)", () => {
+  /** @param {string} src */
+  const problems = (src) => {
+    const bad = []
+    if (!/^main\(\) \{$/m.test(src)) bad.push("main 없음")
+    if (!/^main "\$@"\nexit \$\?\n?$/m.test(src))
+      bad.push("끝이 main 부름이 아님")
+    if (!src.includes("scripts/lib/runner.sh")) bad.push("공용 감시를 안 씀")
+    if (!src.includes("watch_run ")) bad.push("watch_run 없음")
+    if (!src.includes("$(fingerprint)")) bad.push("트리 지문 없음")
+    return bad
+  }
+  it("verify-run.sh · shots-run.sh", () => {
+    for (const f of ["scripts/verify-run.sh", "scripts/shots-run.sh"])
+      expect(problems(readFileSync(join(ROOT, f), "utf8")), f).toEqual([])
+  })
+  it("검사가 위반을 잡음(견본)", () => {
+    expect(problems('set -u\nstep() { "$@" > x; }\n')).toEqual([
+      "main 없음",
+      "끝이 main 부름이 아님",
+      "공용 감시를 안 씀",
+      "watch_run 없음",
+      "트리 지문 없음",
+    ])
+  })
+})
