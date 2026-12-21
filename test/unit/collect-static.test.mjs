@@ -175,6 +175,54 @@ describe("watermark를 쓰는 곳은 mergeWatermark 하나 (8-J)", () => {
   })
 })
 
+/**
+ * void를 돌려주는 PostgreSQL 함수를 $queryRaw로 부르는 곳(뒤 순서 12 · 재현 R-080 — Prisma가 void 열을 읽지 못해
+ * P2010이 나고 mock 예산 바꾸기가 503이 됨). 값이 필요 없는 호출은 $executeRaw로 부른다
+ * @param {{ file: string, src: string }[]} files
+ */
+export function voidQueryRaw(files) {
+  /** @type {string[]} */
+  const bad = []
+  const re =
+    /\$queryRaw(?:Unsafe)?\s*(?:`|\(\s*["'`])\s*SELECT\s+(pg_advisory_(?:xact_)?lock(?:_shared)?|pg_sleep(?:_for|_until)?|pg_notify)\s*\(/gi
+  for (const { file, src } of files)
+    for (const m of src.matchAll(re)) bad.push(`${file}: $queryRaw로 ${m[1]}`)
+  return bad
+}
+
+describe("void를 돌려주는 함수는 $executeRaw로 (R-080)", () => {
+  it("lib · app · scripts에 위반 없음", () => {
+    const root = join(DIR, "../..")
+    const files = ["lib", "app", "scripts"].flatMap((d) =>
+      sourcesUnder(join(root, d)),
+    )
+    expect(files.length).toBeGreaterThan(50)
+    expect(voidQueryRaw(files)).toEqual([])
+  })
+
+  it("검사가 위반을 잡음(견본)", () => {
+    expect(
+      voidQueryRaw([
+        {
+          file: "a.mjs",
+          src: "await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${k}))`",
+        },
+        {
+          file: "b.mjs",
+          src: 'await tx.$queryRawUnsafe("select pg_sleep(1)")',
+        },
+        {
+          file: "c.mjs",
+          src: "await tx.$executeRaw`SELECT pg_advisory_xact_lock(1)`; await tx.$queryRaw`SELECT pg_try_advisory_lock(1)`",
+        },
+      ]),
+    ).toEqual([
+      "a.mjs: $queryRaw로 pg_advisory_xact_lock",
+      "b.mjs: $queryRaw로 pg_sleep",
+    ])
+  })
+})
+
 describe("시험 파일이 큐를 남기지 않음", () => {
   it("resetQueue를 쓰는 시험 파일은 afterAll에서도 큐를 비움(파일 순서는 지난 실행 기록으로 정해져 CI와 다를 수 있음)", () => {
     const root = join(import.meta.dirname, "..")

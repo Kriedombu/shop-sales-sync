@@ -61,6 +61,9 @@ export const MOCK_RESET_TABLES = /** @type {const} */ ([
   "mock_fault",
   "mock_cursor",
   "mock_change",
+  // 뒤 순서 12: 캠페인 예산 · 같은 요청 키 기록 — 남기면 앞 시험이 바꾼 예산이 다음 파일의 「시드 예산」 견줌을 틀리게 함
+  "mock_budget",
+  "mock_budget_request",
 ])
 /** 비우지 않는 모의 표 — 자격(시드) · 발급한 토큰(앱이 가진 G 갱신 토큰과 맞아야 함) · 모의 수신함(시험은 제 수신함 키로만 읽음) */
 export const MOCK_KEEP_TABLES = /** @type {const} */ ([

@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { STATE_MAP } from "../states-map.mjs"
+import { STATE_MAP, STATE_PLANNED } from "../states-map.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -83,6 +83,31 @@ function tsx(dir) {
   return out
 }
 
+/**
+ * 만들 화면 목록의 위반: 명세에 칸이 없음 · 대조표에 칸이 이미 있음 · 화면 파일이 생김
+ * @param {Map<string, string>} cells
+ * @param {Record<string, unknown>} map
+ * @param {Record<string, { until: string, why?: string }>} planned
+ * @param {(p: string) => boolean} exists
+ */
+export function plannedProblems(cells, map, planned, exists) {
+  /** @type {string[]} */ const bad = []
+  for (const [sc, { until }] of Object.entries(planned)) {
+    const mine = (/** @type {string} */ k) => k.split(" ")[0] === sc
+    const mapped = Object.keys(map).filter(mine)
+    if (mapped.length)
+      bad.push(
+        `${sc}: 대조표에 칸이 있음(${mapped.join(", ")}) — STATE_PLANNED에서 뺄 것`,
+      )
+    if (exists(join(ROOT, until)))
+      bad.push(
+        `${sc}: ${until}가 생김 — 칸을 STATE_MAP에 넣고 STATE_PLANNED에서 뺄 것`,
+      )
+    if (![...cells.keys()].some(mine)) bad.push(`${sc}: 명세에 칸이 없음`)
+  }
+  return bad
+}
+
 const SPEC = readFileSync(join(ROOT, "docs/spec/screens.md"), "utf8")
 
 describe("T-45 상태 명세 대조표", () => {
@@ -92,7 +117,36 @@ describe("T-45 상태 명세 대조표", () => {
     expect(cells.size).toBeGreaterThanOrEqual(74)
     const keys = Object.keys(STATE_MAP)
     expect(keys.filter((k) => !cells.has(k))).toEqual([])
-    expect([...cells.keys()].filter((k) => !(k in STATE_MAP))).toEqual([])
+    expect(
+      [...cells.keys()].filter(
+        (k) => !(k in STATE_MAP) && !(k.split(" ")[0] in STATE_PLANNED),
+      ),
+    ).toEqual([])
+  })
+
+  it("만들 화면(STATE_PLANNED)은 명세에 있고 · 대조표에 칸이 없고 · 화면 파일이 아직 없다", () => {
+    expect(
+      plannedProblems(cells, STATE_MAP, STATE_PLANNED, existsSync),
+    ).toEqual([])
+  })
+
+  it("만들 화면 검사가 위반을 잡음(견본)", () => {
+    const c = new Map([["SC-9 기본", "x"]])
+    expect(
+      plannedProblems(
+        c,
+        { "SC-9 기본": { real: ["a › b"] } },
+        {
+          "SC-9": { until: "x.tsx", why: "" },
+          "SC-0": { until: "y", why: "" },
+        },
+        (/** @type {string} */ p) => p.endsWith("x.tsx"),
+      ),
+    ).toEqual([
+      "SC-9: 대조표에 칸이 있음(SC-9 기본) — STATE_PLANNED에서 뺄 것",
+      "SC-9: x.tsx가 생김 — 칸을 STATE_MAP에 넣고 STATE_PLANNED에서 뺄 것",
+      "SC-0: 명세에 칸이 없음",
+    ])
   })
 
   it("칸마다 견본이나 실제 화면 시험이 있고, 견본마다 볼 것이 있다", () => {

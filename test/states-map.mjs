@@ -13,6 +13,27 @@ const STATES = "test/e2e/states.test.mjs"
 const SESSION = `${STATES} › 세션 만료 · 로그인 없음`
 const NOT_ADMIN = "관리자만 할 수 있습니다"
 
+/**
+ * 명세에 상태 표는 있지만 화면을 아직 만들지 않은 화면(머리 첫 낱말 → 화면이 생길 파일 · 까닭).
+ * 이 화면의 칸은 대조표에 없어도 되고, 있으면 빨강(둘 중 하나). 적은 파일이 생기면 빨강 — 화면을 만든 차례에
+ * 칸을 STATE_MAP에 넣고 여기서 뺀다(뒤 순서 12-E). 화면 없이 명세만 먼저 쓰는 차례(12-A)의 칸이 대조에서 새지 않게
+ * @type {Record<string, { until: string, why: string }>}
+ */
+export const STATE_PLANNED = {
+  "SC-2.1": {
+    until: "app/(app)/agent/drawer.tsx",
+    why: "뒤 순서 12-E — AI 질문 서랍",
+  },
+  "SC-2.4": {
+    until: "app/(app)/agent/proposal-card.tsx",
+    why: "뒤 순서 12-E — 제안 카드 · 승인 확인",
+  },
+  "SC-10": {
+    until: "app/(app)/agent/page.tsx",
+    why: "뒤 순서 12-E — 에이전트 기록",
+  },
+}
+
 /** @type {Record<string, Cell>} */
 export const STATE_MAP = {
   // ── SC-1 로그인

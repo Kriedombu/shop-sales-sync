@@ -24,7 +24,7 @@ const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
 /** 곳 × 사고 표에서 스위치가 있는 칸(api.md 사고 손잡이 「어느 곳」 합) */
-const SWITCHES = 47
+const SWITCHES = 51
 const COLS = [
   "곳",
   "F01",
@@ -39,6 +39,8 @@ const COLS = [
   "F10",
   "F11",
   "F12",
+  "F13",
+  "F14",
 ]
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -158,7 +160,7 @@ const waitText = (
 
 describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
   it(
-    "상태 견본 일곱 × 3폭 × 밝게 · 어둡게: 판정 셋 0 · 표 열 열셋 · 스위치 47칸",
+    "상태 견본 일곱 × 3폭 × 밝게 · 어둡게: 판정 셋 0 · 표 열 열다섯 · 스위치 51칸",
     { timeout: 300000 },
     async () => {
       const page = await fresh()

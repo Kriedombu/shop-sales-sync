@@ -1331,3 +1331,182 @@ describe("시험 연결 · 다시 연결(SC-6.2 · REQ-37 · T-69 · E38)", () =
     expect(jobs).toHaveLength(2)
   })
 })
+
+describe("M18 · M19 사고 F13 · F14 · 캠페인 예산(뒤 순서 12 · api.md 「캠페인 예산」)", () => {
+  /** @param {string} tok @param {string} path @param {RequestInit} [init] */
+  const authed = (tok, path, init = {}) =>
+    call(path, {
+      ...init,
+      headers: { Authorization: `Bearer ${tok}`, ...(init.headers ?? {}) },
+    })
+  /** @param {string} tok @param {string} path @param {string} key @param {unknown} body */
+  const postBudget = (tok, path, key, body) =>
+    authed(tok, path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(body),
+    })
+  const uniq = () => `k-${Math.random().toString(36).slice(2)}`
+
+  /** 매체 G 하루치 캠페인 → 원(마이크로 ÷ 1e6) */
+  async function gDay(/** @type {string} */ tok, /** @type {string} */ day) {
+    const b = /** @type {any} */ (
+      await (await authed(tok, `/mock/ad-g/reports/daily?date=${day}`)).json()
+    )
+    return new Map(
+      b.rows.map((/** @type {any} */ x) => [x.campaign_id, x.cost_micros]),
+    )
+  }
+
+  it("F13 광고비 급증(G · M): 켠 뒤 다음 요청 때 첫 캠페인의 어제 광고비 = 앞 7일 평균 × 3 · 다른 캠페인 그대로 · 바뀜으로 남음", async () => {
+    const y = ago(1)
+    const tokG = await tokenG()
+    const before = await gDay(tokG, y)
+    let sum7 = 0
+    const first = [...before.keys()].sort()[0]
+    for (let k = 2; k <= 8; k++)
+      sum7 += (await gDay(tokG, ago(k))).get(first) ?? 0
+    await fault("a", "ad-g", "ad_spike")
+    const after = await gDay(tokG, y)
+    // 마이크로 반올림 차이까지
+    expect(
+      Math.abs(Number(after.get(first)) - (sum7 / 7) * 3),
+    ).toBeLessThanOrEqual(1)
+    for (const [c, v] of before) if (c !== first) expect(after.get(c)).toBe(v)
+    // 한 번 쓰고 꺼짐 → 다시 받아도 같은 값(남은 바뀜)
+    expect((await gDay(tokG, y)).get(first)).toBe(after.get(first))
+
+    const tokM = await tokenM()
+    /** @returns {Promise<Map<string, number>>} */
+    const mByCampaign = async (/** @type {string} */ day) => {
+      const b = /** @type {any} */ (
+        await (
+          await authed(tokM, `/mock/ad-m/v1/insights?start=${day}&end=${day}`)
+        ).json()
+      )
+      const m = new Map()
+      for (const x of b.rows)
+        m.set(x.campaign_id, (m.get(x.campaign_id) ?? 0) + x.spend)
+      return m
+    }
+    const mBefore = await mByCampaign(y)
+    const c1 = [...mBefore.keys()].sort()[0]
+    let m7 = 0
+    for (let k = 2; k <= 8; k++) m7 += (await mByCampaign(ago(k))).get(c1) ?? 0
+    await fault("a", "ad-m", "ad_spike")
+    const mAfter = await mByCampaign(y)
+    // 광고 셋의 반올림(원) 차이까지
+    expect(Math.abs(Number(mAfter.get(c1)) - (m7 / 7) * 3)).toBeLessThanOrEqual(
+      3,
+    )
+    const rows = /** @type {any} */ (
+      await (
+        await authed(tokM, `/mock/ad-m/v1/insights?start=${y}&end=${y}`)
+      ).json()
+    ).rows.filter((/** @type {any} */ x) => x.campaign_id === c1)
+    for (const x of rows) expect(x.version).toBeGreaterThanOrEqual(2)
+  })
+
+  it("M18 예산 읽기 · 바꾸기: 처음 예산은 범위 안 · 기대 값이 다르면 409 · 맞으면 200 · 같은 키는 처음 응답 · 다른 본문 422 · 범위 밖 422 · 다른 브랜드 캠페인 404", async () => {
+    const tok = await tokenG()
+    const path = "/mock/ad-g/campaigns/G1-01/budget"
+    const g = /** @type {any} */ (await (await authed(tok, path)).json())
+    expect(g.campaign_id).toBe("G1-01")
+    const won = g.daily_budget_micros / 1_000_000
+    expect(won % 10000).toBe(0)
+    expect(won).toBeGreaterThanOrEqual(10000)
+    const stale = await postBudget(tok, path, uniq(), {
+      daily_budget_micros: 100000 * 1_000_000,
+      expected_micros: g.daily_budget_micros + 10000 * 1_000_000,
+    })
+    expect(stale.status).toBe(409)
+    expect(/** @type {any} */ (await stale.json()).error).toBe("budget_changed")
+    const key = uniq()
+    const next = won === 100000 ? 110000 : 100000
+    const body = {
+      daily_budget_micros: next * 1_000_000,
+      expected_micros: g.daily_budget_micros,
+    }
+    const ok = await postBudget(tok, path, key, body)
+    expect(ok.status).toBe(200)
+    const okBody = /** @type {any} */ (await ok.json())
+    expect(okBody.previous_micros).toBe(g.daily_budget_micros)
+    expect(okBody.daily_budget_micros).toBe(next * 1_000_000)
+    expect(okBody.request_id).toMatch(/^ad-g-/)
+    // 같은 키 · 같은 본문: 처음 응답 그대로(기대 값이 이제 틀려도 409가 아님 — 다시 바꾸지 않음)
+    const again = await postBudget(tok, path, key, body)
+    expect(again.status).toBe(200)
+    expect(await again.json()).toEqual(okBody)
+    const diff = await postBudget(tok, path, key, {
+      ...body,
+      daily_budget_micros: 120000 * 1_000_000,
+    })
+    expect(diff.status).toBe(422)
+    const out = await postBudget(tok, path, uniq(), {
+      daily_budget_micros: 5000 * 1_000_000,
+      expected_micros: next * 1_000_000,
+    })
+    expect(out.status).toBe(422)
+    expect(
+      (await authed(tok, "/mock/ad-g/campaigns/G2-01/budget")).status,
+    ).toBe(404)
+    expect(
+      (await authed(tok, "/mock/ad-g/campaigns/G1-99/budget")).status,
+    ).toBe(404)
+    // 키가 없으면 400
+    const nokey = await authed(tok, path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    expect(nokey.status).toBe(400)
+    // 지금 예산 = 바꾼 값
+    const now = /** @type {any} */ (await (await authed(tok, path)).json())
+    expect(now.daily_budget_micros).toBe(next * 1_000_000)
+    // B의 같은 캠페인 이름은 B의 것(A가 바꾼 값이 아님)
+    const tokB = await tokenG("b")
+    const gb = /** @type {any} */ (await (await authed(tokB, path)).json())
+    expect(gb.updated_at).toBeNull()
+  })
+
+  it("M19 같은 키 동시 두 번 → 한 번만 바뀜 · 같은 응답 · 사고 F14 → 502 · 예산 그대로 · 같은 키 다시도 502(사고를 다시 쓰지 않음) · 매체 M(원)", async () => {
+    const tok = await tokenM()
+    const path = "/mock/ad-m/v1/campaigns/M1-C2/budget"
+    const cur = /** @type {any} */ (await (await authed(tok, path)).json())
+    const next = cur.daily_budget === 200000 ? 210000 : 200000
+    const key = uniq()
+    const body = { daily_budget: next, expected: cur.daily_budget }
+    const [a, b] = await Promise.all([
+      postBudget(tok, path, key, body),
+      postBudget(tok, path, key, body),
+    ])
+    expect([a.status, b.status]).toEqual([200, 200])
+    const [ab, bb] = await Promise.all([a.json(), b.json()])
+    expect(ab).toEqual(bb)
+    expect(/** @type {any} */ (ab).previous).toBe(cur.daily_budget)
+    const rows = await q(
+      DB.a,
+      "select count(*)::int as n from mock.budget_request where idem_key = $1",
+      [key],
+    )
+    expect(rows[0].n).toBe(1)
+
+    await fault("a", "ad-m", "budget_fail")
+    const k2 = uniq()
+    const body2 = {
+      daily_budget: next === 200000 ? 210000 : 200000,
+      expected: next,
+    }
+    const f = await postBudget(tok, path, k2, body2)
+    expect(f.status).toBe(502)
+    expect(/** @type {any} */ (await f.json()).error).toBe(
+      "budget_update_failed",
+    )
+    expect(
+      /** @type {any} */ (await (await authed(tok, path)).json()).daily_budget,
+    ).toBe(next)
+    expect((await postBudget(tok, path, k2, body2)).status).toBe(502)
+    // 사고는 한 번 — 새 키는 바뀜
+    expect((await postBudget(tok, path, uniq(), body2)).status).toBe(200)
+  })
+})

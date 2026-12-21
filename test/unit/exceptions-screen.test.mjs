@@ -108,6 +108,19 @@ const SCREEN = {
   E38: ["screens.connections.reconnect.auth"],
   E39: ["screens.job.ackDone", "screens.job.status.failed_final"],
   E40: ["screens.collect.resync.running", "screens.collect.resync.runningHelp"],
+  // 뒤 순서 12 — 승인형 에이전트
+  F13: "허용: 광고비 숫자가 오를 뿐 문구 없음 · 제안 카드 문구는 E46 – E48",
+  F14: ["screens.agent.result.media_error"],
+  E41: ["screens.agent.failed.title"],
+  E42: ["screens.agent.failed.unfinished"],
+  E43: "허용: 도구 오류는 기록 상세의 그 단계에 원문 그대로",
+  E44: "허용: 같은 카드를 다시 보일 뿐 문구 없음",
+  E45: ["screens.agent.proposal.viewer"],
+  E46: ["screens.agent.proposal.already"],
+  E47: ["screens.agent.result.budget_changed"],
+  E48: ["screens.agent.result.media_error", "screens.agent.result.unknown"],
+  E49: "허용: 입력 칸 아래 까닭(E49의 화면 칸에 정한 문구 없음 — screens.agent.input.tooLong · tooMany)",
+  E50: ["screens.agent.history.notFound"],
 }
 
 /** 표 줄 → 칸들 */
@@ -198,9 +211,9 @@ describe("예외 표의 화면 칸 ↔ 화면 문구(D-038)", () => {
   const md = readFileSync(join(ROOT, "docs/spec/exceptions.md"), "utf8")
   const rows = parseRows(md)
 
-  it("F01-F12 · E01-E40이 모두 있고 어긋남이 없다", () => {
-    expect(rows.filter((r) => r.id.startsWith("F")).length).toBe(12)
-    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(40)
+  it("F01-F14 · E01-E50이 모두 있고 어긋남이 없다", () => {
+    expect(rows.filter((r) => r.id.startsWith("F")).length).toBe(14)
+    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(50)
     expect(check(rows, SCREEN, copyAt)).toEqual([])
   })
 

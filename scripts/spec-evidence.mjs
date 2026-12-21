@@ -20,7 +20,11 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   "T-68": ["unit/exceptions-screen"],
   // 실행 상세의 단계(기다림 · 인증 · 가져오기 · 끝)와 사건 줄
   "T-70": ["db/runs"],
+  // 뒤 순서 12(승인형 에이전트 · AI 질문) — 시험을 쓰면 이 줄을 지우고 시험 파일이 증거가 된다
   "T-51": "뒤 순서 12",
+  ...Object.fromEntries(
+    Array.from({ length: 10 }, (_, i) => [`T-${80 + i}`, "뒤 순서 12"]),
+  ),
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 · 재현 기록 R-201 – R-203) */

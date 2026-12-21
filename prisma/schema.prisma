@@ -159,6 +159,7 @@ model operator {
   sessions     session[]
   triggers     trigger_log[]
   reads        notification_read[]
+  agent_runs   agent_run[]
 
   @@schema("public")
 }
@@ -304,6 +305,7 @@ model source_account {
   conflicts            version_conflict[]
   totals               daily_total[]
   group_totals         daily_group_total[]
+  proposals            agent_proposal[]
 
   @@unique([brand_id, source_code])
   @@schema("public")
@@ -700,4 +702,137 @@ model mock_inbox {
   @@unique([key_hash, idem_key])
   @@map("inbox")
   @@schema("mock")
+}
+
+// 매체 G · M 캠페인 예산(뒤 순서 12 · docs/spec/api.md 「캠페인 예산」) — 줄이 없으면 씨앗으로 만든 처음 예산
+model mock_budget {
+  client_id   String
+  campaign_id String
+  amount_won  BigInt
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([client_id, campaign_id])
+  @@map("budget")
+  @@schema("mock")
+}
+
+// 예산 바꾸기 요청 — 같은 멱등 키는 처음 응답을 그대로(두 번 바꾸지 않음)
+model mock_budget_request {
+  idem_key    String
+  client_id   String
+  campaign_id String
+  body_hash   String
+  status      Int
+  response    Json
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([client_id, idem_key])
+  @@map("budget_request")
+  @@schema("mock")
+}
+
+// ── 에이전트(뒤 순서 12 · docs/spec/data-model.md 「에이전트」) ──
+
+enum agent_mode {
+  mock
+  live
+
+  @@schema("public")
+}
+
+enum agent_run_status {
+  running
+  done
+  failed
+
+  @@schema("public")
+}
+
+enum agent_step_kind {
+  model
+  tool
+
+  @@schema("public")
+}
+
+enum proposal_status {
+  pending
+  approved
+  executed
+  failed
+  rejected
+  expired
+
+  @@schema("public")
+}
+
+model agent_run {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String           @db.Uuid
+  operator_id     String
+  operator        operator         @relation(fields: [operator_id], references: [id])
+  mode            agent_mode
+  model           String?
+  question        String
+  status          agent_run_status @default(running)
+  error_type      String?
+  answer          String?
+  evidence        Json?
+  unverified      Json?
+  input_tokens    Int              @default(0)
+  output_tokens   Int              @default(0)
+  request_id      String
+  started_at      DateTime         @default(now()) @db.Timestamptz(6)
+  finished_at     DateTime?        @db.Timestamptz(6)
+  steps           agent_step[]
+  proposals       agent_proposal[]
+
+  @@index([started_at])
+  @@index([operator_id, started_at])
+  @@schema("public")
+}
+
+model agent_step {
+  id          BigInt          @id @default(autoincrement())
+  run_id      String          @db.Uuid
+  run         agent_run       @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  seq         Int
+  kind        agent_step_kind
+  tool        String?
+  input       Json            @default("{}")
+  output      Json?
+  is_error    Boolean         @default(false)
+  usage       Json?
+  started_at  DateTime        @default(now()) @db.Timestamptz(6)
+  duration_ms Int             @default(0)
+
+  @@unique([run_id, seq])
+  @@schema("public")
+}
+
+// 대기 중 제안은 (계정, 캠페인)마다 하나 — 이주의 부분 고유 인덱스(agent_proposal_pending_one)
+model agent_proposal {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id        String          @db.Uuid
+  run           agent_run       @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  kind          String          @default("budget")
+  account_id    String          @db.Uuid
+  account       source_account  @relation(fields: [account_id], references: [id])
+  campaign_id   String
+  current_won   BigInt
+  proposed_won  BigInt
+  evidence      Json
+  reason        String
+  status        proposal_status @default(pending)
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  expires_at    DateTime        @db.Timestamptz(6)
+  decided_by    String?
+  decided_at    DateTime?       @db.Timestamptz(6)
+  decision_note String?
+  executed_at   DateTime?       @db.Timestamptz(6)
+  result        Json?
+  error_type    String?
+
+  @@index([created_at])
+  @@schema("public")
 }

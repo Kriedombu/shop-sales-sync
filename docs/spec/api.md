@@ -119,6 +119,47 @@ type ActionResult<T> =
 - 「지금 수집」 · 기간 다시 수집 · 다시 돌리기는 작업을 넣고 바로 응답한 뒤, 같은 함수 실행 안에서 `after()`로 처리합니다(README N2). 처리 규칙은 예약 실행과 같습니다
 - 화면은 진행을 서버 컴포넌트로 다시 읽습니다(3초 간격). 조회도 매번 세션 확인을 거칩니다
 
+## AI 에이전트(뒤 순서 12)
+
+AI 질문(REQ-19)과 승인형 에이전트(REQ-48)는 같은 고리를 씁니다: 모델 ↔ 우리 서버의 도구. 모델은 데이터를 바꾸는 도구를 갖지 않습니다 — 제안을 만드는 도구까지만이고, 실행은 관리자가 승인한 뒤 서버가 합니다(결정 12-1 ① · README N7).
+
+**모드**
+
+- 모의(기본 · 공개 배포): 규칙으로 질문 꼴을 고르는 모의 모델이 **같은 도구 고리**를 탑니다(도구 · 기록 · 제안 · 승인 · 실행은 실제 모드와 같음). 모르는 꼴은 「모의 응답이라 이 질문에는 답하지 못합니다. 이런 질문을 해 보세요: …」. 실제 모델 호출 0
+- 실제: 서버 환경 변수 `AI_MODE=live`와 Claude API 키가 모두 있을 때만. 공개 배포에는 넣지 않습니다(배포 환경 값 검사가 `AI_MODE`를 거절). 키는 서버에만 있고 응답 · 화면 · 로그로 나가지 않습니다
+- 실제 호출이 실패하면 그 실행은 실패로 끝납니다. 모의 응답으로 몰래 바꾸지 않습니다(원문 2장 5번)
+
+**모델 호출(실제 모드)** — Anthropic SDK(`@anthropic-ai/sdk`) Messages API를 손 루프로 부릅니다
+
+- 모델 `claude-opus-5-5` · `output_config.effort: "medium"`(명시) · 생각은 켠 채(이 모델은 끌 수 없음) · `max_tokens` 16,000 · 거절 대비 서버 쪽 대체 모델(`fallbacks: "default"` · 베타 머리글)
+- 도구는 `strict: true` · `tool_choice`는 `auto`(이 모델은 강제 호출을 받지 않음) — 시스템 글에 도구를 쓰는 순서를 적음
+- 매번 `stop_reason`부터 봅니다: `tool_use` → 도구를 돌려 결과를 한 사용자 메시지로 · `end_turn` → 답 · `refusal` → 실패(`refusal`) · `max_tokens` → 실패(`truncated`) · 그 밖 → 실패(`model_error`)
+- 한 번의 한도: 모델 왕복 8번(넘으면 `too_many_steps`) · 60초(넘으면 `timeout` — SDK 요청 시간 한도와 따로 전체 시간을 잼). SDK 재시도는 기본(2번)
+- 오류는 SDK 오류 종류로 나눕니다(인증 · 호출 제한 · 과부하 · 연결 · 그 밖) → 실행 오류 유형 `model_auth` · `model_rate_limited` · `model_unavailable` · `model_error`
+- 사용량(입력 · 출력 · 캐시 토큰)은 왕복마다 `agent_step`에, 합은 `agent_run`에
+
+**도구** — 모두 세션의 고객사 DB만 읽습니다. 입력에 고객사가 없습니다
+
+| 도구                    | 입력                                                                                                                                             | 결과                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read_metrics`          | `{ from, to, brand?, metrics: ("sales" \| "ad_cost" \| "roas" \| "simple_profit")[], group?: "day" \| "channel" \| "campaign" }` — 기간 31일까지 | 통합 매출과 같은 함수(순서 7 · 10의 집계 SQL)의 숫자 · 기간 · 브랜드 · 쓴 지표 — 화면 근거 표가 이것을 그대로 씀                                   |
+| `find_spikes`           | `{ day? }`(기본 어제 · 한국 날짜)                                                                                                                | 급증 기준에 걸린 캠페인 `{ source, brand, campaign, day, spendWon, avg7Won, ratio, from, to }[]`                                                   |
+| `propose_budget_change` | `{ source, campaign, proposedWon, reason }`                                                                                                      | `{ proposalId, currentWon, proposedWon, status }` — 서버가 급증 · 범위 · 대기 중 제안을 다시 봄(E43 · E44). 지금 예산은 매체에서 읽음(트랜잭션 밖) |
+
+**Server Actions**(`app/(app)/agent/actions.ts` · 공용 문지기 · 입력에 고객사 없음)
+
+| 액션                     | 입력                                                                       | 성공 `data`                                                                                     | 거절                                                                     |
+| ------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `askAgent(input)`        | `{ question: string(1-500자), conversationId?: string }` — **조회자도 함** | `{ runId }` — 실행을 만들고 바로 응답 · 같은 함수 안 `after()`로 고리를 돎(README N2와 같은 꼴) | `INVALID`(길이) · `CONFLICT`(`too_many` — 1분에 5번)                     |
+| `readAgentRun(input)`    | `{ runId }` — **조회자도 함**                                              | `{ status, steps, answer, evidence, proposals, mode }`                                          | `NOT_FOUND`(다른 고객사 · 없음)                                          |
+| `approveProposal(input)` | `{ proposalId }` — 관리자만                                                | `{ status: "executed" \| "failed" \| "unknown", before, after, mediaRequestId?, error? }`       | `FORBIDDEN`(E45) · `NOT_FOUND` · `CONFLICT`(`already` · `expired` — E46) |
+| `rejectProposal(input)`  | `{ proposalId, note?: string(1-200자) }` — 관리자만                        | `{ status: "rejected" }`                                                                        | 같음                                                                     |
+| `recheckProposal(input)` | `{ proposalId }` — 관리자만 · 결과 모름(`approved`로 멈춤)만               | `approveProposal`과 같음 — 같은 멱등 키로 다시 보내 매체의 처음 답을 받음                       | `CONFLICT`(결과를 이미 앎)                                               |
+
+- 승인 순서: ① 한 트랜잭션에서 제안 행을 잠그고(`FOR UPDATE`) 상태 · 만료 · 역할(세션 담당자 행)을 봄 → `approved` · 결정한 사람 · 시각 · 행동 기록 `agent.approve` ② **트랜잭션 밖에서** 매체 예산 바꾸기(멱등 키 = 제안 ID · `expected` = 제안 때 예산) ③ 조건 쓰기(`WHERE status = 'approved'`)로 `executed` 또는 `failed` · 매체 응답(요청 ID · 전후)을 남김
+- ②에서 시간 넘김 · 연결 끊김이면 `approved`로 둡니다(결과 모름) — 화면이 「결과 확인」을 보이고 `recheckProposal`이 같은 키로 다시 보냅니다. 모의 매체는 같은 키에 처음 응답을 그대로 줍니다(T-82 · T-84)
+- 거절 · 만료는 매체를 부르지 않습니다. 만료는 승인 · 읽기 때 `expires_at`으로 판정해 `expired`로 적습니다
+
 ## 내보내기 주소(REQ-21 · 먼저 순서 7)
 
 견본 파일(먼저 순서 8-G): `GET /api/sample/<sales|ad>?format=csv|xlsx` — 세션 필요(없으면 401 · 조회자도 됨) · 머리는 그 종류의 칸 · 줄은 어제 · 그제(그대로 올려도 들어감). 화면은 링크가 아니라 단추에서 내려받습니다(Next 링크는 `/api/`를 미리 불러옴)
@@ -255,6 +296,18 @@ type ActionResult<T> =
 - 한 페이지 50행 · 기간이 31일을 넘으면 `range_end`(시작일부터 31일째)까지만 줍니다
 - 재개 지점: `next_page_token`
 
+### 캠페인 예산(뒤 순서 12 · 매체 G · M)
+
+에이전트가 승인 뒤 부르는 매체 API입니다. 인증은 수집과 같은 연결 정보 · 토큰(G 갱신 토큰 → 접근 토큰 · M 베어러 토큰)이고, 그 계정(고객사 · 브랜드)의 캠페인만 다룹니다. 다른 계정의 캠페인은 404 `campaign_not_found`(있는지 알리지 않음).
+
+- 읽기: G `GET /mock/ad-g/campaigns/<캠페인>/budget` → `{ campaign_id, daily_budget_micros, updated_at }` · M `GET /mock/ad-m/v1/campaigns/<캠페인>/budget` → `{ campaign_id, daily_budget, updated_at }`(원)
+- 바꾸기: G `POST /mock/ad-g/campaigns/<캠페인>/budget` 본문 `{ daily_budget_micros, expected_micros }` · M `POST /mock/ad-m/v1/campaigns/<캠페인>/budget` 본문 `{ daily_budget, expected }` · 둘 다 머리글 `Idempotency-Key`(필수 · 1-64자)
+  - 응답 200 `{ campaign_id, previous, daily_budget(_micros), request_id, updated_at }`(G는 `previous_micros`)
+  - `expected`가 지금 예산과 다르면 409 `budget_changed`(바꾸지 않음) · 범위 밖 422 `budget_out_of_range` · 사고 F14면 502 `budget_update_failed`
+  - 같은 `Idempotency-Key`가 다시 오면 처음 응답(상태 · 본문)을 그대로 줍니다(다시 바꾸지 않음 · 사고도 다시 걸지 않음). 키가 같은데 본문이 다르면 422 `idempotency_mismatch`
+- 처음 예산: (고객사, 브랜드, 곳, 캠페인)을 씨앗으로 정한 일 예산 — G 30만 – 80만 원 · M 60만 – 150만 원(1만 원 단위). 바꾼 값은 `mock.budget`에 남습니다
+- 예산은 앞으로의 광고비를 막지 않습니다(결정 12-8 ① — 모의 광고비는 씨앗 데이터 그대로)
+
 ### 일부 구간 응답의 신호
 
 기간으로 받는 네 곳(P · C · O · M)은 응답에 **실제로 덮은 끝**(`range_end` · `coverage_until`)을 싣습니다. 요청한 끝보다 앞이면 받은 것은 반영하고, 커서를 `(덮은 끝 다음 ~ 요청한 끝)`으로 바꿔 나머지만 다시 받습니다(T-32). 신호 없이 조용히 덜 주는 응답은 알아챌 수 없습니다 — [예외 처리 기준의 한계](exceptions.md#알아챌-수-없는-것)에 적었습니다.
@@ -281,6 +334,10 @@ type ActionResult<T> =
 | 500  | `internal_error`         | 사고 F03                                                                                        |
 | 503  | `unavailable`            | 그 밖의 처리 오류(고객사 DB에 닿지 못함 등 · 로그에는 오류 코드만)                              |
 | 404  | `not_found`              | 없는 주소                                                                                       |
+| 404  | `campaign_not_found`     | G · M 예산: 그 계정에 없는 캠페인(다른 고객사 · 다른 브랜드의 캠페인도 이 코드)                 |
+| 409  | `budget_changed`         | G · M 예산 바꾸기: `expected`가 지금 예산과 다름(제안 뒤 바뀜)                                  |
+| 422  | `budget_out_of_range`    | G · M 예산 바꾸기: 1만 원 미만 · 1억 원 초과 · 1만 원 단위가 아님                               |
+| 502  | `budget_update_failed`   | 사고 F14                                                                                        |
 
 ## 사고 손잡이
 
@@ -306,6 +363,8 @@ type ActionResult<T> =
 | F10 경계 밀림 — 빠짐 · 자리 옮김 | `shift_remove`   | O                 | 1번                  | 첫 페이지를 준 뒤 그 페이지 11번째 자리부터 정산 5건(매개변수 `many`면 30건 · 매개변수 `edge`면 겹침과 같은 20건 · 매개변수 `over`면 21건)을 취소해 목록에서 뺌 → 겹침 20으로 20건까지는 막고 21건부터는 못 막음(`total`이 20보다 많이 줆) |
 | F11 수정 버전 같은데 내용 다름   | `same_rev_diff`  | P · M             | 1번                  | 다음 응답의 첫 건을 판 정보는 그대로 두고 금액만 바꿔 줌(남기지 않음)                                                                                                                                                                      |
 | F12 수정 시각 같은데 내용 다름   | `same_time_diff` | C · L             | 1번                  | 다음 응답의 첫 건을 수정 시각은 그대로 두고 금액만 바꿔 줌(남기지 않음)                                                                                                                                                                    |
+| F13 광고비 급증                  | `ad_spike`       | G · M             | 1번                  | 다음 요청 때 그 곳의 계정마다 캠페인 하나(캠페인 ID 순 첫째)의 어제 광고비를 앞 7일 평균의 3배로 바꿈(바뀜으로 남음 · M은 판 정보도 올림) — 그 뒤 수집이 받으면 급증 기준에 걸림                                                           |
+| F14 예산 바꾸기 실패             | `budget_fail`    | G · M             | 1번                  | 다음 예산 바꾸기 요청에 502 `budget_update_failed` · 예산은 그대로                                                                                                                                                                         |
 
 - 스위치는 (고객사, 곳, 사고) 단위이고 켠 뒤 30분이 지나면 저절로 꺼집니다(README N5)
 - 「횟수」를 다 쓰면 스스로 꺼집니다. 여러 요청이 동시에 와도 한 번은 한 요청만 씁니다(DB에서 한 문장으로 줄임)

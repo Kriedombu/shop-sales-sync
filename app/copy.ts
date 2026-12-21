@@ -1305,6 +1305,118 @@ export const COPY = {
         action: "사고 스위치 보기",
       },
     },
+    // AI 질문 · 승인형 에이전트(뒤 순서 12 · docs/spec/screens.md 「AI 질문 · 승인형 에이전트」)
+    agent: {
+      open: "질문하기",
+      title: "AI 질문",
+      newChat: "새 대화",
+      close: "닫기",
+      mode: {
+        mock: "모의 응답 — 실제 AI를 부르지 않습니다",
+        live: "실제 AI — 답마다 비용이 듭니다",
+      },
+      input: {
+        label: "질문",
+        placeholder: "매출 · 광고비에 대해 물어보세요",
+        send: "보내기",
+        privacy: "데모입니다 — 개인 정보를 넣지 마세요",
+        tooLong: "질문은 500자까지입니다.",
+        tooMany: "1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으세요.",
+      },
+      suggestions: [
+        "어제 매출은?",
+        "지난 7일 광고비는?",
+        "광고비가 급증한 캠페인이 있나요?",
+      ],
+      step: {
+        model: "생각하는 중",
+        read_metrics: "지표를 읽는 중",
+        find_spikes: "급증을 찾는 중",
+        propose_budget_change: "제안을 만드는 중",
+      },
+      evidence: {
+        title: "근거",
+        metric: "지표",
+        period: "기간",
+        brand: "브랜드",
+        value: "숫자",
+        used: "쓴 지표 · 기간 · 조건",
+        unverified: "근거에서 찾지 못한 숫자",
+      },
+      noSpike:
+        "기준(앞 7일 평균의 2.5배 · 1만 원 이상)을 넘은 캠페인이 없습니다",
+      mockUnknown:
+        "모의 응답이라 이 질문에는 답하지 못합니다. 이런 질문을 해 보세요:",
+      failed: {
+        title: "AI를 부르지 못했습니다",
+        unfinished: "답을 끝내지 못했습니다",
+        retry: "다시 묻기",
+        type: {
+          model_auth: "AI 키가 맞지 않습니다",
+          model_rate_limited: "AI 호출이 너무 많습니다",
+          model_unavailable: "AI 서비스에 닿지 못했습니다",
+          model_error: "AI가 오류를 냈습니다",
+          timeout: "60초 안에 끝나지 않았습니다",
+          refusal: "AI가 이 요청을 거절했습니다",
+          truncated: "답이 너무 길어 잘렸습니다",
+          too_many_steps: "도구를 8번 넘게 불러 멈췄습니다",
+          tool_error: "도구가 오류를 냈습니다",
+        },
+      },
+      proposal: {
+        title: "예산 조정 제안",
+        current: "지금 예산",
+        proposed: "제안 예산",
+        daily: "일 예산",
+        basis: (spend: string, avg: string, ratio: string) =>
+          `어제 광고비 ${spend} · 앞 7일 평균 ${avg} · ${ratio}배`,
+        approve: "승인",
+        reject: "거절",
+        rejectNote: "거절 까닭(고름)",
+        viewer: "관리자만 할 수 있습니다",
+        expiresIn: (h: string) => `${h} 뒤 만료`,
+        history: "기록 보기",
+        status: {
+          pending: "대기",
+          approved: "결과 모름",
+          executed: "실행됨",
+          failed: "실패",
+          rejected: "거절됨",
+          expired: "만료",
+        },
+        done: (who: string, at: string, before: string, after: string) =>
+          `${who}이(가) ${at}에 승인 · 매체 예산 ${before} → ${after}`,
+        rejectedBy: (who: string, at: string) => `${who}이(가) ${at}에 거절`,
+        already: "이미 처리된 제안입니다",
+      },
+      confirm: {
+        title: "예산을 바꿀까요?",
+        warn: "매체 예산이 바로 바뀝니다. 앞으로의 광고비에만 걸리고 지난 광고비는 바뀌지 않습니다",
+        action: "승인하고 실행",
+        pending: "실행하는 중",
+        cancel: "취소",
+        close: "닫기",
+      },
+      result: {
+        executed: (after: string) =>
+          `승인했습니다. 매체 예산을 ${after}으로 바꿨습니다`,
+        rejected: "거절했습니다",
+        media_error: "매체가 예산을 바꾸지 못했습니다",
+        budget_changed: "제안 뒤 예산이 바뀌어 실행하지 않았습니다",
+        unknown:
+          "결과를 모릅니다 — 결과 확인을 누르면 같은 요청으로 매체에 다시 묻습니다",
+        recheck: "결과 확인",
+      },
+      history: {
+        title: "에이전트 기록",
+        description:
+          "AI에게 물은 것 · AI가 한 제안 · 사람이 내린 결정 · 매체에 실행한 결과를 모읍니다",
+        empty: "아직 AI에게 물은 적이 없습니다",
+        unknownBand: (n: number) => `결과를 모르는 실행 ${n}건이 있습니다`,
+        error: "불러오지 못했습니다",
+        notFound: "찾을 수 없습니다",
+      },
+    },
     connections: {
       title: "연결",
       description: (n: {
