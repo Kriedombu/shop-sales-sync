@@ -578,5 +578,85 @@
     "orphans": [],
     "violations": 0,
     "rules": []
+  },
+  {
+    "screen": "sc2-proposal",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc2-proposal-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-proposal",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc2-proposal-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-approve",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc2-approve-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc2-approve",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc2-approve-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc10-agent",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc10-agent-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc10-agent",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc10-agent-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc10-run",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc10-run-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc10-run",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc10-run-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
   }
 ]

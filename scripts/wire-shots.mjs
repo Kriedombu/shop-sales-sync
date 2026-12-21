@@ -54,6 +54,11 @@ const SCREENS = [
   { id: "sc8-settings", wire: "/design/wire/notifications" },
   { id: "sc8-inbox", wire: "/design/wire/alerts" },
   { id: "sc8-mock-inbox", wire: "/design/wire/mock-inbox" },
+  // W12 — 승인형 에이전트(뒤 순서 12 · docs/와이어프레임.md 「W12」)
+  { id: "sc2-proposal", wire: "/design/wire/ask/proposal" },
+  { id: "sc2-approve", wire: "/design/wire/ask/approve" },
+  { id: "sc10-agent", wire: "/design/wire/agent" },
+  { id: "sc10-run", wire: "/design/wire/agent/run" },
 ]
 
 async function startServer() {

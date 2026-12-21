@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation"
 import {
   BarChart3,
   Bell,
+  Bot,
   Cable,
   Inbox,
   ListChecks,
@@ -26,6 +27,8 @@ const NAV: SideNavGroup[] = [
       { href: W, label: "통합 매출", icon: <BarChart3 /> },
       // SC-8.1 알림함 — 머리말 종 자리가 없어 옆 메뉴 항목으로 근사(W8a · 판정 W8-1) · 안 읽은 수는 이름 글로
       { href: `${W}/alerts`, label: "알림 3", icon: <Inbox /> },
+      // SC-10 에이전트 기록(뒤 순서 12 · W12c) — 시안 셸과 같은 자리
+      { href: `${W}/agent`, label: "에이전트 기록", icon: <Bot /> },
     ],
   },
   {
@@ -75,6 +78,7 @@ function crumbsOf(pathname: string): Crumb[] {
       { label: "오프라인 매장 · 브랜드 A1" },
     ]
   if (pathname.startsWith(`${W}/connections`)) return [{ label: "연결" }]
+  if (pathname.startsWith(`${W}/agent`)) return [{ label: "에이전트 기록" }]
   if (pathname.startsWith(`${W}/faults`)) return [{ label: "사고 스위치" }]
   if (pathname.startsWith(`${W}/notifications`))
     return [{ label: "알림 · 보고" }]

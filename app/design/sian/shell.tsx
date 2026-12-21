@@ -9,8 +9,9 @@ import { usePathname, useSearchParams } from "next/navigation"
 import {
   BarChart3,
   Bell,
-  CircleDot,
+  Bot,
   Cable,
+  CircleDot,
   Inbox,
   ListChecks,
   Palette,
@@ -49,6 +50,8 @@ function navOf(
       items: [
         { href: B, label: "통합 매출", icon: <BarChart3 /> },
         { href: `${B}/alerts`, label: "알림 3", icon: <Inbox /> },
+        // 뒤 순서 12 — 에이전트 기록(SC-10 · 와이어프레임 W12)
+        { href: `${B}/agent`, label: "에이전트 기록", icon: <Bot /> },
       ],
     },
     {
@@ -102,6 +105,7 @@ function crumbsOf(B: string, rest: string): Crumb[] {
     ]
   if (rest.startsWith("/connections/file/manual"))
     return [{ label: "연결", href: `${B}/connections` }, { label: "손 입력" }]
+  if (rest.startsWith("/agent")) return [{ label: "에이전트 기록" }]
   if (rest.startsWith("/faults")) return [{ label: "사고 스위치" }]
   if (rest.startsWith("/alerts")) return [{ label: "알림" }]
   if (rest.startsWith("/notifications")) return [{ label: "알림 · 보고" }]

@@ -6,6 +6,7 @@
 // `pnpm palette:shots`(인자 palette)는 ⑤ 팔레트 후보 /design/palette/{p1,p1-dark,…}/*를 같은 검사로 찍는다
 //   → docs/palette/{팔레트}-{화면}-{폭}.png · results.json · measure.json · .shots/palette-states/(상태 8종은 1280만 — 색은 폭으로 바뀌지 않고 배치는 ④에서 3폭으로 판정함)
 // `pnpm sian:w8:shots`(인자 w8)는 먼저 순서 8의 W8 시안(단계 범위 남은 18개 + 연결 상세 탭 줄)을 같은 방식으로 → docs/sian-w8/ · .shots/sian-w8-states/
+// `pnpm sian:w12:shots`(인자 w12)는 뒤 순서 12의 W12 시안(승인형 에이전트 ID 넷)을 같은 방식으로 → docs/sian-w12/ · .shots/sian-w12-states/
 // `pnpm sian:w7:shots`(인자 w7)는 먼저 순서 7의 W7 시안(SC-7 · SC-9 · SC-1 — 시안 B · 팔레트 2 밝음 · 어두움)을 찍는다
 //   → docs/sian-w7/{팔레트}-{화면}-{폭}.png · results.json · .shots/sian-w7-states/(상태 8종은 밝음만 · 3폭 — 배치를 판정하므로)
 //   앞 회차에 판정받은 docs/sian · docs/palette는 건드리지 않는다
@@ -20,13 +21,13 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const KIND = /** @type {"sian" | "palette" | "w7" | "w8" | "login"} */ (
-  ["palette", "w7", "w8", "login"].includes(process.argv[2] ?? "")
+const KIND = /** @type {"sian" | "palette" | "w7" | "w8" | "w12" | "login"} */ (
+  ["palette", "w7", "w8", "w12", "login"].includes(process.argv[2] ?? "")
     ? process.argv[2]
     : "sian"
 )
 const DIR =
-  KIND === "w7" || KIND === "w8"
+  KIND === "w7" || KIND === "w8" || KIND === "w12"
     ? `sian-${KIND}`
     : KIND === "login"
       ? "sian-login"
@@ -39,14 +40,15 @@ const WIDTHS = [360, 768, 1280]
 const SIANS =
   KIND === "palette"
     ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
-    : KIND === "w7" || KIND === "w8" || KIND === "login"
+    : KIND === "w7" || KIND === "w8" || KIND === "w12" || KIND === "login"
       ? ["p2", "p2-dark"]
       : ["a", "b", "c"]
 const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
 /** 상태 8종을 찍는 폭 — 팔레트는 색만 견주므로 1280 하나 · W7은 배치를 판정하므로 3폭(밝음만) */
 const STATE_WIDTHS = KIND === "palette" ? [1280] : WIDTHS
 /** 상태 8종을 찍는 시안 · 팔레트 */
-const STATE_SIANS = KIND === "w7" || KIND === "w8" ? ["p2"] : SIANS
+const STATE_SIANS =
+  KIND === "w7" || KIND === "w8" || KIND === "w12" ? ["p2"] : SIANS
 const STATES = [
   "empty",
   "loading",
@@ -178,6 +180,30 @@ const W8_SCREENS = [
   },
 ]
 
+/** 뒤 순서 12의 W12 시안 — 승인형 에이전트 ID 넷(서랍 · 창은 첫 화면만 · docs/시안-대장.md 「W12」) */
+/** @type {Screen[]} */
+const W12_SCREENS = [
+  {
+    id: "sc2-proposal",
+    path: "/ask/proposal",
+    firstView: true,
+    wire: "/design/wire/ask/proposal",
+  },
+  {
+    id: "sc2-approve",
+    path: "/ask/approve",
+    firstView: true,
+    wire: "/design/wire/ask/approve",
+  },
+  { id: "sc10-agent", path: "/agent", wire: "/design/wire/agent" },
+  {
+    id: "sc10-run",
+    path: "/agent/run",
+    firstView: true,
+    wire: "/design/wire/agent/run",
+  },
+]
+
 /** 로그인 배치 여러 벌(사용자 2026-12-19 「로그인 페이지 레이아웃만 좀 바꾸고 싶은데, 여러 시안 보여줘」) */
 /** @type {Screen[]} */
 const LOGIN_SCREENS = [
@@ -222,9 +248,11 @@ const SCREENS =
     ? W7_SCREENS
     : KIND === "w8"
       ? W8_SCREENS
-      : KIND === "login"
-        ? LOGIN_SCREENS
-        : BASE_SCREENS
+      : KIND === "w12"
+        ? W12_SCREENS
+        : KIND === "login"
+          ? LOGIN_SCREENS
+          : BASE_SCREENS
 /** @param {Screen} sc @param {string} s */
 const urlOf = (sc, s) =>
   sc.login
