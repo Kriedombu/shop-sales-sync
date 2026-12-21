@@ -31,6 +31,11 @@ cd "$ROOT"
     # 먼저 함수 지역 = DB 지역인지 본다(어긋나면 올리지 않음 — scripts/deploy/region.mjs · R-073)
     node --env-file="$ENV_FILE" scripts/deploy/region.mjs 2>&1
     STATUS=${PIPESTATUS[0]}
+    # 공개 배포에 실제 AI 모드 값(AI_MODE · 키)이 있으면 올리지 않는다(뒤 순서 12 · scripts/deploy/ai-mode.mjs)
+    if [ "$STATUS" = 0 ]; then
+      node scripts/deploy/ai-mode.mjs 2>&1
+      STATUS=${PIPESTATUS[0]}
+    fi
     if [ "$STATUS" = 0 ]; then
       vercel deploy --prod --yes 2>&1
       STATUS=${PIPESTATUS[0]}
@@ -38,6 +43,10 @@ cd "$ROOT"
   elif [ "$KIND" = env ]; then
     node --env-file="$ENV_FILE" scripts/deploy/env.mjs 2>&1
     STATUS=${PIPESTATUS[0]}
+    if [ "$STATUS" = 0 ]; then
+      node scripts/deploy/ai-mode.mjs 2>&1
+      STATUS=${PIPESTATUS[0]}
+    fi
   elif [ "$KIND" = check ]; then
     case "$MODE" in before | after | cron) ;; *)
       echo "꼴은 before · after · cron 가운데 하나"
