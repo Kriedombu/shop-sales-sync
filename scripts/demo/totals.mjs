@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 사람이 확인하는 「집계 = 지금 판」(먼저 순서 6 V14 · T-44): 열두 계정을 받은 뒤 판 사고를 모두 겪게 하고
+// 사람이 확인하는 「집계 = 지금 판」(먼저 순서 6 V14 · T-44): 모든 계정을 받은 뒤 판 사고를 모두 겪게 하고
 // (며칠 뒤 바뀌는 정산 · 늦게 온 옛 판 · 같은 판 다른 내용 · 경계 밀림) 집계와 견줌 SQL이 0줄인지 본다. 실행 계획도 찍는다.
 // 쓰는 법: pnpm demo:totals
 import { TOTALS_DIFF_SQL } from "../../lib/collect/totals.mjs"
@@ -18,7 +18,7 @@ try {
     await d.fault(s, "revise_amounts")
   await d.enqueue("manual", wide)
   say(
-    `\n1. 열두 계정 받기(열흘 · P · C · L · M은 며칠 뒤 바뀐 정산이 먼저 반영된 채): 끝 ${(await d.run()).done}`,
+    `\n1. 모든 계정 받기(열흘 · P · C · L · M은 며칠 뒤 바뀐 정산이 먼저 반영된 채): 끝 ${(await d.run()).done}`,
   )
   /** @type {[string, string, string | undefined, string, { from: Date, to: Date }][]} 사고 · 곳 · 값 · 다시 받는 꼴 · 기간 */
   const steps = []

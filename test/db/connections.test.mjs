@@ -26,7 +26,14 @@ import {
 import { nextSchedule } from "../../lib/data/runs"
 import { addManualRows } from "../../lib/ops/files"
 import { addFileSource, pauseSource } from "../../lib/ops/sources"
-import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
+import {
+  accountId,
+  newDb,
+  q,
+  resetQueue,
+  SEED_ACCOUNTS,
+  windowAgo,
+} from "../collect-kit.mjs"
 
 /** @type {Record<string, string>} */
 const env = inject("tenantEnv")
@@ -118,8 +125,10 @@ describe("연결 목록 · 상세(SC-6)", () => {
 
     const r = await listConnections(s, all, NOW)
     const by = Object.fromEntries(r.rows.map((x) => [x.id, x]))
-    expect(r.all).toBe(12)
-    expect(r.total).toBe(12)
+    // 은행 계정(브랜드 없음)은 아직 목록에 없음 — SC-6의 정산서 · 은행 줄(「고객사 전체」)은 뒤 순서 13-E(디자인 게이트 뒤).
+    // 13-E에서 고치면 이 두 줄이 빨강이 되어 SEED_ACCOUNTS로 바꾸게 함(남은 몫을 잊지 않게)
+    expect(r.all).toBe(SEED_ACCOUNTS - 1)
+    expect(r.total).toBe(SEED_ACCOUNTS - 1)
     expect(r.sales).toBe(8)
     expect(r.ad).toBe(4)
     expect(r.failed).toBe(1)

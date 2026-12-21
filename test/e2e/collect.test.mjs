@@ -17,7 +17,14 @@ import { RETRY_DELAYS_MIN } from "../../lib/collect/config.mjs"
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { ADAPTERS, loadAccount } from "../../lib/collect/sources.mjs"
-import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
+import {
+  accountId,
+  newDb,
+  q,
+  resetQueue,
+  SEED_ACCOUNTS,
+  windowAgo,
+} from "../collect-kit.mjs"
 import { startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -157,15 +164,19 @@ async function runDone(/** @type {string} */ id, o = {}) {
 }
 
 describe("C26 곳마다 금액 단위 · 날짜 기준 (T-46)", () => {
-  it("열두 계정을 한 실행으로: 모두 끝 · 원 정수 · 한국 날짜(O 정산일 · G UTC 날짜) · 다시 받아도 새로 들어간 건 0", async () => {
+  it("모든 계정을 한 실행으로: 모두 끝 · 원 정수 · 한국 날짜(O 정산일 · G UTC 날짜) · 다시 받아도 새로 들어간 건 0", async () => {
     const r = await enqueue(db, {
       kind: "manual",
       requestId: "c26",
       window: WIN,
     })
-    expect(r.enqueued).toBe(12)
+    expect(r.enqueued).toBe(SEED_ACCOUNTS)
     const out = await run()
-    expect(out).toMatchObject({ done: 12, waiting: 0, failed_final: 0 })
+    expect(out).toMatchObject({
+      done: SEED_ACCOUNTS,
+      waiting: 0,
+      failed_final: 0,
+    })
     const rows = await q(
       URL_A,
       `SELECT a.source_code AS src, r.business_day::text AS day, r.amount_won::text AS won, r.body
@@ -192,6 +203,14 @@ describe("C26 곳마다 금액 단위 · 날짜 기준 (T-46)", () => {
         String((BigInt(b.cost_micros) * 11n + 5_000_000n) / 10_000_000n),
       ],
       "ad-m": (b) => [b.date, String(b.spend)],
+      // 뒤 순서 13: 정산서는 지급 예정일 · 지급액 · 은행은 거래 시각의 한국 날짜 · 금액(출금은 음수)
+      ...Object.fromEntries(
+        ["settle-p", "settle-c", "settle-o", "settle-l"].map((c) => [
+          c,
+          (/** @type {any} */ b) => [b.pay_date, String(b.payout)],
+        ]),
+      ),
+      "bank-k": (b) => [kst(Date.parse(b.posted_at)), String(b.amount)],
     }
     /** @type {Record<string, number>} */
     const per = {}
@@ -201,7 +220,12 @@ describe("C26 곳마다 금액 단위 · 날짜 기준 (T-46)", () => {
         expectOf[x.src](x.body),
       )
     }
-    expect(Object.keys(per).sort()).toEqual(Object.keys(expectOf).sort())
+    // 정산서 C(주 단위) · L(반달)은 사흘 기간에 발행이 없을 수 있어 빼고 견줌
+    expect(Object.keys(per).sort()).toEqual(
+      Object.keys(expectOf)
+        .filter((k) => !["settle-c", "settle-l"].includes(k) || per[k])
+        .sort(),
+    )
     // 경계가 실제로 시험됨: 한국 날짜가 UTC 날짜와 다른 C 건 · 반올림이 걸린 G · C 건
     const cCross = rows.filter(
       (x) => x.src === "mall-c" && x.body.sold_at.slice(0, 10) !== x.day,
@@ -258,7 +282,7 @@ describe("C4 예산이 끝남 (T-04)", () => {
       URL_A,
       "SELECT count(*)::int AS n FROM collect_job WHERE status = 'queued' AND started_at IS NULL",
     )
-    expect(st[0].n).toBe(11)
+    expect(st[0].n).toBe(SEED_ACCOUNTS - 1)
   })
 })
 
@@ -284,7 +308,7 @@ describe("C2 예약이 한 번 빠짐 (T-02)", () => {
       [[b, c]],
     )
     const out = await run()
-    expect(out).toMatchObject({ done: 12, waiting: 0 })
+    expect(out).toMatchObject({ done: SEED_ACCOUNTS, waiting: 0 })
     expect((await job(a)).attempts).toBe(1)
     expect((await events(a)).map((e) => e.type)).toContain("lease_expired")
   })

@@ -1,5 +1,5 @@
 // pnpm sql:plans의 본체(먼저 순서 10 · 결정 D-040) — 사람이 돌린다(scripts/sql/plans.sh가 빌드 · DB · 결과 파일 · 알림).
-// 1. 확인용 DB를 새로 만들고 모의 서버에서 열두 계정을 5주 받음 + 관리자 액션으로 비용 · 목표 · 손 입력(demo:sales와 같은 준비)
+// 1. 확인용 DB를 새로 만들고 모의 서버에서 모든 계정을 5주 받음 + 관리자 액션으로 비용 · 목표 · 손 입력(demo:sales와 같은 준비)
 // 2. 경우 목록(test/sql-catalog.mjs)을 앱의 읽기 함수로 한 번 돌려 SQL 글 · 값을 붙잡음(이 한 바퀴가 예열)
 // 3. 쿼리마다 같은 글 · 같은 값으로 EXPLAIN (ANALYZE, BUFFERS) — Prisma로 보내 값의 꼴이 앱과 같다
 // 4. README.md의 「지표 SQL과 실행 계획」 절(표시 둘 사이)만 다시 씀 — 없으면 끝에 붙이고, README가 없으면 만든다
@@ -101,7 +101,7 @@ it(
           // 기계 이름 · 사용자 이름 · CPU 제품명은 싣지 않는다(공개 레포)
           machine: `${arch()} · 논리 코어 ${cpus().length} · 메모리 ${Math.round(totalmem() / 2 ** 30)}GiB · ${type()}${/WSL/i.test(release()) ? "(WSL2)" : ""}`,
           rows,
-          data: `모의 채널 · 매체 열두 계정을 5주 받음(원본 ${data.raw.toLocaleString("en-US")}줄) · 관리자 액션으로 비용 ${data.costs.length}줄 · 목표 2줄 · 파일 곳 손 입력 ${data.manualRows.length}줄(pnpm demo:sales와 같은 준비) · 기간 ${data.from} – ${data.to}`,
+          data: `모의 계정 전부(판매 · 광고 · 정산서 · 은행)을 5주 받음(원본 ${data.raw.toLocaleString("en-US")}줄) · 관리자 액션으로 비용 ${data.costs.length}줄 · 목표 2줄 · 파일 곳 손 입력 ${data.manualRows.length}줄(pnpm demo:sales와 같은 준비) · 기간 ${data.from} – ${data.to}`,
         },
         cases,
       })

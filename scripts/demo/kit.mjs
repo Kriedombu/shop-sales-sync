@@ -103,7 +103,7 @@ export async function startDemo(port) {
       })
       if (r.status !== 200) throw new Error(`사고 켜기 실패 ${r.status}`)
     },
-    /** 작업을 넣음(source를 주면 브랜드 b1의 그 곳만 · 없으면 열두 계정) */
+    /** 작업을 넣음(source를 주면 브랜드 b1의 그 곳만 · 없으면 모든 계정) */
     async enqueue(
       /** @type {"manual" | "recollect"} */ kind,
       /** @type {{ from: Date, to: Date }} */ win,

@@ -19,6 +19,7 @@ import {
   pgConnect,
   q,
   resetQueue,
+  SEED_ACCOUNTS,
   until,
   windowAgo,
 } from "../collect-kit.mjs"
@@ -96,21 +97,21 @@ describe("C1 예약이 겹쳐 두 번 불림 (T-01)", () => {
     const now = Date.now()
     const r1 = await enqueue(db, { kind: "cron", requestId: "c1-1", now })
     const r2 = await enqueue(db, { kind: "cron", requestId: "c1-2", now })
-    expect(r1.enqueued).toBe(12)
+    expect(r1.enqueued).toBe(SEED_ACCOUNTS)
     expect(r2.enqueued).toBe(0)
     const jobs = await q(URL_A, "SELECT count(*)::int AS n FROM collect_job")
-    expect(jobs[0].n).toBe(12)
+    expect(jobs[0].n).toBe(SEED_ACCOUNTS)
     const trig = await q(
       URL_A,
       "SELECT request_id, enqueued FROM trigger_log ORDER BY request_id",
     )
     expect(trig).toEqual([
-      { request_id: "c1-1", enqueued: 12 },
+      { request_id: "c1-1", enqueued: SEED_ACCOUNTS },
       { request_id: "c1-2", enqueued: 0 },
     ])
   })
 
-  it("두 예약이 동시에(연결 둘): 작업 12개 · 같은 요청 ID를 다시 보내도 「깨웠다」는 한 줄", async () => {
+  it("두 예약이 동시에(연결 둘): 작업 한 벌(시드 계정 수) · 같은 요청 ID를 다시 보내도 「깨웠다」는 한 줄", async () => {
     const other = newDb(URL_A, "sss-q-other")
     extra.push(other)
     const now = Date.now()
@@ -118,13 +119,13 @@ describe("C1 예약이 겹쳐 두 번 불림 (T-01)", () => {
       enqueue(db, { kind: "cron", requestId: "c1-x", now }),
       enqueue(other, { kind: "cron", requestId: "c1-y", now }),
     ])
-    expect(a.enqueued + b.enqueued).toBe(12)
+    expect(a.enqueued + b.enqueued).toBe(SEED_ACCOUNTS)
     await enqueue(db, { kind: "cron", requestId: "c1-x", now })
     const n = await q(
       URL_A,
       "SELECT (SELECT count(*)::int FROM collect_job) AS jobs, (SELECT count(*)::int FROM trigger_log) AS trig",
     )
-    expect(n[0]).toEqual({ jobs: 12, trig: 2 })
+    expect(n[0]).toEqual({ jobs: SEED_ACCOUNTS, trig: 2 })
   })
 
   it("다른 칸(06시 · 18시)은 다른 벌", async () => {
@@ -136,7 +137,7 @@ describe("C1 예약이 겹쳐 두 번 불림 (T-01)", () => {
       requestId: "c1-e",
       now: evening,
     })
-    expect(r.enqueued).toBe(12)
+    expect(r.enqueued).toBe(SEED_ACCOUNTS)
   })
 })
 

@@ -13,3 +13,5 @@ app/theme.gen.ts
 app/design/sian/themes.css
 # pnpm palette:build가 만드는 것(pnpm palette:check가 원본과 견줌)
 app/design/palette/themes.css
+# node scripts/readme-refs.mjs --write가 쓰는 것(test/unit/readme-refs가 README와 견줌)
+docs/readme-refs.json

@@ -11,6 +11,9 @@ import pg from "pg"
 
 const DAY = 86400000
 
+/** 고객사마다 시드 계정 수(판매 · 광고 12 · 정산서 8 · 은행 1) — 시험은 숫자를 박지 않고 이 값을 쓴다(뒤 순서 13에서 12 → 21로 바뀌어 CI가 빨강) */
+export { SEED_ACCOUNTS } from "../lib/db/seed.mjs"
+
 /** 연결 이름(application_name)을 붙인 주소 — pg_stat_activity에서 연결을 가려낸다 */
 export function withApp(/** @type {string} */ url, /** @type {string} */ name) {
   const u = new URL(url)

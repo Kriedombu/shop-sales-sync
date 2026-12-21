@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 사람이 확인하는 「다시 받기」(먼저 순서 6 V12 · V13 · T-22 · T-48):
-// 1) 열두 계정을 받은 뒤 같은 기간을 처음부터 다시(recollect) → 원본 · 지금 판 · 집계 차이 0
+// 1) 모든 계정을 받은 뒤 같은 기간을 처음부터 다시(recollect) → 원본 · 지금 판 · 집계 차이 0
 // 2) 모의몰 P 작업을 2쪽 뒤에서 끊고, 그 사이 새 주문 5건이 앞에 끼어든 뒤 이어 받음 → 다시 가져간 첫 요청이 1쪽 앞(k−1) · 옛 건 누락 0 · 중복 반영 0
 // 쓰는 법: pnpm demo:recollect
 import { psqlLine, say, startDemo, table, windowAgo } from "./kit.mjs"
@@ -21,7 +21,7 @@ try {
   await d.enqueue("manual", win)
   const r1 = await d.run()
   const before = (await d.sql(snapSql))[0]
-  say(`\n1. 열두 계정 받기: 끝 ${r1.done}`)
+  say(`\n1. 모든 계정 받기: 끝 ${r1.done}`)
   table([before])
   await d.enqueue("recollect", win)
   const r2 = await d.run()

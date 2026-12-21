@@ -13,7 +13,7 @@ import {
   it,
 } from "vitest"
 import puppeteer from "puppeteer"
-import { q, resetQueue, until } from "../collect-kit.mjs"
+import { q, resetQueue, SEED_ACCOUNTS, until } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
 import { login, loginButton, startServer } from "./server.mjs"
 
@@ -124,7 +124,7 @@ describe("C12 예약 주소 보호 (T-12)", () => {
 })
 
 describe("C1 예약 주소가 겹쳐 두 번 불림 (T-01) · C30 한 실행의 물리 연결 수", () => {
-  it("GET · POST가 동시에: 고객사마다 작업 한 벌(12) · 깨웠다 두 줄 · 모두 끝 · 연결 수를 잼", async () => {
+  it("GET · POST가 동시에: 고객사마다 작업 한 벌(시드 계정 수) · 깨웠다 두 줄 · 모두 끝 · 연결 수를 잼", async () => {
     let watching = true
     /** @type {Record<string, number>} */
     const peak = { a: 0, b: 0 }
@@ -163,17 +163,20 @@ describe("C1 예약 주소가 겹쳐 두 번 불림 (T-01) · C30 한 실행의 
       const x = b1.tenants.find((/** @type {any} */ v) => v.tenant === t)
       const y = b2.tenants.find((/** @type {any} */ v) => v.tenant === t)
       expect(x.ok && y.ok, JSON.stringify([x, y])).toBe(true)
-      expect(x.enqueued + y.enqueued).toBe(12)
-      expect(x.done + y.done).toBe(12)
+      expect(x.enqueued + y.enqueued).toBe(SEED_ACCOUNTS)
+      expect(x.done + y.done).toBe(SEED_ACCOUNTS)
     }
     const c = await counts()
-    expect(c).toEqual({ a: { jobs: 12, trig: 2 }, b: { jobs: 12, trig: 2 } })
+    expect(c).toEqual({
+      a: { jobs: SEED_ACCOUNTS, trig: 2 },
+      b: { jobs: SEED_ACCOUNTS, trig: 2 },
+    })
     for (const url of Object.values(DB)) {
       const st = await q(
         url,
         "SELECT status::text, count(*)::int AS n FROM collect_job GROUP BY 1",
       )
-      expect(st).toEqual([{ status: "done", n: 12 }])
+      expect(st).toEqual([{ status: "done", n: SEED_ACCOUNTS }])
     }
     console.log(
       `C30 한 실행(예약 둘 동시 · 고객사 둘)의 고객사 DB 물리 연결 최대: A ${peak.a} · B ${peak.b}`,
@@ -206,8 +209,8 @@ describe("C10 고객사 A의 DB가 끊긴 채 예약 (T-10)", () => {
         expect.objectContaining({
           tenant: "b",
           ok: true,
-          enqueued: 12,
-          done: 12,
+          enqueued: SEED_ACCOUNTS,
+          done: SEED_ACCOUNTS,
           waiting: 0,
         }),
       ])
@@ -294,9 +297,9 @@ describe("Server Action 「지금 수집」", () => {
     const second = await press(s)
     expect(second.alreadyRunning).toBe(true)
     let c = await counts()
-    expect(c.a).toEqual({ jobs: 12, trig: 2 })
+    expect(c.a).toEqual({ jobs: SEED_ACCOUNTS, trig: 2 })
     expect(c.b).toEqual({ jobs: 0, trig: 0 })
-    expect(await page(s)).toContain("수집 중 · 작업 12개 중")
+    expect(await page(s)).toContain(`수집 중 · 작업 ${SEED_ACCOUNTS}개 중`)
     await until(
       async () =>
         (
@@ -304,12 +307,14 @@ describe("Server Action 「지금 수집」", () => {
             DB.a,
             "SELECT count(*)::int AS n FROM collect_job WHERE status = 'done'",
           )
-        )[0].n === 12,
-      { timeoutMs: 120000, everyMs: 500, what: "작업 12개 끝" },
+        )[0].n === SEED_ACCOUNTS,
+      { timeoutMs: 120000, everyMs: 500, what: `작업 ${SEED_ACCOUNTS}개 끝` },
     )
-    expect(await page(s)).toContain("작업 12개 중 12개 끝")
+    expect(await page(s)).toContain(
+      `작업 ${SEED_ACCOUNTS}개 중 ${SEED_ACCOUNTS}개 끝`,
+    )
     c = await counts()
-    expect(c.a.jobs).toBe(12)
+    expect(c.a.jobs).toBe(SEED_ACCOUNTS)
   })
 })
 
@@ -352,12 +357,17 @@ describe("C28 브라우저에서 「지금 수집」 (N2 · T-42 재료)", () =>
       const answeredMs = Date.now() - t0
       expect(answeredMs).toBeLessThan(5000)
       await page.waitForFunction(
-        () => /수집 중 · 작업 12개 중 \d+개 끝/.test(document.body.innerText),
+        (n) =>
+          new RegExp(`수집 중 · 작업 ${n}개 중 \\d+개 끝`).test(
+            document.body.innerText,
+          ),
         { timeout: 10000 },
+        SEED_ACCOUNTS,
       )
       await page.waitForFunction(
-        () => document.body.innerText.includes("작업 12개 중 12개 끝"),
+        (n) => document.body.innerText.includes(`작업 ${n}개 중 ${n}개 끝`),
         { timeout: 120000, polling: 500 },
+        SEED_ACCOUNTS,
       )
       expect(await text()).not.toContain("수집 중 · 작업")
       expect(await text()).not.toContain("수집을 시작했습니다")

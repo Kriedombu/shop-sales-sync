@@ -16,7 +16,14 @@ import {
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { totalsDiff } from "../../lib/collect/totals.mjs"
-import { accountId, newDb, q, resetQueue, windowAgo } from "../collect-kit.mjs"
+import {
+  accountId,
+  newDb,
+  q,
+  resetQueue,
+  SEED_ACCOUNTS,
+  windowAgo,
+} from "../collect-kit.mjs"
 import { startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -395,9 +402,10 @@ describe("V12 모의몰 P 끊긴 뒤 이어 받기 (T-48 · 결정 6-1 ①)", ()
 })
 
 describe("V13 · V16 기간 다시 수집 (T-22) · 원본 칸", () => {
-  it("열두 계정을 두 번: 두 번째는 새로 들어간 건 0 · 바뀐 판 0 · 집계 그대로 · 원본 칸은 판 방식대로", async () => {
+  it("모든 계정을 두 번: 두 번째는 새로 들어간 건 0 · 바뀐 판 0 · 집계 그대로 · 원본 칸은 판 방식대로", async () => {
+    // 위 끝이 없는 L(판매 · 정산서)은 두 실행이 새 줄이 생기는 때(정산서는 1일 · 16일 09:00 발행)를 걸치면 둘째에 새 줄이 있을 수 있음
     await enqueue(db, { kind: "manual", requestId: "v13-1", window: WIN })
-    expect(await run()).toMatchObject({ done: 12 })
+    expect(await run()).toMatchObject({ done: SEED_ACCOUNTS })
     const snap = () =>
       q(
         URL_A,
@@ -406,12 +414,12 @@ describe("V13 · V16 기간 다시 수집 (T-22) · 원본 칸", () => {
     const before = await snap()
     expect(before.length).toBeGreaterThan(0)
     await enqueue(db, { kind: "recollect", requestId: "v13-2", window: WIN })
-    expect(await run()).toMatchObject({ done: 12 })
+    expect(await run()).toMatchObject({ done: SEED_ACCOUNTS })
     const jobs = await q(
       URL_A,
       "SELECT inserted, stale, conflicts FROM collect_job WHERE kind = 'recollect'",
     )
-    expect(jobs).toHaveLength(12)
+    expect(jobs).toHaveLength(SEED_ACCOUNTS)
     for (const x of jobs)
       expect(x).toEqual({ inserted: 0, stale: 0, conflicts: 0 })
     expect(await snap()).toEqual(before)
@@ -426,7 +434,20 @@ describe("V13 · V16 기간 다시 수집 (T-22) · 원본 칸", () => {
        FROM raw_record r JOIN source_account a ON a.id = r.account_id JOIN source s ON s.code = a.source_code
        GROUP BY 1, 2 ORDER BY 1`,
     )
-    expect(cols).toHaveLength(6)
+    // 정산서 C(주 단위) · L(반달)은 사흘 기간에 발행이 없을 수 있음
+    expect(cols.map((c) => c.src)).toEqual(
+      expect.arrayContaining([
+        "ad-g",
+        "ad-m",
+        "bank-k",
+        "mall-c",
+        "mall-l",
+        "mall-o",
+        "mall-p",
+        "settle-o",
+        "settle-p",
+      ]),
+    )
     for (const c of cols) {
       expect(c.rev_all, c.src).toBe(c.mode === "version")
       expect(c.rev_any, c.src).toBe(c.mode === "version")
@@ -434,7 +455,8 @@ describe("V13 · V16 기간 다시 수집 (T-22) · 원본 칸", () => {
       expect(c.at_any, c.src).toBe(c.mode === "time")
       expect(c.settled_all, c.src).toBe(c.src === "mall-o")
       expect(c.settled_any, c.src).toBe(c.src === "mall-o")
-      const timed = ["mall-p", "mall-c", "mall-l"].includes(c.src)
+      // 정산서는 발생 시각 없음(지급 예정일만) · 은행은 거래 시각
+      const timed = ["mall-p", "mall-c", "mall-l", "bank-k"].includes(c.src)
       expect(c.occurred_all, c.src).toBe(timed)
       expect(c.occurred_any, c.src).toBe(timed)
     }

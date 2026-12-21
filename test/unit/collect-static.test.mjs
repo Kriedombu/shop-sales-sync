@@ -245,6 +245,50 @@ describe("시험 파일이 큐를 남기지 않음", () => {
 
 // 먼저 순서 6 결정 6-1 ① · 계획 6-C 3 — 겹쳐 받기 꼴(오프셋 채널 O · 쪽 번호 채널 P)
 // 결과로 보는 시험은 test/e2e/versions.test.mjs V9 · V12(위반 주입 5 · 7이 빨강) — 여기서는 식이 바뀌면 바로 빨강
+describe("시험이 시드 계정 수를 숫자로 박지 않음", () => {
+  // 뒤 순서 13에서 계정이 12 → 21이 되자 db · e2e 시험 열 곳이 「12」 · 「11」을 박아 CI가 빨강(2026-12-22 c8c64e2) —
+  // 작업 · 계정 수는 collect-kit의 SEED_ACCOUNTS로
+  const COUNT =
+    /\b(enqueued|done|jobs|jobIds|cancelled|acc|cred)\b[^\n]{0,30}?[(:]\s*(1[12]|2[01])\b|작업 (1[12]|2[01])개/
+  it("db · e2e 시험 파일에 작업 · 계정 수 숫자(11 · 12 · 20 · 21)가 없음", () => {
+    const root = join(import.meta.dirname, "..")
+    /** @type {string[]} */
+    const bad = []
+    for (const dir of ["db", "e2e"])
+      for (const f of readdirSync(join(root, dir)).filter((x) =>
+        x.endsWith(".test.mjs"),
+      ))
+        readFileSync(join(root, dir, f), "utf8")
+          .split("\n")
+          .forEach((line, i) => {
+            if (COUNT.test(line))
+              bad.push(`${dir}/${f}:${i + 1} ${line.trim()}`)
+          })
+    expect(bad).toEqual([])
+  })
+  it("견본: 박은 숫자를 잡고 시드 값 · 다른 숫자는 넘김", () => {
+    for (const x of [
+      "expect(r.enqueued).toBe(12)",
+      "{ enqueued: 11, skipped: [] }",
+      "expect(out).toMatchObject({ done: 12, waiting: 0 })",
+      "expect(c).toEqual({ a: { jobs: 12, trig: 2 } })",
+      "data: { cancelled: 12, requested: 0 }",
+      "acc: 21,",
+      'toContain("작업 12개 중")',
+      "expect(r.data.jobIds).toHaveLength(11)",
+    ])
+      expect(COUNT.test(x), x).toBe(true)
+    for (const x of [
+      "expect(r.enqueued).toBe(SEED_ACCOUNTS)",
+      "expect(out.done).toBe(1)",
+      "expect(h).toHaveLength(12)",
+      "expect(rows).toHaveLength(20)",
+      "jobs: SEED_ACCOUNTS, trig: 2",
+    ])
+      expect(COUNT.test(x), x).toBe(false)
+  })
+})
+
 describe("겹쳐 받기 꼴 (먼저 순서 6)", () => {
   it("모의몰 O: 다음 오프셋은 offset + 100 − 겹침(20) · 끝 응답의 total을 첫 total과 견줌", async () => {
     const { OFFSET_OVERLAP } = await import("../../lib/collect/config.mjs")
@@ -313,6 +357,13 @@ describe("수집 설정 값", () => {
         ),
     )
     expect(unused).toEqual([])
+  })
+
+  it("한 실행의 작업 수 JOBS_PER_RUN = 고객사 시드 계정 수(예약 한 번의 작업이 한 실행에 모두 듦 — 뒤 순서 13에서 계정이 12 → 21)", async () => {
+    const { JOBS_PER_RUN } = await import("../../lib/collect/config.mjs")
+    const { SEED_ACCOUNTS, seedPairs } = await import("../../lib/db/seed.mjs")
+    expect(SEED_ACCOUNTS).toBe(seedPairs("b").length)
+    expect(JOBS_PER_RUN).toBe(SEED_ACCOUNTS)
   })
 
   it("함수 한도 maxDuration 숫자 = RUN_LIMIT_SEC", async () => {

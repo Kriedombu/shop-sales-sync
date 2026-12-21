@@ -70,6 +70,7 @@ import {
   q,
   resetQueue,
   resetSettings,
+  SEED_ACCOUNTS,
   windowAgo,
 } from "../collect-kit.mjs"
 
@@ -202,7 +203,7 @@ describe("지금 수집 · 기간 다시 수집 · 처음부터 다시 받기(SC
     })
     const r = await collectNow(admin, "ops-now-1")
     if (!r.ok) throw new Error(JSON.stringify(r))
-    expect(r.data.jobIds).toHaveLength(11)
+    expect(r.data.jobIds).toHaveLength(SEED_ACCOUNTS - 1)
     expect(r.data.skipped).toEqual([{ account_id: p1, reason: "paused" }])
     // 같은 요청 ID로 다시: 작업 · 건너뛴 곳을 다시 적지 않음
     await collectNow(admin, "ops-now-1")
@@ -211,13 +212,16 @@ describe("지금 수집 · 기간 다시 수집 · 처음부터 다시 받기(SC
       "SELECT enqueued, skipped FROM trigger_log WHERE request_id = 'ops-now-1'",
     )
     expect(t).toEqual([
-      { enqueued: 11, skipped: [{ account_id: p1, reason: "paused" }] },
+      {
+        enqueued: SEED_ACCOUNTS - 1,
+        skipped: [{ account_id: p1, reason: "paused" }],
+      },
     ])
     const a = await q(
       URL_A,
       "SELECT detail FROM operator_action WHERE kind = 'collect.now' ORDER BY id LIMIT 1",
     )
-    expect(a[0].detail.jobIds).toHaveLength(11)
+    expect(a[0].detail.jobIds).toHaveLength(SEED_ACCOUNTS - 1)
     expect(a[0].detail.skipped).toHaveLength(1)
   })
 
@@ -487,7 +491,10 @@ describe("실행 취소(SC-3.3 · 결정 8-2 ① · E32 · T-75)", () => {
     const r = await collectNow(admin, rid())
     if (!r.ok) throw new Error("거절")
     const c = await cancelRun(admin, rid(), { triggerId: r.data.triggerId })
-    expect(c).toEqual({ ok: true, data: { cancelled: 12, requested: 0 } })
+    expect(c).toEqual({
+      ok: true,
+      data: { cancelled: SEED_ACCOUNTS, requested: 0 },
+    })
     expect(await claim(db, ctx("w1"))).toBeNull()
     const again = await cancelRun(admin, rid(), { triggerId: r.data.triggerId })
     expect(again).toEqual({
@@ -660,7 +667,7 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
       expect((await addFileSource(admin, rid(), input)).ok).toBe(false)
     expect(await actions()).toEqual({ "source.connect": 1 })
     const r = await enqueue(db, { kind: "cron", requestId: rid() })
-    expect(r.enqueued).toBe(12)
+    expect(r.enqueued).toBe(SEED_ACCOUNTS)
   })
 
   it("올리기: 같은 페이지 규칙으로 넣고 바로 done · 주문 수는 집계의 주문 수 · 다시 올리면 새 줄 0(E37)", async () => {
@@ -908,6 +915,7 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
     ).toEqual([
       { kind: "anomaly", enabled: true, params: { metric: "roas", pct: 50 } },
       { kind: "job_failed_final", enabled: false, params: {} },
+      { kind: "recon_mismatch", enabled: true, params: {} },
       { kind: "report_daily", enabled: false, params: { hour: 7 } },
       { kind: "report_weekly", enabled: false, params: { hour: 7 } },
       { kind: "source_auto_paused", enabled: true, params: {} },

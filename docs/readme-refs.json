@@ -1,0 +1,472 @@
+{
+ "app/(app)/ops-result.ts:12-12": [
+  "export function runAfter(s: Session, requestId: string) {"
+ ],
+ "app/api/cron/collect/route.ts:20-25": [
+  "  const want = process.env.CRON_SECRET ?? \"\"",
+  "  if (!want) return reply(500, { code: \"CONFIG\" })",
+  "  // 상수 시간 비교(길이가 달라도 같은 길이의 해시로 견줌)",
+  "  const got = req.headers.get(\"authorization\") ?? \"\"",
+  "  if (!timingSafeEqual(digest(got), digest(`Bearer ${want}`)))",
+  "    return reply(401, { code: \"UNAUTHENTICATED\" })"
+ ],
+ "app/api/cron/collect/route.ts:9-9": [
+  "export const maxDuration = 300"
+ ],
+ "lib/collect/config.mjs:21-22": [
+  "export const RUN_LIMIT_SEC = 300",
+  "export const PAGE_START_LIMIT_MS = 240_000"
+ ],
+ "scripts/db/local.mjs:4-5": [
+  "// 고객사마다: 역할 하나(로그인 · 비밀번호는 돌릴 때마다 무작위) · DB 하나(그 역할이 주인) · PUBLIC의 CONNECT 회수.",
+  "// 그래서 고객사 A의 역할로는 B의 DB에 붙지 못한다 — Supabase에서 프로젝트를 나눈 것을 로컬에서 흉내 낸다."
+ ],
+ "app/api/cron/collect/route.ts:20-21": [
+  "  const want = process.env.CRON_SECRET ?? \"\"",
+  "  if (!want) return reply(500, { code: \"CONFIG\" })"
+ ],
+ "lib/collect/config.mjs:30-30": [
+  "export const LEASE_SEC = 360"
+ ],
+ "lib/collect/queue.mjs:152-181": [
+  "export const CLAIM_SQL = `",
+  "WITH c AS (",
+  "  SELECT id, status AS prev_status, lease_no AS prev_lease FROM collect_job q",
+  "  WHERE next_run_at <= clock_timestamp()",
+  "    AND (status IN ('queued', 'retry_wait')",
+  "         OR (status = 'running' AND lease_until < clock_timestamp()))",
+  "    AND (cancel_requested_at IS NOT NULL OR NOT EXISTS (",
+  "      SELECT 1 FROM source_account a WHERE a.id = q.account_id AND a.paused_at IS NOT NULL))",
+  "  ORDER BY next_run_at, id",
+  "  FOR UPDATE SKIP LOCKED",
+  "  LIMIT 1",
+  "), d AS (",
+  "  SELECT c.*, j.cancel_requested_at IS NOT NULL AS cancel,",
+  "    (j.cancel_requested_at IS NULL AND c.prev_status = 'running' AND j.attempts + 1 >= $3) AS exhausted",
+  "  FROM c JOIN collect_job j ON j.id = c.id",
+  ")",
+  "UPDATE collect_job j",
+  "SET status = CASE WHEN d.cancel THEN 'cancelled'::job_status WHEN d.exhausted THEN 'failed_final'::job_status",
+  "      ELSE 'running'::job_status END,",
+  "    lease_no = j.lease_no + 1,",
+  "    lease_until = CASE WHEN d.cancel OR d.exhausted THEN NULL",
+  "      ELSE clock_timestamp() + make_interval(secs => $2::float8) END,",
+  "    leased_by = CASE WHEN d.cancel OR d.exhausted THEN NULL ELSE $1 END,",
+  "    attempts = j.attempts + (CASE WHEN d.prev_status = 'running' THEN 1 ELSE 0 END),",
+  "    started_at = coalesce(j.started_at, clock_timestamp()),",
+  "    finished_at = CASE WHEN d.cancel OR d.exhausted THEN clock_timestamp() ELSE j.finished_at END,",
+  "    last_error_type = CASE WHEN d.prev_status = 'running' THEN 'lease_expired' ELSE j.last_error_type END",
+  "FROM d WHERE j.id = d.id",
+  "RETURNING j.id::text AS id, j.account_id::text AS account_id, j.lease_no, j.attempts, j.kind::text AS kind,",
+  "  j.cursor, j.window_from, j.window_to, j.status::text AS status, d.prev_status::text AS prev_status, d.prev_lease`"
+ ],
+ "lib/collect/queue.mjs:2-2": [
+  "// 보장: 작업은 적어도 한 번 실행되고(두 번 돌 수 있음), 결과는 한 번만 남는다 — 원본은 고유 제약 · 쓰기는 임대 번호와 만료를 확인한 뒤에만."
+ ],
+ "lib/collect/queue.mjs:108-117": [
+  "      const key =",
+  "        o.kind === \"cron\"",
+  "          ? `cron:${day}:${slot}:${a.id}`",
+  "          : `${o.kind}:${o.requestId}:${a.id}`",
+  "      // 지금 수집 · 다시 받기는 부분 고유 인덱스(돌고 있는 것은 계정마다 하나)에도 걸림 → 대상 없는 ON CONFLICT",
+  "      /** @type {{ id: string }[]} */",
+  "      const r = await tx.$queryRaw`",
+  "        INSERT INTO collect_job (account_id, trigger_id, kind, dedupe_key, window_from, window_to)",
+  "        VALUES (${a.id}::uuid, ${triggerId}::uuid, ${o.kind}::job_kind, ${key}, ${win.from}, ${win.to})",
+  "        ON CONFLICT DO NOTHING RETURNING id::text`"
+ ],
+ "lib/collect/queue.mjs:435-435": [
+  "      ON CONFLICT (account_id, external_id, content_hash) DO NOTHING"
+ ],
+ "lib/collect/queue.mjs:240-269": [
+  "export async function guarded(db, ctx, job, fn) {",
+  "  if (!hasTxTimeout.has(db)) {",
+  "    /** @type {{ v: number }[]} */",
+  "    const r =",
+  "      await db.$queryRaw`SELECT current_setting('server_version_num')::int AS v`",
+  "    hasTxTimeout.set(db, r[0].v >= 170000)",
+  "  }",
+  "  /** @type {{ value: T } | null} */",
+  "  let out = null",
+  "  try {",
+  "    out = await db.$transaction(async (tx) => {",
+  "      await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`)",
+  "      // 작업자가 잠금을 쥔 채 멈춰도 DB가 세션을 끊어 잠금을 푼다(클라이언트 쪽 timeout은 멈춘 프로세스에 듣지 않음)",
+  "      await tx.$executeRawUnsafe(",
+  "        `SET LOCAL idle_in_transaction_session_timeout = '${IDLE_IN_TX_TIMEOUT}'`,",
+  "      )",
+  "      if (hasTxTimeout.get(db))",
+  "        await tx.$executeRawUnsafe(",
+  "          `SET LOCAL transaction_timeout = '${TX_TIMEOUT}'`,",
+  "        )",
+  "      /** @type {{ lease_no: number, running: boolean, expired: boolean, attempts: number, cancel: boolean }[]} */",
+  "      const rows = await tx.$queryRaw`",
+  "        SELECT lease_no, status = 'running' AS running, attempts,",
+  "          coalesce(lease_until <= clock_timestamp(), true) AS expired,",
+  "          cancel_requested_at IS NOT NULL AS cancel",
+  "        FROM collect_job WHERE id = ${job.id}::uuid FOR UPDATE`",
+  "      const row = rows[0]",
+  "      // 번호와 만료를 따로 본다 — 만료된 임대의 쓰기는 번호가 같아도, 아무도 가져가지 않았어도 거절",
+  "      if (!row || row.lease_no !== job.lease_no)",
+  "        throw new LeaseLost(\"stale_lease\")"
+ ],
+ "lib/collect/queue.mjs:161-161": [
+  "  FOR UPDATE SKIP LOCKED"
+ ],
+ "lib/collect/config.mjs:9-10": [
+  "export const REQUEST_TIMEOUT_MS = 10_000",
+  "export const IN_REQUEST_RETRY_MS = [1_000, 3_000]"
+ ],
+ "lib/collect/http.mjs:30-63": [
+  "  for (let i = 0; i <= IN_REQUEST_RETRY_MS.length; i++) {",
+  "    if (i > 0) await ctx.sleep(IN_REQUEST_RETRY_MS[i - 1])",
+  "    try {",
+  "      const res = await fetch(`${ctx.baseUrl}${path}`, {",
+  "        ...init,",
+  "        signal: AbortSignal.timeout(ctx.timeoutMs),",
+  "      })",
+  "      const text = await res.text()",
+  "      if (res.status >= 500) {",
+  "        last = new CollectError(\"http_5xx\", { status: res.status })",
+  "        continue",
+  "      }",
+  "      /** @type {unknown} */",
+  "      let body = null",
+  "      try {",
+  "        body = text ? JSON.parse(text) : null",
+  "      } catch {",
+  "        throw new CollectError(\"invalid_response\", { status: res.status })",
+  "      }",
+  "      // 요청 안 재시도로 넘어갔어도 그 페이지 기록에 오류 유형을 남긴다(REQ-10 — 8-J 잼: 사고 스위치 F03 · F05는 한 번만 나",
+  "      // 여기서 넘어가 사건 줄에 아무 흔적이 없었다. 호출 제한 · 인증 갱신과 같은 page 표시)",
+  "      if (last && !ctx.notes?.includes(last.type)) ctx.notes?.push(last.type)",
+  "      return { status: res.status, headers: res.headers, body }",
+  "    } catch (e) {",
+  "      if (e instanceof CollectError) throw e",
+  "      const name = /** @type {any} */ (e)?.name",
+  "      last = new CollectError(",
+  "        name === \"TimeoutError\" || name === \"AbortError\"",
+  "          ? \"timeout\"",
+  "          : \"network\",",
+  "      )",
+  "    }",
+  "  }",
+  "  throw /** @type {CollectError} */ (last)"
+ ],
+ "lib/collect/config.mjs:13-16": [
+  "export const RATE_WAIT_MAX_SEC = 10",
+  "export const RATE_WAITS_PER_PAGE = 3",
+  "/** 기다린 뒤에도 남아야 하는 예산 */",
+  "export const RATE_WAIT_MARGIN_MS = 10_000"
+ ],
+ "lib/collect/http.mjs:82-94": [
+  "    if (r.status === 429) {",
+  "      const ra = Math.max(1, Number(r.headers.get(\"retry-after\")) || 1)",
+  "      if (",
+  "        ra <= RATE_WAIT_MAX_SEC &&",
+  "        waits < RATE_WAITS_PER_PAGE &&",
+  "        ctx.remainingMs() >= ra * 1000 + RATE_WAIT_MARGIN_MS",
+  "      ) {",
+  "        waits++",
+  "        if (!notes.includes(\"rate_limited\")) notes.push(\"rate_limited\")",
+  "        await ctx.sleep(ra * 1000)",
+  "        continue",
+  "      }",
+  "      throw new CollectError(\"rate_limited\", { retryAfterSec: ra, status: 429 })"
+ ],
+ "lib/collect/http.mjs:96-103": [
+  "    if (r.status === 401) {",
+  "      if (!auth)",
+  "        throw new CollectError(\"auth_invalid\", { final: true, status: 401 })",
+  "      if (renewed) throw new CollectError(\"auth_expired\", { status: 401 })",
+  "      renewed = true",
+  "      notes.push(\"auth_expired\")",
+  "      token = await auth.renew(token)",
+  "      continue"
+ ],
+ "lib/collect/config.mjs:47-47": [
+  "export const DUPLICATE_PAGE_RETRIES = 1"
+ ],
+ "lib/collect/run.mjs:248-248": [
+  "  for (let i = 0; i <= DUPLICATE_PAGE_RETRIES; i++) {"
+ ],
+ "lib/collect/sources.mjs:442-454": [
+  "    }))",
+  "    if (r.status === 400 && obj(r.body).error === \"cursor_expired\") {",
+  "      // 그 기간을 처음부터(한 작업에 한 번 — 두 번째면 실패 · E18)",
+  "      if (Number(cur.restarts) >= CURSOR_RESTARTS)",
+  "        throw new CollectError(\"cursor_expired\")",
+  "      return {",
+  "        rows: [],",
+  "        ids: [],",
+  "        next: {",
+  "          ...cur,",
+  "          since: cur.seg_since,",
+  "          cur: null,",
+  "          restarts: Number(cur.restarts) + 1,"
+ ],
+ "lib/collect/sources.mjs:396-396": [
+  "    const last = items.length < size || page * size >= total"
+ ],
+ "lib/collect/config.mjs:5-6": [
+  "export const RETRY_DELAYS_MIN = [1, 5, 30, 120]",
+  "export const MAX_ATTEMPTS = 5"
+ ],
+ "lib/collect/queue.mjs:667-691": [
+  "    const attempts = row.attempts + 1",
+  "    const final = err.final || attempts >= MAX_ATTEMPTS",
+  "    const min =",
+  "      RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1]",
+  "    if (final)",
+  "      await tx.$executeRaw`",
+  "        UPDATE collect_job SET status = 'failed_final', attempts = ${attempts}, lease_until = NULL,",
+  "          leased_by = NULL, finished_at = clock_timestamp(), last_error_type = ${err.type}",
+  "        WHERE id = ${job.id}::uuid`",
+  "    else",
+  "      await tx.$executeRaw`",
+  "        UPDATE collect_job SET status = 'retry_wait', attempts = ${attempts}, lease_until = NULL,",
+  "          leased_by = NULL, next_run_at = clock_timestamp() + make_interval(mins => ${min}::int),",
+  "          last_error_type = ${err.type}",
+  "        WHERE id = ${job.id}::uuid`",
+  "    await event(",
+  "      tx,",
+  "      ctx,",
+  "      { ...job, attempts },",
+  "      final ? \"failed_final\" : \"retry_scheduled\",",
+  "      { errorType: err.type, detail: final ? {} : { after_min: min } },",
+  "    )",
+  "    if (final) await failedFinal(tx, ctx, { ...job, attempts }, err.type)",
+  "    return final ? \"failed_final\" : \"retry_wait\"",
+  "  })"
+ ],
+ "lib/collect/config.mjs:18-18": [
+  "export const RATE_DEFER_MIN_SEC = 60"
+ ],
+ "lib/collect/queue.mjs:649-665": [
+  "    if (err.retryAfterSec !== undefined) {",
+  "      const sec = Math.max(err.retryAfterSec, RATE_DEFER_MIN_SEC)",
+  "      await tx.$executeRaw`",
+  "        UPDATE collect_job SET status = 'retry_wait', lease_until = NULL, leased_by = NULL,",
+  "          next_run_at = clock_timestamp() + make_interval(secs => ${sec}::float8), last_error_type = ${err.type}",
+  "        WHERE id = ${job.id}::uuid`",
+  "      await event(",
+  "        tx,",
+  "        ctx,",
+  "        { ...job, attempts: row.attempts },",
+  "        \"retry_scheduled\",",
+  "        {",
+  "          errorType: err.type,",
+  "          detail: { after_sec: sec, counted: false },",
+  "        },",
+  "      )",
+  "      return \"retry_wait\""
+ ],
+ "lib/collect/run.mjs:94-94": [
+  "    if (Date.now() >= ctx.pageStartAt) break"
+ ],
+ "lib/collect/queue.mjs:755-755": [
+  "export async function yieldJob(db, ctx, job) {"
+ ],
+ "lib/collect/config.mjs:27-27": [
+  "export const JOBS_PER_RUN = 21"
+ ],
+ "lib/collect/run.mjs:93-97": [
+  "  for (let n = 0; n < ctx.maxJobs; n++) {",
+  "    if (Date.now() >= ctx.pageStartAt) break",
+  "    const job = await claim(ctx.db, ctx)",
+  "    if (!job) break",
+  "    out[await processJob(ctx, job)]++"
+ ],
+ "lib/collect/queue.mjs:154-154": [
+  "  SELECT id, status AS prev_status, lease_no AS prev_lease FROM collect_job q"
+ ],
+ "lib/collect/http.mjs:98-98": [
+  "        throw new CollectError(\"auth_invalid\", { final: true, status: 401 })"
+ ],
+ "app/(app)/collect/actions.ts:38-43": [
+  "  const alreadyRunning =",
+  "    r.data.jobIds.length === 0 && r.data.runningIds.length > 0",
+  "  // 겹쳐 눌러도 큐는 깨운다 — 그 계정의 작업이 재시도 대기(때가 됨)면 깨울 것이 「지금 수집」뿐이다(api.md 「큐는 스스로 돌지",
+  "  // 않습니다」). 8-J 잼: 이미 돈다고 건너뛰어 연결 상세의 「지금 수집」이 재시도 대기 작업을 끝내 움직이지 못했다.",
+  "  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0",
+  "  runAfter(s, requestId)"
+ ],
+ "lib/sales/view.ts:189-189": [
+  "const STALE_MS = 24 * 3600_000"
+ ],
+ "lib/collect/queue.mjs:56-56": [
+  "  return recentWindow(now, kind === \"resync\" ? RESYNC_DAYS : WINDOW_DAYS)"
+ ],
+ "lib/collect/config.mjs:39-39": [
+  "export const WINDOW_DAYS = 7"
+ ],
+ "lib/ops/runs.ts:210-238": [
+  "export async function rerunJob(",
+  "  who: Who,",
+  "  requestId: string,",
+  "  input: unknown,",
+  "): Promise<OpsResult<{ jobId: string }>> {",
+  "  const jobId = (input as { jobId?: unknown } | null)?.jobId",
+  "  if (!isUuid(jobId)) return notFound()",
+  "  return who.db.$transaction(async (tx) => {",
+  "    const rows: JobRow[] = await tx.$queryRaw`",
+  "      SELECT id::text, status::text, lease_no, attempts, acked_at, acked_by",
+  "      FROM collect_job WHERE id = ${jobId}::uuid FOR UPDATE`",
+  "    const j = rows[0]",
+  "    if (!j) return notFound()",
+  "    if (j.status !== \"failed_final\") return conflict(\"not_failed\")",
+  "    await tx.$executeRaw`",
+  "      UPDATE collect_job SET status = 'queued', attempts = 0, next_run_at = clock_timestamp(), lease_until = NULL,",
+  "        leased_by = NULL, finished_at = NULL",
+  "      WHERE id = ${jobId}::uuid`",
+  "    await tx.$executeRaw`",
+  "      INSERT INTO trigger_log (request_id, kind, operator_id, enqueued)",
+  "      VALUES (${requestId}, 'rerun', ${who.operatorId}, 1)",
+  "      ON CONFLICT (request_id) DO NOTHING`",
+  "    await jobEvent(tx, who, requestId, { ...j, attempts: 0 }, \"rerun\", {",
+  "      by: who.operatorId,",
+  "    })",
+  "    await logAction(tx, who, requestId, \"job.rerun\", { jobId })",
+  "    return ok({ jobId })",
+  "  })",
+  "}"
+ ],
+ "app/(app)/collect/actions.ts:89-93": [
+  "/** 다시 돌리기(SC-4 · REQ-09 · T-42) — 끝내 실패한 작업을 재시도 0 · 커서 그대로 대기로 → 같은 함수 안에서 처리 */",
+  "export const rerun = action(async (s, requestId, input: unknown) => {",
+  "  const r = await writeRerun(s, requestId, input)",
+  "  if (r.ok) runAfter(s, requestId)",
+  "  return result(r, requestId)"
+ ],
+ "lib/ops/runs.ts:20-20": [
+  "export const RECOLLECT_MAX_DAYS = 31"
+ ],
+ "lib/collect/queue.mjs:44-44": [
+  "export const RESYNC_DAYS = 60"
+ ],
+ "lib/ops/runs.ts:132-152": [
+  "export async function resyncSources(",
+  "  who: Who,",
+  "  requestId: string,",
+  "  input: unknown,",
+  "): Promise<OpsResult<Enqueued>> {",
+  "  const i = (input ?? {}) as Record<string, unknown>",
+  "  const picked = await pickAccounts(who, i.sources, i.brand)",
+  "  if (\"errors\" in picked) return invalid(picked.errors)",
+  "  if (picked.ids.length === 0)",
+  "    return invalid([{ field: \"sources\", code: \"unknown\" }])",
+  "  return put(who, requestId, {",
+  "    kind: \"resync\",",
+  "    requestId,",
+  "    accountIds: picked.ids,",
+  "    rejectRunning: true,",
+  "    action: {",
+  "      kind: \"collect.resync\",",
+  "      detail: { sources: i.sources, brand: i.brand ?? null },",
+  "    },",
+  "  })",
+  "}"
+ ],
+ "lib/collect/versions.mjs:51-51": [
+  "export function decide(mode, current, incoming) {"
+ ],
+ "lib/collect/config.mjs:42-42": [
+  "export const OFFSET_OVERLAP = 20"
+ ],
+ "lib/collect/sources.mjs:574-574": [
+  "      ? {"
+ ],
+ "lib/collect/sources.mjs:581-581": [
+  "        : null"
+ ],
+ "lib/collect/config.mjs:40-40": [
+  "export const INCREMENTAL_REWIND_MS = 5 * 60_000"
+ ],
+ "lib/sales/read.ts:229-229": [
+  "    simple_profit: won(t.sales - t.adCost),"
+ ],
+ "app/copy.ts:311-312": [
+  "        simpleNote:",
+  "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
+ ],
+ "app/(app)/sales-view.tsx:307-307": [
+  "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
+ ],
+ "lib/sales/read.ts:228-228": [
+  "    roas: ratio2(t.sales, t.adCost),"
+ ],
+ "lib/sales/read.ts:224-224": [
+  "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
+ ],
+ "app/copy.ts:475-475": [
+  "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
+ ],
+ "app/(app)/sales-view.tsx:308-312": [
+  "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
+  "      .filter((k) => s.missing[k])",
+  "      .map((k) => T.costNames[k])",
+  "    if (miss.length) lines.push(T.missing(miss.join(\" · \")))",
+  "  }"
+ ],
+ "lib/sales/read.ts:230-231": [
+  "    contribution: noCosts ? null : won(contribution),",
+  "    net_profit: noCosts ? null : won(contribution - t.adCost),"
+ ],
+ "scripts/db/supabase.mjs:6-19": [
+  "//",
+  "// check가 보는 것(먼저 순서 3 판정 표 D14 · data-model.md 「연결 구성」)",
+  "//   설정 꼴   DATABASE_URL_<X>는 트랜잭션 풀러(6543 · pgbouncer=true · connection_limit=1) · DIRECT_URL_<X>는 세션 풀러(5432)",
+  "//   마이그레이션  고객사 DB마다 따로 적용됨(_prisma_migrations가 레포의 마이그레이션 목록과 같음)",
+  "//   고객사 표지  각 연결로 보이는 담당자가 그 고객사의 것뿐",
+  "//   격리      X의 사용자 · 비밀번호로 Y의 호스트 · DB에 붙으면 거절되거나 X의 데이터만 보임 · Y의 사용자 이름에 X의 비밀번호는 거절",
+  "//   한 연결   트랜잭션 풀러를 거친 인터랙티브 트랜잭션이 끝까지 한 물리 연결(pg_backend_pid 같음 · SET LOCAL 값이 이어짐)",
+  "//   잠금 끊기  풀러를 거쳐 SET LOCAL lock_timeout이 걸림(잠긴 줄을 기다리다 55P03으로 끊김)",
+  "// recollect-all(결정 7-1 ① · 먼저 순서 7-I): 모의 계약에 칸(상품 · 전환 매출)을 더해 내용 해시가 바뀌었으므로, 두 프로젝트의",
+  "//   수집 데이터(lib/db/tables.mjs CLEAR_COLLECTED_SQL — 연결 정보 · 계정 · 설정은 남김)를 비우고 모의 데이터 60일을 처음부터 다시 받는다.",
+  "//   모의 서버는 이 기계에서 빌드한 앱(next start)을 띄워 쓴다(배포 전). 판정: 큐가 다 비고 끝내 실패 0 · 충돌 0 · 집계 견줌 0줄",
+  "//   DB 쪽 한도  PostgreSQL 판 · 풀러를 거쳐 SET LOCAL idle_in_transaction_session_timeout(17 이상이면 transaction_timeout도)이",
+  "//              걸려 멈춘 트랜잭션의 세션이 끊기고, 끊긴 뒤 새 질의가 다시 됨(먼저 순서 5 · 결정 D-013 · C31)",
+  "import { spawn } from \"node:child_process\""
+ ],
+ "scripts/db/supabase.mjs:554-578": [
+  "async function migrateAll(tenants) {",
+  "  let failed = 0",
+  "  for (const t of tenants) {",
+  "    const r = migrateOne(t.directUrl)",
+  "    if (!r.ok) {",
+  "      failed++",
+  "      const code = /\\bP\\d{4}\\b/.exec(r.output)?.[0] ?? \"알 수 없음\"",
+  "      console.log(`고객사 ${t.id}: 마이그레이션 실패(${code})`)",
+  "      continue",
+  "    }",
+  "    const prisma = new PrismaClient({ datasourceUrl: t.directUrl })",
+  "    try {",
+  "      await seedTenant(prisma, t.id)",
+  "      console.log(",
+  "        `고객사 ${t.id}: 마이그레이션 적용 ${r.applied < 0 ? \"?\" : r.applied}건 · 시드 끝`,",
+  "      )",
+  "    } catch (e) {",
+  "      failed++",
+  "      console.log(`고객사 ${t.id}: 시드 실패(${codeOf(e)})`)",
+  "    } finally {",
+  "      await prisma.$disconnect()",
+  "    }",
+  "  }",
+  "  return failed",
+  "}"
+ ],
+ "lib/db/seed.mjs:3-3": [
+  "// 몇 번 돌려도 같은 결과다(있으면 그대로 둔다). 연결 정보는 모의 서버용이고 무작위로 만든다."
+ ],
+ "scripts/db/supabase.mjs:14-17": [
+  "// recollect-all(결정 7-1 ① · 먼저 순서 7-I): 모의 계약에 칸(상품 · 전환 매출)을 더해 내용 해시가 바뀌었으므로, 두 프로젝트의",
+  "//   수집 데이터(lib/db/tables.mjs CLEAR_COLLECTED_SQL — 연결 정보 · 계정 · 설정은 남김)를 비우고 모의 데이터 60일을 처음부터 다시 받는다.",
+  "//   모의 서버는 이 기계에서 빌드한 앱(next start)을 띄워 쓴다(배포 전). 판정: 큐가 다 비고 끝내 실패 0 · 충돌 0 · 집계 견줌 0줄",
+  "//   DB 쪽 한도  PostgreSQL 판 · 풀러를 거쳐 SET LOCAL idle_in_transaction_session_timeout(17 이상이면 transaction_timeout도)이"
+ ],
+ "lib/db/tables.mjs:27-29": [
+  "export const CLEAR_COLLECTED_SQL = `TRUNCATE ${COLLECT_TABLES.join(\", \")} CASCADE;",
+  "UPDATE source_account SET watermark = '{}';",
+  "UPDATE source_credential SET access_token = NULL, access_expires_at = NULL`"
+ ]
+}

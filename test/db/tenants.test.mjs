@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import pg from "pg"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import { SEED_ACCOUNTS } from "../../lib/db/seed.mjs"
 import { LOCAL_ADMIN_URL } from "../../scripts/db/local.mjs"
 import { repoMigrations } from "../../scripts/db/supabase.mjs"
 
@@ -190,7 +191,7 @@ describe("D13 표 · 고유 제약이 데이터 모델 문서와 같음", () => 
     })
   })
 
-  it("시드: 계정 12 · 연결 정보 12 · 담당자는 자기 고객사 것만", async () => {
+  it("시드: 계정 · 연결 정보 21(판매 · 광고 12 · 정산서 8 · 은행 1) · 담당자는 자기 고객사 것만", async () => {
     const a = await q(env.DATABASE_URL_A, async (c) => ({
       acc: (await c.query("select count(*)::int n from source_account")).rows[0]
         .n,
@@ -202,10 +203,11 @@ describe("D13 표 · 고유 제약이 데이터 모델 문서와 같음", () => 
         )
       ).rows.map((x) => `${x.id}:${x.role}:${x.kind}${x.gone ? ":뺌" : ""}`),
     }))
+    expect(SEED_ACCOUNTS).toBe(21)
     // 고객사마다 체험 계정 둘(관리자 · 조회자 — REQ-47) + 저절로 멈춤 기록의 담당자 system(이주가 넣음 · 뺀 멤버 꼴)
     expect(a).toEqual({
-      acc: 12,
-      cred: 12,
+      acc: SEED_ACCOUNTS,
+      cred: SEED_ACCOUNTS,
       ops: [
         "demo-a:admin:demo",
         "demo-a-viewer:viewer:demo",

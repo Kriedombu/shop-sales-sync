@@ -1,4 +1,4 @@
-// demo:sales와 sql:plans가 함께 쓰는 데이터 준비(먼저 순서 7-I · 10): 모의 서버에서 열두 계정을 실제로 5주 받고,
+// demo:sales와 sql:plans가 함께 쓰는 데이터 준비(먼저 순서 7-I · 10): 모의 서버에서 모든 계정을 실제로 5주 받고,
 // 관리자 화면이 부르는 액션 그대로 비용 · 목표 · 파일로 넣는 곳 · 손 입력을 넣는다. 한 곳에 두어 두 실행기가 같은 데이터를 본다
 import { buildActions, callAction, login, say } from "./kit.mjs"
 
@@ -25,7 +25,7 @@ export async function prepareSalesData(d, today) {
     "SELECT count(*)::int AS raw, (SELECT count(*) FROM collect_job WHERE status <> 'done')::int AS not_done FROM raw_record",
   )
   say(
-    `\n1. 열두 계정 받기(5주): 원본 ${got.raw}줄 · 끝나지 않은 작업 ${got.not_done}`,
+    `\n1. 모든 계정 받기(5주): 원본 ${got.raw}줄 · 끝나지 않은 작업 ${got.not_done}`,
   )
 
   // 2. 비용 · 목표 — 관리자 화면이 부르는 액션 그대로(수수료 mall-p는 기간 중간부터 · b2 원가율은 넣지 않음)
