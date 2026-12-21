@@ -12,7 +12,7 @@ import { addDays, kstDay } from "../../lib/collect/time.mjs"
 import { parseCsv } from "../../lib/settings/sheet"
 import { q, resetQueue, until } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
-import { press } from "./press.mjs"
+import { press, pressAction } from "./press.mjs"
 import { login, loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -239,20 +239,6 @@ const fileIn = (dir, name) =>
     )
   )
 
-/** 보이는 동작을 누르고, 없으면 「더보기」 메뉴에서 고름 @param {import("puppeteer").Page} page @param {string} name */
-async function action(page, name) {
-  const direct = await page.evaluate(
-    (n) =>
-      [...document.querySelectorAll("main button")].some(
-        (b) => b.getClientRects().length > 0 && b.textContent?.trim() === n,
-      ),
-    name,
-  )
-  if (direct) return press(page, name, "main")
-  await press(page, "더보기", "main")
-  await page.locator(`::-p-aria([name="${name}"][role="menuitem"])`).click()
-}
-
 describe("화면에서 내려받기 (8-I)", () => {
   it(
     "SC-3 「내려받기」 창(작업마다 한 줄) → 받은 파일 줄 = DB 작업 수 · 조회자도",
@@ -262,7 +248,7 @@ describe("화면에서 내려받기 (8-I)", () => {
         const dir = join(TMP, `runs-${account}`)
         const page = await pageFor(account, dir)
         await page.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
-        await action(page, "내려받기")
+        await pressAction(page, "내려받기")
         await page.waitForSelector('[role="dialog"]')
         const box = await page.waitForSelector(
           '::-p-aria([name="작업마다 한 줄(끄면 실행 요약만)"])',
@@ -295,7 +281,7 @@ describe("화면에서 내려받기 (8-I)", () => {
         (trs) => trs.length,
       )
       expect(shown).toBeGreaterThan(0)
-      await action(page, "내려받기")
+      await pressAction(page, "내려받기")
       await page.locator('::-p-aria([name="CSV"][role="menuitem"])').click()
       const file = await fileIn(dir, /^collect-events-.*\.csv$/)
       const rows = csvOf(await readFile(file))

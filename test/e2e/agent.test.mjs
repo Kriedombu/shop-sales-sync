@@ -9,7 +9,7 @@ import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { accountId, q } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
-import { press } from "./press.mjs"
+import { press, pressAction } from "./press.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -149,7 +149,7 @@ describe("T-86 모의 모드 · 키가 브라우저로 가지 않음", () => {
         // 본문이 없는 응답(넘김 등)
       }
     })
-    await press(page, "질문하기")
+    await pressAction(page, "질문하기")
     await waitText(page, "모의 응답 — 실제 AI를 부르지 않습니다")
     await press(page, "지난 7일 광고비는?", '[role="dialog"]')
     await waitText(page, "쓴 지표 · 기간 · 조건")
@@ -177,7 +177,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
 
   it("급증을 묻고 → 제안 카드 → 승인 확인 창 → 카드 결과 글 · 매체 예산 = 제안 금액", async () => {
     const page = await loggedIn("demo-a")
-    await press(page, "질문하기")
+    await pressAction(page, "질문하기")
     await press(page, "광고비가 급증한 캠페인이 있나요?", '[role="dialog"]')
     await waitText(page, "일 예산을")
     const [p] = await q(
@@ -210,9 +210,13 @@ describe("T-81 화면 몫 · T-88 기록", () => {
     })
     expect(new URL(page.url()).searchParams.get("run")).toBe(runId)
     await waitText(page, "매체 요청 ID")
+    // 시간줄 항목 제목(굵은 글)만 — 서랍 머리의 「실행 ID」 · 상태 「답함」 같은 글에 낱말이 먼저 걸리지 않게
     const order = await page.evaluate(() => {
-      const d = document.querySelector('[role="dialog"]')
-      const t = d instanceof HTMLElement ? d.innerText : ""
+      const titles = [
+        ...(document
+          .querySelector('[role="dialog"]')
+          ?.querySelectorAll("strong") ?? []),
+      ].map((s) => s.textContent?.trim() ?? "")
       return [
         "질문",
         "모델 왕복 1",
@@ -221,7 +225,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
         "제안",
         "결정",
         "실행",
-      ].map((w) => t.indexOf(w))
+      ].map((w) => titles.indexOf(w))
     })
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -251,7 +255,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
   it("조회자: 기록 · 서랍은 봄 · 대기 제안의 승인 · 거절은 비활성 + 「관리자만 할 수 있습니다」", async () => {
     // 대기 제안 하나(같은 캠페인 실행됨 뒤라 새로 만듦 — 앱 경로 그대로 관리자 화면에서)
     const admin = await loggedIn("demo-a")
-    await press(admin, "질문하기")
+    await pressAction(admin, "질문하기")
     await press(admin, "광고비가 급증한 캠페인이 있나요?", '[role="dialog"]')
     await waitText(admin, "일 예산을")
     const [p] = await q(

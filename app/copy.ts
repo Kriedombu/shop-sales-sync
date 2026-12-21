@@ -1342,7 +1342,6 @@ export const COPY = {
         propose_budget_change: "제안을 만드는 중",
       },
       evidence: {
-        title: "근거",
         metric: "지표",
         period: "기간",
         brand: "브랜드",

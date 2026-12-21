@@ -180,7 +180,10 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/sales?ask=longq",
-        texts: ["해외 직구 전용관을 빼고 매체 G · M을 함께 봐 줘", "근거"],
+        texts: [
+          "해외 직구 전용관을 빼고 매체 G · M을 함께 봐 줘",
+          "해외 직구 전용관 제외 · 검색 광고 확장 캠페인",
+        ],
         aria: ["근거 표"],
       },
     ],

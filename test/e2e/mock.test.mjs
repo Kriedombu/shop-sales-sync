@@ -1361,6 +1361,7 @@ describe("M18 · M19 사고 F13 · F14 · 캠페인 예산(뒤 순서 12 · api.
   it("F13 광고비 급증(G · M): 켠 뒤 다음 요청 때 첫 캠페인의 어제 광고비 = 앞 7일 평균 × 3 · 다른 캠페인 그대로 · 바뀜으로 남음", async () => {
     const y = ago(1)
     const tokG = await tokenG()
+    const t0 = Date.now()
     const before = await gDay(tokG, y)
     let sum7 = 0
     const first = [...before.keys()].sort()[0]
@@ -1368,11 +1369,26 @@ describe("M18 · M19 사고 F13 · F14 · 캠페인 예산(뒤 순서 12 · api.
       sum7 += (await gDay(tokG, ago(k))).get(first) ?? 0
     await fault("a", "ad-g", "ad_spike")
     const after = await gDay(tokG, y)
+    const t1 = Date.now()
     // 마이크로 반올림 차이까지
     expect(
       Math.abs(Number(after.get(first)) - (sum7 / 7) * 3),
     ).toBeLessThanOrEqual(1)
-    for (const [c, v] of before) if (c !== first) expect(after.get(c)).toBe(v)
+    // 다른 캠페인은 바뀜 없음. 매체 G는 하루를 UTC로 끊고 UTC 오늘은 지난 시간만큼만 보고한다(partial) —
+    // 한국 00–09시에는 한국 어제 = UTC 오늘이라 두 읽기 사이에 그 비율만큼 자란다(2026-12-22 CI · 재현 R-086).
+    // 그때는 자란 몫의 상한(읽은 시각의 비율)까지 · 급증(앞 7일 평균 × 3)은 이 범위를 크게 넘는다
+    const start = Date.parse(`${y}T00:00:00Z`)
+    const partial = utc(t0) === y || utc(t1) === y
+    for (const [c, v] of before) {
+      if (c === first) continue
+      if (!partial) expect(after.get(c), c).toBe(v)
+      else {
+        expect(after.get(c), c).toBeGreaterThanOrEqual(v)
+        expect(after.get(c), c).toBeLessThanOrEqual(
+          Math.ceil(((v + 1) * (t1 - start)) / (t0 - start)),
+        )
+      }
+    }
     // 한 번 쓰고 꺼짐 → 다시 받아도 같은 값(남은 바뀜)
     expect((await gDay(tokG, y)).get(first)).toBe(after.get(first))
 

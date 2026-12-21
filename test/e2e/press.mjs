@@ -22,15 +22,16 @@ export async function press(
         document
           .querySelectorAll("[data-e2e-press]")
           .forEach((e) => e.removeAttribute("data-e2e-press"))
-        const b = [
-          ...(document.querySelector(w)?.querySelectorAll("button") ?? []),
-        ].find(
-          (x) =>
-            x.getClientRects().length > 0 &&
-            x.textContent?.trim().startsWith(n) &&
-            !x.disabled &&
-            x.getAttribute("aria-disabled") !== "true",
-        )
+        // 범위 글에 맞는 곳 모두(서랍 위에 확인 창이 뜨면 둘 다 dialog — 첫째만 보면 서랍만 봄 · 2026-12-22 R-086)
+        const b = [...document.querySelectorAll(w)]
+          .flatMap((c) => [...c.querySelectorAll("button")])
+          .find(
+            (x) =>
+              x.getClientRects().length > 0 &&
+              x.textContent?.trim().startsWith(n) &&
+              !x.disabled &&
+              x.getAttribute("aria-disabled") !== "true",
+          )
         b?.setAttribute("data-e2e-press", "1")
         return Boolean(b)
       },
@@ -41,7 +42,8 @@ export async function press(
   } catch (e) {
     const seen = await page.evaluate(
       (w) =>
-        [...(document.querySelector(w)?.querySelectorAll("button") ?? [])]
+        [...document.querySelectorAll(w)]
+          .flatMap((c) => [...c.querySelectorAll("button")])
           .map(
             (x) =>
               `[${x.textContent?.trim()}|${x.disabled || x.getAttribute("aria-disabled") === "true" ? "꺼짐" : "켜짐"}]`,
@@ -61,4 +63,35 @@ export async function press(
       document.querySelector("[data-e2e-press]")
     )?.click(),
   )
+}
+
+/**
+ * 쪽 머리 동작을 누른다 — 보이면 그 단추, 「더보기」로 접혔으면 메뉴에서 고른다.
+ * kriedombu-ui 머리는 넓은 폭에 보조 동작을 둘까지 보이고 나머지는 「더보기」로 접는다(부모 480 아래는 모두) —
+ * 어느 쪽인지는 동작 수 · 폭이 정하므로 시험이 자리를 가정하지 않는다(2026-12-22 CI — 매출 「질문하기」는 셋째라 접힘 · 판정 J-3)
+ * @param {import("puppeteer").Page} page
+ * @param {string} name 동작 글 전체
+ * @param {{ timeout?: number }} [opt]
+ */
+export async function pressAction(page, name, { timeout = 15000 } = {}) {
+  const where = await (
+    await page.waitForFunction(
+      (n) => {
+        const shown = [...document.querySelectorAll("main button")].filter(
+          (b) => b.getClientRects().length > 0,
+        )
+        if (shown.some((b) => b.textContent?.trim() === n)) return "direct"
+        if (shown.some((b) => b.textContent?.trim() === "더보기")) return "more"
+        return false
+      },
+      { timeout, polling: "raf" },
+      name,
+    )
+  ).jsonValue()
+  if (where === "direct") return press(page, name, "main", { timeout })
+  await press(page, "더보기", "main", { timeout })
+  await page
+    .locator(`::-p-aria([name="${name}"][role="menuitem"])`)
+    .setTimeout(timeout)
+    .click()
 }

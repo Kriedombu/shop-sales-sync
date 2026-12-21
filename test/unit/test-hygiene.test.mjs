@@ -4,6 +4,8 @@
 //    파일 사이는 resetQueue가 비운다(2026-12-20 — 비우지 않던 때 파일 차례가 바뀌자 T-74가 앞 파일의 끼어든 주문 15건까지 셈)
 // ③ 로그인 버튼은 계정 값으로 고른다(loginButton) — 버튼 글(form[aria-label=…])로 고르면 글을 바꿀 때
 //    시험이 모두 깨진다(2026-12-19 「담당자로」 → 「관리자로」 체험 버튼 글 바꿈에 e2e 4파일 빨강)
+// ⑤ 쪽 머리 동작은 pressAction(press.mjs)으로 — 「더보기」로 접혔는지는 동작 수 · 폭이 정한다. 파일마다 베낀 도우미 둘 ·
+//    자리를 가정한 시험(매출 「질문하기」)이 생겨 2026-12-22 CI 4건 빨강(재현 R-086)
 // ④ axe는 test/e2e/axe.mjs 한 곳에서만 돌리고 건너뛸 규칙(KNOWN)도 거기 하나 — 화면 시험 여덟 파일에 베낀 KNOWN을
 //    디자인 시스템이 고친 뒤 따로 지워야 했다(2026-12-20 kriedombu-ui v0.12.0 · 재현 기록 「베낀 목록」)
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -72,6 +74,16 @@ export function pressViolations(
     .filter(
       ({ file, src }) => !file.endsWith("/press.mjs") && PAGE_PRESS.test(src),
     )
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
+/** 위반: e2e가 머리 「더보기」를 제 파일에서 눌러 동작을 고름 — 공용 pressAction(press.mjs)을 쓴다 */
+export function moreViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  const MORE = /press\(\s*\w+\s*,\s*"더보기"/
+  return files
+    .filter(({ file, src }) => !file.endsWith("/press.mjs") && MORE.test(src))
     .map(({ file }) => file.replace(ROOT + "/", ""))
 }
 
@@ -214,6 +226,17 @@ describe("시험 위생", () => {
         { file: "/x/http.test.mjs", src: "async function press(cookie) {" },
       ]),
     ).toEqual(["/x/bad.test.mjs", "/x/bad2.test.mjs"])
+  })
+
+  it("e2e 머리 동작 「더보기」는 공용 pressAction만", () => {
+    expect(moreViolations(read(["test/e2e"]))).toEqual([])
+    expect(
+      moreViolations([
+        { file: "/x/bad.test.mjs", src: 'await press(page, "더보기", "main")' },
+        { file: "/x/press.mjs", src: 'await press(page, "더보기", "main")' },
+        { file: "/x/ok.test.mjs", src: 'await pressAction(page, "질문하기")' },
+      ]),
+    ).toEqual(["/x/bad.test.mjs"])
   })
 
   it("axe는 test/e2e/axe.mjs 한 곳에서만(KNOWN도 거기 하나)", () => {

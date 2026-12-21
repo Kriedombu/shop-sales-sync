@@ -22,7 +22,7 @@ import {
   windowAgo,
 } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
-import { press } from "./press.mjs"
+import { press, pressAction } from "./press.mjs"
 import { loginButton, startServer } from "./server.mjs"
 
 /** @type {Record<string, string>} */
@@ -198,20 +198,6 @@ async function runTook() {
   return Number(r.ms)
 }
 
-/** 보이는 동작을 누르고, 없으면 「더보기」 메뉴에서 고름 @param {import("puppeteer").Page} page @param {string} name */
-async function action(page, name) {
-  const direct = await page.evaluate(
-    (n) =>
-      [...document.querySelectorAll("main button")].some(
-        (b) => b.getClientRects().length > 0 && b.textContent?.trim() === n,
-      ),
-    name,
-  )
-  if (direct) return press(page, name, "main")
-  await press(page, "더보기", "main")
-  await page.locator(`::-p-aria([name="${name}"][role="menuitem"])`).click()
-}
-
 describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
   it(
     "T-76 일부만 성공 · T-77 소요 = 끝 − 시작 · T-73 실행 ID · 링크 복사 → 같은 고객사에서만 그 실행",
@@ -375,7 +361,7 @@ describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
       const jobs = async () =>
         (await q(URL_A, "SELECT count(*)::int AS n FROM collect_job"))[0].n
       const before = await jobs()
-      await action(page, "기간 다시 수집")
+      await pressAction(page, "기간 다시 수집")
       const dialog = '[role="dialog"]'
       await page.waitForSelector(dialog)
       // 곳 하나: 모의몰 P
@@ -434,7 +420,7 @@ describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
     async () => {
       const page = await pageFor("demo-a")
       await page.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
-      await action(page, "처음부터 다시 받기")
+      await pressAction(page, "처음부터 다시 받기")
       const dialog = '[role="alertdialog"], [role="dialog"]'
       await page.waitForSelector(dialog)
       await page.click(`:is(${dialog}) button[aria-haspopup="listbox"]`)
