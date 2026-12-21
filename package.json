@@ -48,6 +48,7 @@
     "db:migrate:supabase": "bash scripts/supabase-run.sh migrate",
     "check:supabase": "bash scripts/supabase-run.sh check",
     "supabase:recollect-all": "bash scripts/supabase-run.sh recollect-all",
+    "supabase:recollect-recon": "bash scripts/supabase-run.sh recollect-recon",
     "demo:lock-race": "bash scripts/demo-run.sh lock-race",
     "demo:crash-after-commit": "bash scripts/demo-run.sh crash-after-commit",
     "demo:shift": "bash scripts/demo-run.sh shift",

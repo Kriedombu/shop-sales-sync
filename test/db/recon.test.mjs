@@ -33,6 +33,7 @@ import {
 } from "../../lib/ops/sources"
 import { recomputeRecon } from "../../lib/recon/recompute.mjs"
 import { OPEN_STATUSES } from "../../lib/recon/rules.mjs"
+import { runReconChecks } from "../../scripts/deploy/recon-check.mjs"
 import {
   accountId,
   newDb,
@@ -213,6 +214,25 @@ const fingerprint = async () =>
       c.first_open_at,
     ].join("|"),
   )
+/** 배포 뒤 확인의 대조 검사(scripts/deploy/recon-check.mjs) — 다시 셈이 만든 건은 늘 초록(위반 주입은 test/db/deploy-recon.test.mjs) */
+const deployChecks = async () => {
+  const out = await runReconChecks(
+    { query: async (sql, params) => ({ rows: await q(URL_A, sql, params) }) },
+    new Date(0),
+  )
+  return Object.fromEntries(
+    out
+      .filter((r) => r.id !== "recon-cron") // 예약이 넣은 작업은 시험에서 만들지 않음
+      .map((r) => [r.id, r.ok ? "ok" : r.detail]),
+  )
+}
+const ALL_OK = {
+  "recon-cases": "ok",
+  "recon-statement": "ok",
+  "recon-txn": "ok",
+  "recon-sum": "ok",
+}
+
 const eventCount = async () =>
   (await q(URL_A, "SELECT count(*)::int AS n FROM recon_event"))[0].n
 
@@ -262,6 +282,7 @@ describe("입금 대조(뒤 순서 13)", () => {
     )
     expect(labeled.length).toBeGreaterThan(50)
     for (const t of labeled) expect(txnIn.has(t.id), t.id).toBe(true)
+    expect(await deployChecks()).toEqual(ALL_OK)
   }, 120_000)
 
   it("T-93: 다시 셈 · 다시 받기 · 동시에 두 번 다시 셈 → 건이 한 벌 · 결과 · 셈한 시각 그대로 · 기록 0", async () => {
@@ -466,6 +487,8 @@ describe("입금 대조(뒤 순서 13)", () => {
     expect((await cases()).some((c) => c.txn_ids.includes(relabeled))).toBe(
       false,
     )
+    // 안 맞는 건이 여럿 있어도 배포 뒤 확인의 대조 검사는 초록(건 금액 = 지금 판 · 합계 대사)
+    expect(await deployChecks()).toEqual(ALL_OK)
   }, 120_000)
 
   it("T-98 화면(13-E): 요약 = 건 표를 따로 센 SQL · 탭 수 합 = 전체 · 내보내기 줄 = 화면 표의 모든 쪽 · 한 건 · 후보 · 다른 고객사", async () => {

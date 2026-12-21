@@ -428,7 +428,7 @@
   "//              걸려 멈춘 트랜잭션의 세션이 끊기고, 끊긴 뒤 새 질의가 다시 됨(먼저 순서 5 · 결정 D-013 · C31)",
   "import { spawn } from \"node:child_process\""
  ],
- "scripts/db/supabase.mjs:554-578": [
+ "scripts/db/supabase.mjs:661-685": [
   "async function migrateAll(tenants) {",
   "  let failed = 0",
   "  for (const t of tenants) {",

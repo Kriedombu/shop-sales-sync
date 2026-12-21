@@ -5,6 +5,7 @@
 //   (after 끝) 에이전트 줄 A1 – A5(scripts/deploy/agent-check.mjs · 뒤 순서 12-G) — 데이터를 바꾸므로 D5 지문 뒤에 돈다
 //   agent   에이전트 줄만 다시(A1 – A5)
 //   cron    배포 뒤 첫 예약(한국 06 · 18시 ± 59분) 다음: 예약 기록 · 작업이 실제로 생겼는지(P5) · 사고 넷의 운영 데이터 검사(incidents.mjs)
+//           · 입금 대조 결과 · 건수 · 합계 대사(recon-check.mjs)
 // 공개 주소는 scripts/deploy/target.mjs(DEPLOY_URL로 바꿀 수 있음 — 로컬 next start에 미리 돌려 볼 때)
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -14,6 +15,7 @@ import puppeteer from "puppeteer"
 import { readTenants } from "../../lib/db/tenants.mjs"
 import { agentChecks } from "./agent-check.mjs"
 import { runIncidentChecks } from "./incidents.mjs"
+import { runReconChecks } from "./recon-check.mjs"
 import { LOAD_ERROR, jobPage, mainPages, runtimeLogs } from "./judge.mjs"
 import { PROJECT, PROD_URL } from "./target.mjs"
 
@@ -40,6 +42,10 @@ const DATA_TABLES = [
   "trigger_log",
   "collect_job",
   "job_event",
+  // 뒤 순서 13 입금 대조(다시 셈 · 사람 처리 — 배포가 바꾸면 안 됨)
+  "recon_case",
+  "recon_link",
+  "recon_event",
 ]
 
 /** @param {string} url @param {(c: pg.Client) => Promise<any>} f */
@@ -448,6 +454,15 @@ async function main() {
     for (const t of tenants) {
       const results = await withDb(t.databaseUrl, (c) =>
         runIncidentChecks(c, since),
+      )
+      for (const r of results)
+        check(`${r.incident} ${t.id} ${r.label}`, r.ok, r.detail)
+    }
+    // 입금 대조 — 예약이 은행 · 정산서를 받은 뒤 결과 · 건수 · 합계 대사(scripts/deploy/recon-check.mjs · 뒤 순서 13-G)
+    say("\n입금 대조 — 운영 데이터")
+    for (const t of tenants) {
+      const results = await withDb(t.databaseUrl, (c) =>
+        runReconChecks(c, since),
       )
       for (const r of results)
         check(`${r.incident} ${t.id} ${r.label}`, r.ok, r.detail)
