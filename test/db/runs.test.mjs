@@ -554,6 +554,53 @@ describe("내려받기 표(runsTable · 결정 8-5 ①)", () => {
   })
 })
 
+describe("브랜드 없는 은행 계정도 빠지지 않음(뒤 순서 13 · lib/db/brand.mjs)", () => {
+  // 2854689 CI: 브랜드와 INNER JOIN한 조회가 모의은행 K 작업을 소리 없이 뺐다(내보내기 20 ≠ 작업 21)
+  it("끝내 실패 띠 · 작업 상세 · 같은 실행 작업 · 내려받기 · 확인 목록(줄 = 셈)", async () => {
+    const [{ id: k }] = await q(
+      URL_A,
+      "SELECT id::text FROM source_account WHERE brand_id IS NULL AND source_code = 'bank-k'",
+    )
+    const p = await accountId(URL_A, "b1", "mall-p")
+    const t = await put([k, p])
+    const jobs = await takeAll()
+    const jk = jobs.find((j) => j.account_id === k)
+    const jp = jobs.find((j) => j.account_id === p)
+    if (!jk || !jp) throw new Error("작업 없음")
+    await writePage(
+      db,
+      ctx("w1"),
+      jk,
+      page(["k1"], 1000, {
+        from: "2026-12-09",
+        to: "2026-12-17",
+        first_total: 4,
+        last_total: 3,
+      }),
+    )
+    await fail(db, ctx("w1"), jk, { type: "http_5xx", final: true })
+    await finish(db, ctx("w1"), jp, {})
+
+    expect((await collectAlerts(admin)).failed).toMatchObject({
+      count: 1,
+      where: "모의은행 K · 고객사 전체",
+      jobId: jk.id,
+    })
+    const d = await getJobDetail(admin, jk.id)
+    expect(d).toMatchObject({ source: "모의은행 K", brand: "고객사 전체" })
+    expect(d?.siblings.map((x) => x.id).sort()).toEqual([jk.id, jp.id].sort())
+    const today = kstDay(Date.now())
+    const rows = (await runsTable(admin, ALL, { from: today, to: today }, true))
+      .rows
+    expect(rows.filter((r) => r[0] === t)).toHaveLength(2)
+    const checks = await listChecks(admin, 1)
+    expect(checks.rows).toHaveLength(checks.total)
+    expect(
+      checks.rows.some((r) => r.where.startsWith("모의은행 K · 고객사 전체")),
+    ).toBe(true)
+  })
+})
+
 describe("작업 상세 · 사건 줄(SC-4 · SC-4.1 · 8-E)", () => {
   it("상세: 페이지별 결과 · 실패 줄 · 같은 실행의 작업 · 단계(받은 뒤 실패는 가져오기에서) · 재개 지점", async () => {
     const p = await accountId(URL_A, "b1", "mall-p")

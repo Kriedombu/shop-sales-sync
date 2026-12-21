@@ -6,6 +6,7 @@
 // - 화면 · 내려받기가 같은 함수를 쓴다(결정 8-5 ① — 화면 표와 파일이 어긋나지 않게)
 import { dateTimeText } from "kriedombu-ui"
 import { kstDay, kstStart } from "../collect/time.mjs"
+import { BRAND_NAME } from "../db/brand.mjs"
 import type { Session } from "../auth/session-core"
 import { IN_FLIGHT_MS } from "./jobs"
 
@@ -371,11 +372,11 @@ export async function collectAlerts(
       err: string | null
     }[]
   >(
-    `SELECT count(*) OVER ()::int AS n, j.id::text, s.display_name AS source, b.name AS brand, j.last_error_type AS err
+    `SELECT count(*) OVER ()::int AS n, j.id::text, s.display_name AS source, ${BRAND_NAME} AS brand, j.last_error_type AS err
      FROM collect_job j
      JOIN source_account a ON a.id = j.account_id
      JOIN source s ON s.code = a.source_code
-     JOIN brand b ON b.id = a.brand_id
+     LEFT JOIN brand b ON b.id = a.brand_id
      WHERE j.status = 'failed_final' AND j.acked_at IS NULL
      ORDER BY j.finished_at DESC NULLS LAST LIMIT 1`,
   )

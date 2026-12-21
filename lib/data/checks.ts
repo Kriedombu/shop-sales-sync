@@ -4,6 +4,7 @@
 // 「확인함」(누가 · 언제 — REQ-46 · 결정 8-1 ①): 판 충돌은 그 줄의 칸 · 빠졌을 수 있음은 그 작업의 칸(collect_job.acked_at)
 import { dateText, dateTimeText } from "kriedombu-ui"
 import type { Session } from "../auth/session-core"
+import { BRAND_NAME } from "../db/brand.mjs"
 import { COPY } from "../../app/copy"
 
 const W = COPY.screens.collect.checks.what
@@ -105,7 +106,7 @@ export function checkRow(r: Raw): CheckRow {
 
 const LIST_SQL = `
 SELECT * FROM (
-  SELECT 'conflict' AS kind, vc.id::text AS id, vc.detected_at AS at, s.display_name AS source, b.name AS brand,
+  SELECT 'conflict' AS kind, vc.id::text AS id, vc.detected_at AS at, s.display_name AS source, ${BRAND_NAME} AS brand,
     vc.external_id, vc.rule::text AS rule, cr.amount_won::text AS current_won, ir.amount_won::text AS incoming_won,
     cr.revision, cr.revised_at, NULL::jsonb AS gap, vc.acked_at, ao.display_name AS acked_by
   FROM version_conflict vc
@@ -114,16 +115,16 @@ SELECT * FROM (
   JOIN raw_record ir ON ir.id = vc.incoming_raw_id
   JOIN source_account a ON a.id = vc.account_id
   JOIN source s ON s.code = a.source_code
-  JOIN brand b ON b.id = a.brand_id
+  LEFT JOIN brand b ON b.id = a.brand_id
   UNION ALL
-  SELECT 'gap', e.id::text, e.occurred_at, s.display_name, b.name, NULL, NULL, NULL, NULL, NULL, NULL, e.detail,
+  SELECT 'gap', e.id::text, e.occurred_at, s.display_name, ${BRAND_NAME}, NULL, NULL, NULL, NULL, NULL, NULL, e.detail,
     j.acked_at, ao.display_name
   FROM job_event e
   JOIN collect_job j ON j.id = e.job_id
   LEFT JOIN operator ao ON ao.id = j.acked_by
   JOIN source_account a ON a.id = j.account_id
   JOIN source s ON s.code = a.source_code
-  JOIN brand b ON b.id = a.brand_id
+  LEFT JOIN brand b ON b.id = a.brand_id
   WHERE e.type = 'possible_gap'
 ) x
 ORDER BY at DESC, kind, id DESC

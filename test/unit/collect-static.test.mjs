@@ -289,6 +289,45 @@ describe("시험이 시드 계정 수를 숫자로 박지 않음", () => {
   })
 })
 
+describe("계정을 브랜드와 묶는 조회는 LEFT JOIN (뒤 순서 13 · lib/db/brand.mjs)", () => {
+  // 모의은행 K 계정은 브랜드가 없다 — INNER JOIN이면 작업 상세 · 같은 실행 작업 · 끝내 실패 띠 · 내보내기 · 확인 목록에서
+  // 소리 없이 빠졌다(2854689 CI: 내보내기 줄 20 ≠ 작업 21). 브랜드 없는 계정을 일부러 빼는 조회만 까닭과 함께 예외
+  const INNER =
+    /(?<!LEFT\s+)\bJOIN\s+brand\s+(\w+)\s+ON\s+\1\.id\s*=\s*\w+\.brand_id\b/
+  /** @type {Record<string, string>} */
+  const EXCEPT = {
+    "lib/notify/after-run.mjs":
+      "브랜드마다 매출 · 광고 지표(브랜드 없는 계정은 견줄 대상 아님)",
+    "lib/recon/recompute.mjs": "정산서 계정만(늘 브랜드가 있음)",
+    "lib/agent/runs.ts": "광고 예산 제안(매체 계정 — 늘 브랜드가 있음)",
+    "lib/agent/spikes.mjs": "광고비 급증(매체 계정 — 늘 브랜드가 있음)",
+    "lib/data/connections.ts":
+      "뒤 순서 13-E — SC-6 은행 줄(「고객사 전체」 · 종류 은행 · 정산서)은 디자인 게이트 뒤 화면과 함께 · 시험이 SEED_ACCOUNTS − 1로 표시",
+  }
+  it("lib · app에 예외 밖 INNER JOIN 없음 · 예외는 아직 INNER JOIN을 씀(낡은 예외 없음)", () => {
+    const all = [
+      ...sourcesUnder(join(DIR, "..")),
+      ...sourcesUnder(join(DIR, "../../app")),
+    ]
+    const hit = all.filter(({ src }) => INNER.test(src)).map(({ file }) => file)
+    expect(hit.filter((f) => !(f in EXCEPT))).toEqual([])
+    expect(Object.keys(EXCEPT).filter((f) => !hit.includes(f))).toEqual([])
+  })
+  it("견본: INNER JOIN을 잡고 LEFT JOIN · 다른 열은 넘김", () => {
+    for (const x of [
+      "JOIN source s ON s.code = a.source_code\n     JOIN brand b ON b.id = a.brand_id",
+      "FROM c JOIN brand x ON x.id = c.brand_id",
+    ])
+      expect(INNER.test(x), x).toBe(true)
+    for (const x of [
+      "LEFT JOIN brand b ON b.id = a.brand_id",
+      "LEFT  JOIN brand b ON b.id = a.brand_id",
+      "FROM cost_rate c JOIN brand b ON b.id = c.target",
+    ])
+      expect(INNER.test(x), x).toBe(false)
+  })
+})
+
 describe("겹쳐 받기 꼴 (먼저 순서 6)", () => {
   it("모의몰 O: 다음 오프셋은 offset + 100 − 겹침(20) · 끝 응답의 total을 첫 total과 견줌", async () => {
     const { OFFSET_OVERLAP } = await import("../../lib/collect/config.mjs")

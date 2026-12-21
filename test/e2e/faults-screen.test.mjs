@@ -8,6 +8,11 @@ import { createHash } from "node:crypto"
 import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
+import {
+  FAULT_CATALOG,
+  FAULT_SOURCES,
+  faultSupported,
+} from "../../lib/faults/catalog.mjs"
 import { q } from "../collect-kit.mjs"
 import { openPage } from "./open-page.mjs"
 import { press } from "./press.mjs"
@@ -23,25 +28,11 @@ const PORT = 3949
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
-/** 곳 × 사고 표에서 스위치가 있는 칸(api.md 사고 손잡이 「어느 곳」 합) */
-const SWITCHES = 51
-const COLS = [
-  "곳",
-  "F01",
-  "F02",
-  "F03",
-  "F04",
-  "F05",
-  "F06",
-  "F07",
-  "F08",
-  "F09",
-  "F10",
-  "F11",
-  "F12",
-  "F13",
-  "F14",
-]
+/** 곳 × 사고 표에서 스위치가 있는 칸 — 서버가 받는 칸(faultSupported)과 같아야 함 · 숫자로 박지 않음(뒤 순서 13에서 곳 · 사고가 늘며 51 → 61) */
+const SWITCHES = FAULT_SOURCES.flatMap((s) =>
+  FAULT_CATALOG.filter((f) => faultSupported(s.code, f.code)),
+).length
+const COLS = ["곳", ...FAULT_CATALOG.map((f) => f.id)]
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
 
@@ -160,7 +151,7 @@ const waitText = (
 
 describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
   it(
-    "상태 견본 일곱 × 3폭 × 밝게 · 어둡게: 판정 셋 0 · 표 열 열다섯 · 스위치 51칸",
+    "상태 견본 일곱 × 3폭 × 밝게 · 어둡게: 판정 셋 0 · 표 열 = 곳 + 사고 · 스위치 = 서버가 받는 칸",
     { timeout: 300000 },
     async () => {
       const page = await fresh()

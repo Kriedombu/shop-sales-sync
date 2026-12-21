@@ -4,6 +4,7 @@
 import { COPY } from "../../app/copy"
 import type { Session } from "../auth/session-core"
 import { addDays, isDay } from "../collect/time.mjs"
+import { BRAND_NAME } from "../db/brand.mjs"
 import { allEvents, type EventFilter } from "../data/job"
 import { allRuns, type RunFilter, type RunRow } from "../data/runs"
 import type { Table } from "./file"
@@ -138,12 +139,12 @@ export async function runsTable(
       finished_at: Date | null
     }[]
   >(
-    `SELECT j.trigger_id::text, j.id::text, s.display_name AS source, b.name AS brand, j.status::text,
+    `SELECT j.trigger_id::text, j.id::text, s.display_name AS source, ${BRAND_NAME} AS brand, j.status::text,
        j.fetched, j.inserted, j.deduped, j.stale, j.attempts, j.last_error_type AS err, j.started_at, j.finished_at
      FROM collect_job j
      JOIN source_account a ON a.id = j.account_id
      JOIN source s ON s.code = a.source_code
-     JOIN brand b ON b.id = a.brand_id
+     LEFT JOIN brand b ON b.id = a.brand_id
      WHERE j.trigger_id = ANY($1::uuid[])
      ORDER BY j.created_at DESC, s.code, b.id`,
     runs.map((r) => r.id),

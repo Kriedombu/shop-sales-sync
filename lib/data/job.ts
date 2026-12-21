@@ -4,6 +4,7 @@
 // - 데이터 접근 층은 고객사 인자를 받지 않고 세션의 DB만 쓴다 — 다른 고객사의 작업 ID는 「없음」(E14)
 import type { Session } from "../auth/session-core"
 import { MAX_ATTEMPTS } from "../collect/config.mjs"
+import { BRAND_NAME } from "../db/brand.mjs"
 import { isUuid } from "../ops/common"
 
 export const EVENTS_PAGE_SIZE = 50
@@ -122,14 +123,14 @@ export async function getJobDetail(
   if (!isUuid(id)) return null
   const [j] = await s.db.$queryRawUnsafe<JobRaw[]>(
     `SELECT j.id::text, j.trigger_id::text, t.request_id, j.kind::text, j.status::text AS status,
-       s.display_name AS source, s.code AS source_code, b.name AS brand, j.account_id::text,
+       s.display_name AS source, s.code AS source_code, ${BRAND_NAME} AS brand, j.account_id::text,
        j.window_from, j.window_to, j.attempts, j.lease_no, j.next_run_at, j.created_at, j.started_at, j.finished_at,
        j.pages_done, j.fetched, j.inserted, j.deduped, j.last_error_type, j.cursor, j.cancel_requested_at,
        j.acked_at, ao.display_name AS acked_by
      FROM collect_job j
      JOIN source_account a ON a.id = j.account_id
      JOIN source s ON s.code = a.source_code
-     JOIN brand b ON b.id = a.brand_id
+     LEFT JOIN brand b ON b.id = a.brand_id
      LEFT JOIN trigger_log t ON t.id = j.trigger_id
      LEFT JOIN operator ao ON ao.id = j.acked_by
      WHERE j.id = $1::uuid`,
@@ -158,11 +159,11 @@ export async function getJobDetail(
     ? await s.db.$queryRawUnsafe<
         { id: string; source: string; brand: string; status: JobStatus }[]
       >(
-        `SELECT j.id::text, s.display_name AS source, b.name AS brand, j.status::text AS status
+        `SELECT j.id::text, s.display_name AS source, ${BRAND_NAME} AS brand, j.status::text AS status
          FROM collect_job j
          JOIN source_account a ON a.id = j.account_id
          JOIN source s ON s.code = a.source_code
-         JOIN brand b ON b.id = a.brand_id
+         LEFT JOIN brand b ON b.id = a.brand_id
          WHERE j.trigger_id = $1::uuid ORDER BY s.code, b.id`,
         j.trigger_id,
       )
