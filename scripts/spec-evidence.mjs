@@ -12,7 +12,7 @@ const ROOT = join(import.meta.dirname, "..")
 export const DOC = join(ROOT, "docs/spec/README.md")
 const TESTS = join(ROOT, "test")
 
-/** 시험 ID를 적지 않고 같은 것을 지키는 시험(파일은 test/ 기준 · 「.test.mjs」 뺌) · null은 아직 만들지 않은 순서 */
+/** 시험 ID를 적지 않고 같은 것을 지키는 시험(파일은 test/ 기준 · 「.test.mjs」 뺌) · 문자열은 아직 만들지 않은 몫 */
 export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   // 고객사 DB 나눔(A의 역할로 B에 붙으면 거절 · 마이그레이션 고객사마다) · Supabase 나눔 판정
   "T-28": ["db/tenants", "db/supabase-check"],
@@ -22,21 +22,9 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   "T-70": ["db/runs"],
   // 뒤 순서 12(승인형 에이전트 · AI 질문) — T-51 · T-80 – T-86 · T-88 · T-89는 test/db/agent · agent-approve · unit/agent ·
   // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
-  // 뒤 순서 13(입금 대조) — 시험은 13-F에서 만듦(문자열 = 아직 만들지 않은 순서)
-  ...Object.fromEntries(
-    [
-      "T-90",
-      "T-91",
-      "T-92",
-      "T-93",
-      "T-94",
-      "T-95",
-      "T-96",
-      "T-97",
-      "T-98",
-      "T-99",
-    ].map((t) => [t, "뒤 순서 13"]),
-  ),
+  // 뒤 순서 13(입금 대조) — T-90 – T-96 · T-99는 test/unit/recon-rules · test/db/recon(13-D). 남은 몫은 화면(13-E)에서
+  "T-97": "뒤 순서 13-E 조회자 거절(화면 문지기)",
+  "T-98": "뒤 순서 13-E 화면 요약 = SQL · 내보내기 CSV",
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
@@ -146,8 +134,13 @@ export function evidenceOf(req, tests, by) {
   const later = []
   for (const t of tests) {
     const hand = BY_HAND[t]
+    // 문자열 = 아직 만들지 않은 몫(그 시험 ID를 적은 시험이 이미 있으면 그 파일도 함께 적음)
     if (typeof hand === "string") later.push(`${t} ${hand}`)
-    else for (const f of [...(by.get(t) ?? []), ...(hand ?? [])]) files.add(f)
+    for (const f of [
+      ...(by.get(t) ?? []),
+      ...(Array.isArray(hand) ? hand : []),
+    ])
+      files.add(f)
   }
   const parts = []
   if (files.size) parts.push(`시험 ${[...files].sort().join(" · ")}`)
