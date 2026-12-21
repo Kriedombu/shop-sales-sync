@@ -69,6 +69,7 @@
     "sian:w7:shots": "node scripts/sian-shots.mjs w7",
     "sian:w8:shots": "node scripts/sian-shots.mjs w8",
     "sian:w12:shots": "node scripts/sian-shots.mjs w12",
+    "sian:w13:shots": "node scripts/sian-shots.mjs w13",
     "shots:w12": "bash scripts/shots-run.sh",
     "sian:login:shots": "node scripts/sian-shots.mjs login",
     "d020:shots": "node scripts/judge-shots.mjs d020",

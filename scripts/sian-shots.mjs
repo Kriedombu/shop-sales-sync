@@ -7,6 +7,7 @@
 //   → docs/palette/{팔레트}-{화면}-{폭}.png · results.json · measure.json · .shots/palette-states/(상태 8종은 1280만 — 색은 폭으로 바뀌지 않고 배치는 ④에서 3폭으로 판정함)
 // `pnpm sian:w8:shots`(인자 w8)는 먼저 순서 8의 W8 시안(단계 범위 남은 18개 + 연결 상세 탭 줄)을 같은 방식으로 → docs/sian-w8/ · .shots/sian-w8-states/
 // `pnpm sian:w12:shots`(인자 w12)는 뒤 순서 12의 W12 시안(승인형 에이전트 ID 넷)을 같은 방식으로 → docs/sian-w12/ · .shots/sian-w12-states/
+// `pnpm sian:w13:shots`(인자 w13)는 뒤 순서 13 · 14의 W13 · W14 시안(입금 대조 · 통장 연결 · 운영 지표 ID 여섯)을 같은 방식으로 → docs/sian-w13/ · .shots/sian-w13-states/
 // `pnpm sian:w7:shots`(인자 w7)는 먼저 순서 7의 W7 시안(SC-7 · SC-9 · SC-1 — 시안 B · 팔레트 2 밝음 · 어두움)을 찍는다
 //   → docs/sian-w7/{팔레트}-{화면}-{폭}.png · results.json · .shots/sian-w7-states/(상태 8종은 밝음만 · 3폭 — 배치를 판정하므로)
 //   앞 회차에 판정받은 docs/sian · docs/palette는 건드리지 않는다
@@ -21,13 +22,16 @@ import { fullShot } from "./lib/full-shot.mjs"
 import { assertPortFree } from "./lib/port-free.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
-const KIND = /** @type {"sian" | "palette" | "w7" | "w8" | "w12" | "login"} */ (
-  ["palette", "w7", "w8", "w12", "login"].includes(process.argv[2] ?? "")
-    ? process.argv[2]
-    : "sian"
-)
+const KIND =
+  /** @type {"sian" | "palette" | "w7" | "w8" | "w12" | "w13" | "login"} */ (
+    ["palette", "w7", "w8", "w12", "w13", "login"].includes(
+      process.argv[2] ?? "",
+    )
+      ? process.argv[2]
+      : "sian"
+  )
 const DIR =
-  KIND === "w7" || KIND === "w8" || KIND === "w12"
+  KIND === "w7" || KIND === "w8" || KIND === "w12" || KIND === "w13"
     ? `sian-${KIND}`
     : KIND === "login"
       ? "sian-login"
@@ -40,7 +44,11 @@ const WIDTHS = [360, 768, 1280]
 const SIANS =
   KIND === "palette"
     ? ["p1", "p1-dark", "p2", "p2-dark", "p3", "p3-dark"]
-    : KIND === "w7" || KIND === "w8" || KIND === "w12" || KIND === "login"
+    : KIND === "w7" ||
+        KIND === "w8" ||
+        KIND === "w12" ||
+        KIND === "w13" ||
+        KIND === "login"
       ? ["p2", "p2-dark"]
       : ["a", "b", "c"]
 const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
@@ -48,7 +56,9 @@ const ROUTE = KIND === "sian" ? "/design/sian" : "/design/palette"
 const STATE_WIDTHS = KIND === "palette" ? [1280] : WIDTHS
 /** 상태 8종을 찍는 시안 · 팔레트 */
 const STATE_SIANS =
-  KIND === "w7" || KIND === "w8" || KIND === "w12" ? ["p2"] : SIANS
+  KIND === "w7" || KIND === "w8" || KIND === "w12" || KIND === "w13"
+    ? ["p2"]
+    : SIANS
 const STATES = [
   "empty",
   "loading",
@@ -204,6 +214,59 @@ const W12_SCREENS = [
   },
 ]
 
+/** 뒤 순서 13 · 14의 W13 · W14 시안 — ID 여섯(서랍 · 창은 첫 화면만 · docs/시안-대장.md 「W13 · W14」) */
+/** @type {Screen[]} */
+const W13_SCREENS = [
+  { id: "sc11-recon", path: "/recon", wire: "/design/wire/recon" },
+  {
+    id: "sc11-case",
+    path: "/recon/case",
+    firstView: true,
+    wire: "/design/wire/recon/case",
+  },
+  {
+    id: "sc11-resolve",
+    path: "/recon/resolve",
+    firstView: true,
+    wire: "/design/wire/recon/resolve",
+  },
+  {
+    id: "sc11-undo",
+    path: "/recon/undo",
+    firstView: true,
+    wire: "/design/wire/recon/undo",
+  },
+  {
+    id: "sc11-link",
+    path: "/recon/link",
+    firstView: true,
+    wire: "/design/wire/recon/link",
+  },
+  {
+    id: "sc6-bank-pick",
+    path: "/connections/new/bank",
+    wire: "/design/wire/connections/new/bank",
+  },
+  {
+    id: "sc6-bank-auth",
+    path: "/connections/new/bank/auth",
+    firstView: true,
+    wire: "/design/wire/connections/new/bank/auth",
+  },
+  {
+    id: "sc6-bank-accounts",
+    path: "/connections/new/bank/accounts",
+    wire: "/design/wire/connections/new/bank/accounts",
+  },
+  {
+    id: "sc6-bank",
+    path: "/connections/bank",
+    wire: "/design/wire/connections/bank",
+  },
+  { id: "sc6-bank-list", path: "/connections/bank/list" },
+  { id: "sc12-metrics", path: "/metrics", wire: "/design/wire/metrics" },
+]
+
 /** 로그인 배치 여러 벌(사용자 2026-12-19 「로그인 페이지 레이아웃만 좀 바꾸고 싶은데, 여러 시안 보여줘」) */
 /** @type {Screen[]} */
 const LOGIN_SCREENS = [
@@ -250,9 +313,11 @@ const SCREENS =
       ? W8_SCREENS
       : KIND === "w12"
         ? W12_SCREENS
-        : KIND === "login"
-          ? LOGIN_SCREENS
-          : BASE_SCREENS
+        : KIND === "w13"
+          ? W13_SCREENS
+          : KIND === "login"
+            ? LOGIN_SCREENS
+            : BASE_SCREENS
 /** @param {Screen} sc @param {string} s */
 const urlOf = (sc, s) =>
   sc.login

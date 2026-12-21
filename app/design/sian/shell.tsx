@@ -12,7 +12,9 @@ import {
   Bot,
   Cable,
   CircleDot,
+  Gauge,
   Inbox,
+  Landmark,
   ListChecks,
   Palette,
   ToggleLeft,
@@ -52,6 +54,8 @@ function navOf(
         { href: `${B}/alerts`, label: "알림 3", icon: <Inbox /> },
         // 뒤 순서 12 — 에이전트 기록(SC-10 · 와이어프레임 W12)
         { href: `${B}/agent`, label: "에이전트 기록", icon: <Bot /> },
+        // 뒤 순서 13 — 입금 대조(SC-11 · 와이어프레임 W13)
+        { href: `${B}/recon`, label: "입금 대조", icon: <Landmark /> },
       ],
     },
     {
@@ -60,6 +64,8 @@ function navOf(
         { href: `${B}/collect`, label: "수집 로그", icon: <ListChecks /> },
         { href: `${B}/connections`, label: "연결", icon: <Cable /> },
         { href: `${B}/faults`, label: "사고 스위치", icon: <ToggleLeft /> },
+        // 뒤 순서 14 — 운영 지표(SC-12 · 와이어프레임 W14)
+        { href: `${B}/metrics`, label: "운영 지표", icon: <Gauge /> },
       ],
     },
     {
@@ -106,6 +112,13 @@ function crumbsOf(B: string, rest: string): Crumb[] {
   if (rest.startsWith("/connections/file/manual"))
     return [{ label: "연결", href: `${B}/connections` }, { label: "손 입력" }]
   if (rest.startsWith("/agent")) return [{ label: "에이전트 기록" }]
+  if (rest.startsWith("/recon")) return [{ label: "입금 대조" }]
+  if (rest.startsWith("/metrics")) return [{ label: "운영 지표" }]
+  if (rest === "/connections/bank")
+    return [
+      { label: "연결", href: `${B}/connections` },
+      { label: "모의은행 K · 고객사 전체" },
+    ]
   if (rest.startsWith("/faults")) return [{ label: "사고 스위치" }]
   if (rest.startsWith("/alerts")) return [{ label: "알림" }]
   if (rest.startsWith("/notifications")) return [{ label: "알림 · 보고" }]

@@ -49,16 +49,21 @@ import {
   ViewerNotice,
 } from "./parts"
 
-type Cn = Omit<(typeof CONNECTIONS)[number], "state"> & { state: State }
+export type Cn = Omit<(typeof CONNECTIONS)[number], "state"> & {
+  state: State
+}
 
 export function ConnectionsScreen({
   base,
   table,
   state,
+  extraRows = [],
 }: {
   base: string
   table: "card" | "flush"
   state: ViewState
+  /** W13 — 목록 맨 위에 더할 줄(통장 연결 SC-6.7의 은행 계정 줄) */
+  extraRows?: readonly Cn[]
 }) {
   const B = `${base}/connections`
   const viewer = state === "forbidden"
@@ -187,7 +192,7 @@ export function ConnectionsScreen({
               label="연결 목록"
               variant={table}
               columns={cols}
-              rows={rows}
+              rows={[...extraRows, ...rows]}
               minWidth={720}
             />
           )}
@@ -212,6 +217,7 @@ export function ConnectionDetailScreen({
   state,
   tab: fixedTab,
   done,
+  head,
 }: {
   base: string
   table: "card" | "flush"
@@ -220,6 +226,8 @@ export function ConnectionDetailScreen({
   tab?: "overview" | "history" | "settings"
   /** W8 창 · 서랍의 성공 — 창이 닫힌 뒤 이 쪽 위에 보일 알림(없으면 이 쪽의 성공) */
   done?: { title: string; description: string }
+  /** W13 — 다른 계정의 머리(통장 연결 SC-6.7의 은행 계정) */
+  head?: { title: string; meta: string }
 }) {
   const B = `${base}/connections/detail`
   const queryTab = useSearchParams()?.get("tab") ?? null
@@ -327,8 +335,8 @@ export function ConnectionDetailScreen({
     <DetailPage
       width="full"
       header={{
-        title: long ? LONG.connection : "모의몰 P · 브랜드 A1",
-        meta: "모의몰 P → 고객사 A DB · 하루 두 번(06시 · 18시)",
+        title: long ? LONG.connection : (head?.title ?? "모의몰 P · 브랜드 A1"),
+        meta: head?.meta ?? "모의몰 P → 고객사 A DB · 하루 두 번(06시 · 18시)",
         badge: empty
           ? { tone: "info", label: "첫 수집 중" }
           : { tone: "success", label: "정상" },
