@@ -658,5 +658,205 @@
     "orphans": [],
     "violations": 0,
     "rules": []
+  },
+  {
+    "screen": "sc11-recon",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc11-recon-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-recon",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc11-recon-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-case",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc11-case-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-case",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc11-case-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-resolve",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc11-resolve-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-resolve",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc11-resolve-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-undo",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc11-undo-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-undo",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc11-undo-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-link",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc11-link-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc11-link",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc11-link-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-pick",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-bank-pick-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-pick",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-bank-pick-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-auth",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-bank-auth-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-auth",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-bank-auth-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-accounts",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-bank-accounts-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank-accounts",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-bank-accounts-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc6-bank-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc6-bank",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc6-bank-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc12-metrics",
+    "kind": "wire",
+    "width": 360,
+    "file": "wire-sc12-metrics-360.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
+  },
+  {
+    "screen": "sc12-metrics",
+    "kind": "wire",
+    "width": 1280,
+    "file": "wire-sc12-metrics-1280.png",
+    "horizontalScroll": false,
+    "orphans": [],
+    "violations": 0,
+    "rules": []
   }
 ]

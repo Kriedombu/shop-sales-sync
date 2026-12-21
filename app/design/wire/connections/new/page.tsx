@@ -13,7 +13,7 @@ export default function WireAdd() {
       <Stepper label="연결 추가 단계" steps={ADD_STEPS(0)} />
       <Region name="검색" basis="4/4 · 목록 바로 위 왼쪽 3/4" lines={1} />
       <Region
-        name="갈래 알약 — 전체 · 판매 채널 · 광고 매체 · 파일로 넣는 곳"
+        name="갈래 알약 — 전체 · 판매 채널 · 광고 매체 · 파일로 넣는 곳 · 은행 통장(뒤 순서 13 · SC-6.7)"
         basis="갈래 거르기 3/4(꼴 갈림 — 갈래가 넷뿐이라 알약)"
         lines={1}
       />

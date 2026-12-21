@@ -10,7 +10,9 @@ import {
   Bell,
   Bot,
   Cable,
+  Gauge,
   Inbox,
+  Landmark,
   ListChecks,
   ToggleLeft,
   Users,
@@ -29,6 +31,8 @@ const NAV: SideNavGroup[] = [
       { href: `${W}/alerts`, label: "알림 3", icon: <Inbox /> },
       // SC-10 에이전트 기록(뒤 순서 12 · W12c) — 시안 셸과 같은 자리
       { href: `${W}/agent`, label: "에이전트 기록", icon: <Bot /> },
+      // SC-11 입금 대조(뒤 순서 13 · W13a — 따로 쪽 17/19 · 옆 메뉴 「입금 대조」)
+      { href: `${W}/recon`, label: "입금 대조", icon: <Landmark /> },
     ],
   },
   {
@@ -37,6 +41,8 @@ const NAV: SideNavGroup[] = [
       { href: `${W}/collect`, label: "수집 로그", icon: <ListChecks /> },
       { href: `${W}/connections`, label: "연결", icon: <Cable /> },
       { href: `${W}/faults`, label: "사고 스위치", icon: <ToggleLeft /> },
+      // SC-12 운영 지표(뒤 순서 14 · W14a — 메뉴의 따로 쪽 5/5 · 수집 묶음 안)
+      { href: `${W}/metrics`, label: "운영 지표", icon: <Gauge /> },
     ],
   },
   {
@@ -70,6 +76,17 @@ function crumbsOf(pathname: string): Crumb[] {
       { label: "연결", href: `${W}/connections` },
       { label: "모의몰 P · 브랜드 A1" },
     ]
+  if (pathname.startsWith(`${W}/connections/new/bank`))
+    return [
+      { label: "연결", href: `${W}/connections` },
+      { label: "연결 추가", href: `${W}/connections/new` },
+      { label: "은행 통장" },
+    ]
+  if (pathname.startsWith(`${W}/connections/bank`))
+    return [
+      { label: "연결", href: `${W}/connections` },
+      { label: "모의은행 K · 고객사 전체" },
+    ]
   if (pathname.startsWith(`${W}/connections/new`))
     return [{ label: "연결", href: `${W}/connections` }, { label: "연결 추가" }]
   if (pathname.startsWith(`${W}/connections/file`))
@@ -80,6 +97,8 @@ function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith(`${W}/connections`)) return [{ label: "연결" }]
   if (pathname.startsWith(`${W}/agent`)) return [{ label: "에이전트 기록" }]
   if (pathname.startsWith(`${W}/faults`)) return [{ label: "사고 스위치" }]
+  if (pathname.startsWith(`${W}/recon`)) return [{ label: "입금 대조" }]
+  if (pathname.startsWith(`${W}/metrics`)) return [{ label: "운영 지표" }]
   if (pathname.startsWith(`${W}/notifications`))
     return [{ label: "알림 · 보고" }]
   if (pathname.startsWith(`${W}/alerts`)) return [{ label: "알림" }]

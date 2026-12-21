@@ -59,6 +59,20 @@ const SCREENS = [
   { id: "sc2-approve", wire: "/design/wire/ask/approve" },
   { id: "sc10-agent", wire: "/design/wire/agent" },
   { id: "sc10-run", wire: "/design/wire/agent/run" },
+  // W13 · W14 — 입금 대조 · 운영 지표(뒤 순서 13 · 14 · docs/와이어프레임.md 「W13 · W14」)
+  { id: "sc11-recon", wire: "/design/wire/recon" },
+  { id: "sc11-case", wire: "/design/wire/recon/case" },
+  { id: "sc11-resolve", wire: "/design/wire/recon/resolve" },
+  { id: "sc11-undo", wire: "/design/wire/recon/undo" },
+  { id: "sc11-link", wire: "/design/wire/recon/link" },
+  { id: "sc6-bank-pick", wire: "/design/wire/connections/new/bank" },
+  { id: "sc6-bank-auth", wire: "/design/wire/connections/new/bank/auth" },
+  {
+    id: "sc6-bank-accounts",
+    wire: "/design/wire/connections/new/bank/accounts",
+  },
+  { id: "sc6-bank", wire: "/design/wire/connections/bank" },
+  { id: "sc12-metrics", wire: "/design/wire/metrics" },
 ]
 
 async function startServer() {
