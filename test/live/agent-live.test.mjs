@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { LIVE_MODEL, PROPOSAL } from "../../lib/agent/config.mjs"
 import { runAgent } from "../../lib/agent/loop"
 import { readBudget } from "../../lib/agent/media.mjs"
+import { findSpikes } from "../../lib/agent/spikes.mjs"
 import { liveModel } from "../../lib/agent/model"
 import { approveProposal } from "../../lib/agent/proposals"
 import { readRun, startRun } from "../../lib/agent/runs"
@@ -72,7 +73,12 @@ beforeAll(async () => {
     URL_A,
     "DELETE FROM agent_run; DELETE FROM mock.budget; DELETE FROM mock.budget_request",
   )
-  // G1-01을 급증으로(앞 7일 30,000원 · 어제 90,000원 — test/db/agent-approve.test.mjs와 같은 꼴 · 시험 DB는 실행마다 새로 만듦)
+}, 120000)
+
+/** G1-01을 어제 급증으로(앞 7일 30,000원 · 어제 90,000원 — test/db/agent-approve.test.mjs와 같은 꼴).
+ * 그 시험 안에서 모델을 부르기 바로 앞에 넣는다 — beforeAll에 두면 앞 시험(T-51 seedSales → resetQueue)이
+ * 모은 표를 비워 지운다(2026-12-22 실제 모드 첫 실행에서 find_spikes가 빈 목록 · 재현 R-088) */
+async function arrangeSpike() {
   await q(
     URL_A,
     `DELETE FROM daily_group_total WHERE account_id = $1::uuid AND group_kind = 'campaign' AND group_key = $2
@@ -86,7 +92,16 @@ beforeAll(async () => {
        VALUES ($1::uuid, $2::date, 'campaign', $3, '시험 캠페인', 'normal', $4, 1)`,
       [g1, addDays(YESTERDAY, -i), CAMPAIGN, i === 0 ? 90000 : 30000],
     )
-}, 120000)
+  // 준비가 맞는지 모델을 부르기 전에 본다(틀리면 돈을 쓰기 전에 실패 — 모델 답 탓으로 읽히지 않게)
+  const s = await findSpikes(db, YESTERDAY, {
+    source: "ad-g",
+    campaign: CAMPAIGN,
+  })
+  expect(
+    s.map((x) => x.campaign),
+    "준비: 어제 G1-01이 급증 기준에 걸림",
+  ).toEqual([CAMPAIGN])
+}
 
 afterAll(async () => {
   await mock?.close()
@@ -132,6 +147,7 @@ describe("T-87 실제 모드 — 같은 질문 꼴 · T-51 · T-81 기준 · 실
   }, 240000)
 
   it("T-81 「광고비가 급증한 캠페인이 있나요?」 → G1-01 대기 제안(범위 · 1만 원 단위) · 제안만으로 예산 그대로 · 승인 → 매체 예산 = 제안 금액", async () => {
+    await arrangeSpike()
     const before = /** @type {number} */ (
       await readBudget(db, http, g1, CAMPAIGN)
     )

@@ -2,7 +2,7 @@
 // 요구사항-검증 추적표(docs/spec/README.md)의 「증거」 칸을 만든다 — 손으로 적지 않는다(먼저 순서 11 · 계획 11-D).
 //   시험: 그 요구의 시험 ID(T-nn)를 시험 이름(it · describe)이나 파일 머리 주석에 적은 시험 파일(test/ 아래 · 「.test.mjs」 뺌). 시험 ID를 적지 않고
 //         같은 것을 지키는 시험은 아래 BY_HAND에 파일을 적는다(test/unit/spec-evidence.test.mjs가 그 파일이 있는지 봄)
-//   운영: 2026-12-21 배포 뒤 공개 주소에서 확인한 항목(재현 기록 R-201 – R-203 · scripts/deploy/check.mjs · incidents.mjs)
+//   운영: 2026-12-21 – 12-22 배포 뒤 공개 주소에서 확인한 항목(재현 기록 R-201 – R-204 · scripts/deploy/check.mjs · incidents.mjs · agent-check.mjs)
 // 쓰는 법: node scripts/spec-evidence.mjs [--write] — 없으면 다른 줄 수만 찍고 종료 1(다르면) · --write는 문서를 고침
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -25,7 +25,7 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   "T-87": "뒤 순서 12",
 })
 
-/** 요구마다 운영에서 확인한 것(2026-12-21 · 재현 기록 R-201 – R-203) */
+/** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
 export const IN_PROD = /** @type {Record<string, string>} */ ({
   "REQ-01": "P5 06시 예약 · 작업 12/12 끝",
   "REQ-06": "같은 원본 두 번 0 · 집계 = 지금 판",
@@ -35,9 +35,11 @@ export const IN_PROD = /** @type {Record<string, string>} */ ({
   "REQ-12": "D6 다른 고객사 작업 찾을 수 없음",
   "REQ-13": "D6 비밀 없는 · 틀린 예약 401",
   "REQ-16": "일 집계 · 묶음 집계 = 지금 판",
+  "REQ-19": "A1 모의 응답 띠 · A3 급증 질문에 답 · A4 실제 호출 0 · 키 꼴 0",
   "REQ-21": "D3 채널별 내보내기 200 CSV",
   "REQ-33": "인증 끝내 실패마다 알림",
   "REQ-37": "인증 실패 재시도 대기 0",
+  "REQ-48": "A3 급증 → 제안 · A4 승인 → 매체 예산 = 제안 · A5 기록 순서",
 })
 
 /** @param {string} dir @returns {string[]} */

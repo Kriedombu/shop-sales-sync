@@ -6,6 +6,8 @@
 //    시험이 모두 깨진다(2026-12-19 「담당자로」 → 「관리자로」 체험 버튼 글 바꿈에 e2e 4파일 빨강)
 // ⑤ 쪽 머리 동작은 pressAction(press.mjs)으로 — 「더보기」로 접혔는지는 동작 수 · 폭이 정한다. 파일마다 베낀 도우미 둘 ·
 //    자리를 가정한 시험(매출 「질문하기」)이 생겨 2026-12-22 CI 4건 빨강(재현 R-086)
+// ⑥ beforeAll이 모은 표(COLLECT_TABLES)에 넣은 준비를 같은 파일의 시험 본문이 비우지 않는다(seedSales · resetQueue ·
+//    CLEAR_COLLECTED_SQL) — 앞 시험이 뒤 시험의 준비를 지운다(2026-12-22 실제 모드 급증 질문 시험 · 재현 R-088). 준비는 그 시험 안에
 // ④ axe는 test/e2e/axe.mjs 한 곳에서만 돌리고 건너뛸 규칙(KNOWN)도 거기 하나 — 화면 시험 여덟 파일에 베낀 KNOWN을
 //    디자인 시스템이 고친 뒤 따로 지워야 했다(2026-12-20 kriedombu-ui v0.12.0 · 재현 기록 「베낀 목록」)
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -84,6 +86,40 @@ export function moreViolations(
   const MORE = /press\(\s*\w+\s*,\s*"더보기"/
   return files
     .filter(({ file, src }) => !file.endsWith("/press.mjs") && MORE.test(src))
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
+/** 위반: beforeAll이 모은 표에 준비를 넣는데 같은 파일의 시험(it · test) 본문이 모은 표를 비움 */
+export function arrangeWipeViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  const tables = COLLECT_TABLES.join("|")
+  const ARRANGE = new RegExp(
+    `INSERT INTO (${tables})\\b|seedSales\\(|writePage\\(|enqueue\\(`,
+  )
+  const WIPE = /seedSales\(|resetQueue\(|CLEAR_COLLECTED_SQL/
+  return files
+    .filter(({ src }) => {
+      const marks = [
+        ...src.matchAll(
+          // 최상위 선언(함수 · 값)도 구간 경계 — 훅 사이에 둔 도우미 본문을 앞 훅으로 세지 않음
+          /^\s*(beforeAll|beforeEach|afterAll|afterEach|it|test|describe)\(|^(?:export\s+)?(?:async\s+)?(?:function|const|let)\b/gm,
+        ),
+      ].map((m) => ({
+        k: m[1] ?? "decl",
+        i: /** @type {number} */ (m.index),
+      }))
+      const seg = (/** @type {number} */ i) => {
+        const next = marks.find((m) => m.i > i)
+        return src.slice(i, next ? next.i : src.length)
+      }
+      const of = (/** @type {string[]} */ ks) =>
+        marks.filter((m) => ks.includes(m.k)).map((m) => seg(m.i))
+      return (
+        of(["beforeAll"]).some((b) => ARRANGE.test(b)) &&
+        of(["it", "test"]).some((t) => WIPE.test(t))
+      )
+    })
     .map(({ file }) => file.replace(ROOT + "/", ""))
 }
 
@@ -235,6 +271,30 @@ describe("시험 위생", () => {
         { file: "/x/bad.test.mjs", src: 'await press(page, "더보기", "main")' },
         { file: "/x/press.mjs", src: 'await press(page, "더보기", "main")' },
         { file: "/x/ok.test.mjs", src: 'await pressAction(page, "질문하기")' },
+      ]),
+    ).toEqual(["/x/bad.test.mjs"])
+  })
+
+  it("beforeAll의 모은 표 준비를 시험 본문이 비우지 않음", () => {
+    expect(arrangeWipeViolations(read(["test"]))).toEqual([])
+    expect(
+      arrangeWipeViolations([
+        {
+          file: "/x/bad.test.mjs",
+          src: 'beforeAll(async () => {\n  await q(u, "INSERT INTO daily_group_total VALUES (1)")\n})\nit("a", async () => {\n  await seedSales(db, u)\n})',
+        },
+        {
+          file: "/x/ok.test.mjs",
+          src: 'beforeAll(async () => {\n  await q(u, "DELETE FROM agent_run")\n})\nit("a", async () => {\n  await seedSales(db, u)\n})\nit("b", async () => {\n  await q(u, "INSERT INTO daily_group_total VALUES (1)")\n})',
+        },
+        {
+          file: "/x/ok3.test.mjs",
+          src: 'beforeAll(async () => {\n  await q(u, "DELETE FROM agent_run")\n})\nasync function arrange() {\n  await q(u, "INSERT INTO daily_group_total VALUES (1)")\n}\nit("a", async () => {\n  await seedSales(db, u)\n  await arrange()\n})',
+        },
+        {
+          file: "/x/ok2.test.mjs",
+          src: 'beforeAll(async () => {\n  await seedSales(db, u)\n})\nafterAll(async () => {\n  await resetQueue(u)\n})\nit("a", async () => {})',
+        },
       ]),
     ).toEqual(["/x/bad.test.mjs"])
   })
