@@ -16,6 +16,9 @@ datasource db {
 enum source_kind {
   sales
   ad
+  // 뒤 순서 13(결정 D-047): 입금 대조의 재료 — 7단계 집계에 들지 않음
+  bank
+  settlement
 
   @@schema("public")
 }
@@ -109,6 +112,8 @@ enum notification_kind {
   anomaly
   report_daily
   report_weekly
+  // 뒤 순서 13: 예약 수집 뒤 새로 안 맞음이 된 입금 대조 건
+  recon_mismatch
 
   @@schema("public")
 }
@@ -266,9 +271,11 @@ model sales_target {
 // ── 브랜드 · 곳 · 계정 ──
 
 model brand {
-  id       String           @id
-  name     String
-  accounts source_account[]
+  id        String           @id
+  name      String
+  // 판매자 번호 — 은행 입금자 표기 `<곳 글자>정산 <판매자 번호>`(뒤 순서 13)
+  seller_no String?
+  accounts  source_account[]
 
   @@schema("public")
 }
@@ -286,8 +293,9 @@ model source {
 
 model source_account {
   id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  brand_id             String
-  brand                brand               @relation(fields: [brand_id], references: [id])
+  // 은행 계정은 고객사에 하나라 브랜드가 없음(뒤 순서 13 · 부분 고유 source_account_tenant_level — 이주)
+  brand_id             String?
+  brand                brand?              @relation(fields: [brand_id], references: [id])
   source_code          String
   source               source              @relation(fields: [source_code], references: [code])
   watermark            Json                @default("{}")
@@ -545,7 +553,8 @@ enum mock_change_kind {
 
 model mock_account {
   client_id   String  @id
-  brand_id    String
+  // 은행은 고객사에 하나(브랜드 없음)
+  brand_id    String?
   source_code String
   secret_hash Bytes
   // 모의몰 O만: HMAC 서명을 확인하려면 비밀 자체가 필요하다
@@ -834,5 +843,59 @@ model agent_proposal {
   error_type    String?
 
   @@index([created_at])
+  @@schema("public")
+}
+
+// ── 입금 대조(뒤 순서 13 · 결정 D-047 · data-model.md 「입금 대조」) ──
+
+// 대조 건 — 다시 셈이 case_key로 덮어씀. 꼴 · 까닭은 이주의 CHECK
+model recon_case {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  case_key       String    @unique
+  status         String
+  match_kind     String?
+  source_code    String?
+  brand_id       String?
+  statement_refs Json      @default("[]")
+  txn_ids        Json      @default("[]")
+  pay_date       DateTime? @db.Date
+  received_on    DateTime? @db.Date
+  expected_won   BigInt?
+  received_won   BigInt?
+  diff_won       BigInt    @default(0)
+  lines_diff     Int?
+  fee_diff_won   BigInt?
+  computed_at    DateTime  @default(now()) @db.Timestamptz(6)
+  first_open_at  DateTime? @db.Timestamptz(6)
+  notified_at    DateTime? @db.Timestamptz(6)
+  resolved_at    DateTime? @db.Timestamptz(6)
+  resolved_by    String?
+  resolve_reason String?
+  resolve_note   String?
+
+  @@index([status, pay_date])
+  @@schema("public")
+}
+
+// 사람 짝(이어 붙이기) — 입금 하나 ↔ 정산서 1 – 10건
+model recon_link {
+  txn_id         String   @id
+  statement_refs Json
+  linked_by      String
+  linked_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@schema("public")
+}
+
+// 건 기록(사라진 건의 기록도 남음)
+model recon_event {
+  id          BigInt   @id @default(autoincrement())
+  case_key    String
+  at          DateTime @default(now()) @db.Timestamptz(6)
+  kind        String
+  operator_id String?
+  detail      Json     @default("{}")
+
+  @@index([case_key, at])
   @@schema("public")
 }

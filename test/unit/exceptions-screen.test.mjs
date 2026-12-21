@@ -11,6 +11,25 @@ import { COPY } from "../../app/copy"
 
 const ROOT = join(import.meta.dirname, "../..")
 
+/**
+ * 화면이 아직 없는 순서의 줄(디자인 게이트를 지나기 전 — 뒤 순서 13-E에서 copy 키를 넣고 이 표에서 뺌).
+ * 그 키가 copy에 생기면 빨강이다(⑤ 미룬 줄은 키가 없을 때만 — 키를 넣고도 검사를 미루지 않게)
+ * @type {Record<string, string>}
+ */
+export const PENDING = {
+  F15: "뒤 순서 13-E",
+  F16: "뒤 순서 13-E",
+  F17: "뒤 순서 13-E",
+  F18: "뒤 순서 13-E",
+  F19: "뒤 순서 13-E",
+  F20: "뒤 순서 13-E",
+  F21: "뒤 순서 13-E",
+  E53: "뒤 순서 13-E",
+  E54: "뒤 순서 13-E",
+  E55: "뒤 순서 13-E",
+  E57: "뒤 순서 13-E",
+}
+
 /** @type {Record<string, string[] | string>} */
 const SCREEN = {
   F01: ["screens.events.notes.auth_expired"],
@@ -121,6 +140,25 @@ const SCREEN = {
   E48: ["screens.agent.result.media_error", "screens.agent.result.unknown"],
   E49: "허용: 입력 칸 아래 까닭(E49의 화면 칸에 정한 문구 없음 — screens.agent.input.tooLong · tooMany)",
   E50: ["screens.agent.history.notFound"],
+  // 뒤 순서 13 — 입금 대조(문구는 app/copy.ts screens.recon · 화면은 13-E)
+  F15: ["screens.recon.status.missing"],
+  F16: ["screens.recon.status.amount_diff"],
+  F17: ["screens.recon.status.batch"],
+  F18: ["screens.recon.status.late"],
+  F19: ["screens.recon.status.duplicate"],
+  F20: ["screens.recon.status.missing"],
+  F21: [
+    "screens.recon.status.amount_diff",
+    "screens.recon.event.reopened_by_change",
+  ],
+  E51: "허용: 화면 없음(원본 · 건이 한 벌)",
+  E52: "허용: 화면 없음(다시 셈 잠금)",
+  E53: ["screens.recon.event.reopened_by_change"],
+  E54: ["screens.recon.viewerOnly"],
+  E55: ["screens.recon.already"],
+  E56: "허용: 창 안 오류 글(E56의 화면 칸에 정한 문구 없음)",
+  E57: ["screens.recon.notFound"],
+  E58: "허용: 칸 아래 오류 글(E58의 화면 칸에 정한 문구 없음)",
 }
 
 /** 표 줄 → 칸들 */
@@ -171,8 +209,9 @@ const copyAt = (path) =>
  * @param {ReturnType<typeof parseRows>} rows
  * @param {Record<string, string[] | string>} map
  * @param {(path: string) => unknown} lookup
+ * @param {Record<string, string>} [pending] 화면이 아직 없는 줄(키가 없어야 함)
  */
-export function check(rows, map, lookup) {
+export function check(rows, map, lookup, pending = {}) {
   /** @type {string[]} */
   const bad = []
   const ids = new Set(rows.map((r) => r.id))
@@ -188,6 +227,12 @@ export function check(rows, map, lookup) {
       if (!m.startsWith("허용: ")) bad.push(`${r.id}: 「허용: 까닭」 꼴 아님`)
       if (quotes.length)
         bad.push(`${r.id}: 허용 줄인데 화면 칸에 문구 ${quotes.join(" · ")}`)
+      continue
+    }
+    if (pending[r.id]) {
+      for (const p of m)
+        if (lookup(p) !== undefined)
+          bad.push(`${r.id}: ${p}가 생겼는데 미룬 줄(${pending[r.id]})로 남음`)
       continue
     }
     const texts = []
@@ -211,10 +256,10 @@ describe("예외 표의 화면 칸 ↔ 화면 문구(D-038)", () => {
   const md = readFileSync(join(ROOT, "docs/spec/exceptions.md"), "utf8")
   const rows = parseRows(md)
 
-  it("F01-F14 · E01-E50이 모두 있고 어긋남이 없다", () => {
-    expect(rows.filter((r) => r.id.startsWith("F")).length).toBe(14)
-    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(50)
-    expect(check(rows, SCREEN, copyAt)).toEqual([])
+  it("F01-F21 · E01-E58이 모두 있고 어긋남이 없다", () => {
+    expect(rows.filter((r) => r.id.startsWith("F")).length).toBe(21)
+    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(58)
+    expect(check(rows, SCREEN, copyAt, PENDING)).toEqual([])
   })
 
   it("위반 주입: 끊긴 줄 · 짝 없음 · 없는 문구 · 없는 키 · 허용 줄의 문구 · 표에 없는 ID를 잡는다", () => {
@@ -244,5 +289,23 @@ describe("예외 표의 화면 칸 ↔ 화면 문구(D-038)", () => {
       "E05: 허용 줄인데 화면 칸에 문구 약속한 글",
       "E99: 표에 없는 ID",
     ])
+  })
+
+  it("위반 주입: 미룬 줄은 키가 없을 때만 통과 · 키가 생기면 빨강", () => {
+    const sample = [
+      "| ID | 예외 | 화면 | 시험 |",
+      "| --- | --- | --- | --- |",
+      "| F01 | 가 | 「아직 없는 글」 | T-01 |",
+      "| F02 | 나 | 「생긴 글」 | T-02 |",
+    ].join("\n")
+    /** @type {Record<string, unknown>} */
+    const fake = { made: "생긴 글" }
+    const bad = check(
+      parseRows(sample),
+      { F01: ["later"], F02: ["made"] },
+      (p) => fake[p],
+      { F01: "뒤 순서 13-E", F02: "뒤 순서 13-E" },
+    )
+    expect(bad).toEqual(["F02: made가 생겼는데 미룬 줄(뒤 순서 13-E)로 남음"])
   })
 })

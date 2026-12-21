@@ -22,6 +22,21 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   "T-70": ["db/runs"],
   // 뒤 순서 12(승인형 에이전트 · AI 질문) — T-51 · T-80 – T-86 · T-88 · T-89는 test/db/agent · agent-approve · unit/agent ·
   // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
+  // 뒤 순서 13(입금 대조) — 시험은 13-F에서 만듦(문자열 = 아직 만들지 않은 순서)
+  ...Object.fromEntries(
+    [
+      "T-90",
+      "T-91",
+      "T-92",
+      "T-93",
+      "T-94",
+      "T-95",
+      "T-96",
+      "T-97",
+      "T-98",
+      "T-99",
+    ].map((t) => [t, "뒤 순서 13"]),
+  ),
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */

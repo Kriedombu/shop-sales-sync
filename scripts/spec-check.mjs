@@ -11,14 +11,16 @@
 //      예외 문서가 쓰는 시험은 모두 추적표에 있다. 추적표의 요구마다 시험이 하나 이상이다
 //   4. 액션플랜 3장 4번의 사고 12가지가 예외 문서에 한 줄씩 있다
 //   5. 문서 어디에 나오는 예외 ID(F · E)든 예외 문서에 그 줄이 있다
-//   6. api.md 「한눈에」 · 「사고 손잡이」 표와 몇몇 숫자가 모의 서버의 정한 값(lib/mock/sources.mjs)과 같다
+//   6. api.md 「한눈에」 · 「은행 · 정산서」 · 「사고 손잡이」 표와 몇몇 숫자가 모의 서버의 정한 값(lib/mock/sources.mjs)과 같다
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   FAULT_TTL_SEC,
+  ALL_SOURCES,
   MOCK_FAULTS,
   MOCK_SOURCES,
+  RECON_SOURCES,
   RETRY_AFTER,
   SLOW_MS,
 } from "../lib/mock/sources.mjs"
@@ -191,12 +193,12 @@ function subsection(/** @type {string} */ md, /** @type {string} */ title) {
 /**
  * 6. 모의 서버 계약 ↔ 정한 값
  * @param {string} api api.md 내용
- * @param {{ sources?: typeof MOCK_SOURCES, faults?: typeof MOCK_FAULTS }} [given] 시험에서 바꿔 넣음
+ * @param {{ sources?: typeof MOCK_SOURCES, recon?: typeof RECON_SOURCES, faults?: typeof MOCK_FAULTS }} [given] 시험에서 바꿔 넣음
  * @returns {string[]}
  */
 export function checkMock(
   api,
-  { sources = MOCK_SOURCES, faults = MOCK_FAULTS } = {},
+  { sources = MOCK_SOURCES, recon = RECON_SOURCES, faults = MOCK_FAULTS } = {},
 ) {
   /** @type {string[]} */
   const problems = []
@@ -259,6 +261,48 @@ export function checkMock(
   if (m && !api.includes(`${m.maxRangeDays}일을 넘으면`))
     problems.push(`api.md: ${m.code} 기간 상한이 ${m.maxRangeDays}일이 아님`)
 
+  // 은행 · 정산서(뒤 순서 13): 곳마다 한 줄 — 이름 · 종류 · 쪽 크기
+  const reconSec = subsection(api, "은행 · 정산서(뒤 순서 13)")
+  if (reconSec === null)
+    problems.push("api.md: 「### 은행 · 정산서(뒤 순서 13)」 절이 없음")
+  else {
+    const byRecon = new Map(
+      rows(reconSec, /`(bank|settle)-[a-z]`/).map((c) => [
+        /** @type {RegExpExecArray} */ (
+          /`((?:bank|settle)-[a-z])`/.exec(c[0])
+        )[1],
+        c,
+      ]),
+    )
+    for (const code of byRecon.keys())
+      if (!recon.some((s) => s.code === code))
+        problems.push(`api.md 은행 · 정산서: ${code}는 모의 서버에 없음`)
+    for (const s of recon) {
+      const c = byRecon.get(s.code)
+      const at = `api.md 은행 · 정산서 ${s.code}`
+      if (!c) {
+        problems.push(`${at}: 줄이 없음`)
+        continue
+      }
+      if (!c[0].includes(s.display_name))
+        problems.push(`${at}: 이름이 「${s.display_name}」가 아님`)
+      if (c[1] !== (s.kind === "bank" ? "은행" : "정산서"))
+        problems.push(`${at}: 종류가 ${s.kind}와 다름`)
+      const sizes = [...(c[3] ?? "").matchAll(/\((\d+)\)/g)].map((m) =>
+        Number(m[1]),
+      )
+      if (sizes.join() !== String(s.pageSize))
+        problems.push(
+          `${at}: 쪽 크기 ${sizes.join() || "없음"} ≠ ${s.pageSize}`,
+        )
+      if (
+        s.feeRate !== undefined &&
+        !(c[4] ?? "").includes(`${+(s.feeRate * 100).toFixed(1)}%`)
+      )
+        problems.push(`${at}: 수수료율이 ${s.feeRate * 100}%가 아님`)
+    }
+  }
+
   // 사고 손잡이: 사고마다 한 줄
   const ALL = sources.map((s) => s.letter)
   const fRows = new Map(
@@ -276,7 +320,12 @@ export function checkMock(
     }
     if (c[1] !== `\`${f.code}\``)
       problems.push(`${at}: 코드가 ${f.code}가 아님`)
-    const where = c[2] === "모두" ? ALL : (c[2] ?? "").split(" · ")
+    // 은행 · 정산서 사고는 「은행 K」 · 「정산서 P · C · O · L」 꼴(정산서 글자는 판매 곳과 같음 — 종류로 가름)
+    const prefix = f.kind ? (f.kind === "bank" ? "은행 " : "정산서 ") : ""
+    if (prefix && !(c[2] ?? "").startsWith(prefix))
+      problems.push(`${at}: 곳이 「${prefix.trim()}」로 시작하지 않음`)
+    const where =
+      c[2] === "모두" ? ALL : (c[2] ?? "").slice(prefix.length).split(" · ")
     if ([...where].sort().join() !== [...f.sources].sort().join())
       problems.push(`${at}: 곳 ${where.join("·")} ≠ ${f.sources.join("·")}`)
     const n = f.count(null)
@@ -309,11 +358,11 @@ export function checkMock(
 
 /**
  * 7. 앱의 사고 스위치 표(lib/faults/catalog.mjs — 앱은 lib/mock을 가져오지 않음 · M15) ↔ 모의 서버의 정한 값
- * @param {{ sources?: typeof MOCK_SOURCES, faults?: typeof MOCK_FAULTS, appSources?: readonly { code: string, letter: string, name: string }[], appFaults?: readonly { id: string, code: string, name: string, sources: readonly string[] }[], ttlMin?: number }} [given] 시험에서 바꿔 넣음
+ * @param {{ sources?: typeof ALL_SOURCES, faults?: typeof MOCK_FAULTS, appSources?: readonly { code: string, letter: string, name: string, kind: string }[], appFaults?: readonly { id: string, code: string, name: string, sources: readonly string[], kind?: string }[], ttlMin?: number }} [given] 시험에서 바꿔 넣음
  * @returns {string[]}
  */
 export function checkFaultCatalog({
-  sources = MOCK_SOURCES,
+  sources = ALL_SOURCES,
   faults = MOCK_FAULTS,
   appSources = FAULT_SOURCES,
   appFaults = FAULT_CATALOG,
@@ -325,8 +374,14 @@ export function checkFaultCatalog({
   for (const s of sources) {
     const a = appSources.find((x) => x.code === s.code)
     if (!a) problems.push(`${at}: 곳 ${s.code}가 없음`)
-    else if (a.letter !== s.letter || a.name !== s.display_name)
-      problems.push(`${at}: 곳 ${s.code}의 글자 · 이름이 모의 서버와 다름`)
+    else if (
+      a.letter !== s.letter ||
+      a.name !== s.display_name ||
+      a.kind !== s.kind
+    )
+      problems.push(
+        `${at}: 곳 ${s.code}의 글자 · 이름 · 종류가 모의 서버와 다름`,
+      )
   }
   for (const a of appSources)
     if (!sources.some((s) => s.code === a.code))
@@ -342,6 +397,10 @@ export function checkFaultCatalog({
     if ([...a.sources].sort().join() !== [...f.sources].sort().join())
       problems.push(
         `${at} ${f.id}: 곳 ${a.sources.join("·")} ≠ ${f.sources.join("·")}`,
+      )
+    if ((a.kind ?? null) !== (f.kind ?? null))
+      problems.push(
+        `${at} ${f.id}: 곳 종류가 ${f.kind ?? "판매 · 광고"}가 아님`,
       )
   }
   for (const a of appFaults)
