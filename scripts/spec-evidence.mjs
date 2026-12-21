@@ -21,8 +21,7 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   // 실행 상세의 단계(기다림 · 인증 · 가져오기 · 끝)와 사건 줄
   "T-70": ["db/runs"],
   // 뒤 순서 12(승인형 에이전트 · AI 질문) — T-51 · T-80 – T-86 · T-88 · T-89는 test/db/agent · agent-approve · unit/agent ·
-  // e2e/agent(12-E · 12-F). 남은 것: 실제 모드 사람 확인(T-87 — 12-G · 키는 레포 밖 비밀 파일)
-  "T-87": "뒤 순서 12",
+  // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
