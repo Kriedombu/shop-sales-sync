@@ -11,6 +11,7 @@ import {
   recheckProposal,
   rejectProposal,
 } from "../../lib/agent/proposals"
+import { historyQueryOf, listHistory } from "../../lib/agent/history"
 import { readRun, startRun } from "../../lib/agent/runs"
 import { runTool } from "../../lib/agent/tools"
 import { kstToday } from "../../lib/sales/query"
@@ -658,5 +659,110 @@ describe("T-85 · E44 · E50 같은 캠페인 대기 제안 · 질문 속 지시
       [runId],
     )
     expect(n[0].n).toBe(0)
+  })
+})
+
+describe("SC-2.4 · SC-10 화면이 읽는 것(12-E) — 대기 제안 다시 보임 · 기록 목록 거르기", () => {
+  it("같은 캠페인에 대기 제안이 있으면 새 실행의 읽기에도 그 제안이 보임(새로 만들지 않음)", async () => {
+    const pending = await propose()
+    const runId = await newRun("광고비가 급증한 캠페인이 있나요?")
+    await runAgent(db, runId, { model: mockModel(TODAY), http, today: TODAY })
+    const v = await readRun(db, runId)
+    if (!v.ok) throw new Error("못 읽음")
+    const again = v.data.proposals.find((p) => p.id === pending.proposalId)
+    expect(again).toMatchObject({ status: "pending", campaign: CAMPAIGN })
+    expect(again?.runId).not.toBe(runId)
+    const made = await q(
+      URL_A,
+      "SELECT count(*)::int AS n FROM agent_proposal WHERE run_id = $1::uuid AND campaign_id = $2",
+      [runId, CAMPAIGN],
+    )
+    expect(made[0].n).toBe(0)
+  })
+
+  it("거르기(상태 · 물은 사람 · 기간) 수 = 직접 쓴 SQL · 결과 모름 수 · 새것이 위 · 쪽 넘김", async () => {
+    // 결과 모름 하나를 만든다(답이 없는 매체 — 위 T-84와 같은 꼴)
+    const p = await propose()
+    const unknown = await approveProposal(
+      admin,
+      "history-unknown",
+      { proposalId: p.proposalId },
+      dead,
+    )
+    expect(unknown).toMatchObject({ ok: true, data: { status: "unknown" } })
+    const sql = async (/** @type {string} */ where) =>
+      (
+        await q(
+          URL_A,
+          `SELECT count(*)::int AS n FROM agent_run r
+           WHERE r.started_at >= clock_timestamp() - interval '7 days' AND ${where}`,
+        )
+      )[0].n
+    const has = (/** @type {string} */ s) =>
+      `EXISTS (SELECT 1 FROM agent_proposal p WHERE p.run_id = r.id AND p.status IN (${s}))`
+    const base = { days: /** @type {7} */ (7), asker: null, page: 1, run: null }
+    /** @type {[import("../../lib/agent/history").HistoryStatus, string][]} */
+    const cases = [
+      ["all", "TRUE"],
+      ["pending", has("'pending'")],
+      ["executed", has("'executed'")],
+      ["failed", has("'failed', 'approved'")],
+      ["rejected", has("'rejected', 'expired'")],
+      [
+        "none",
+        "NOT EXISTS (SELECT 1 FROM agent_proposal p WHERE p.run_id = r.id)",
+      ],
+    ]
+    for (const [status, where] of cases) {
+      const h = await listHistory(db, { ...base, status })
+      expect([status, h.total]).toEqual([status, await sql(where)])
+    }
+    const all = await listHistory(db, { ...base, status: "all" })
+    expect(all.total).toBeGreaterThan(0)
+    const at = all.rows.map((r) => r.startedAt)
+    expect([...at].sort().reverse()).toEqual(at)
+    const [{ n: approved }] = await q(
+      URL_A,
+      "SELECT count(*)::int AS n FROM agent_proposal WHERE status = 'approved'",
+    )
+    expect(all.unknown.count).toBe(approved)
+    expect(all.unknown.runId).not.toBeNull()
+    const mine = await listHistory(db, {
+      ...base,
+      status: "all",
+      asker: "demo-a",
+    })
+    expect(mine.total).toBe(await sql("r.operator_id = 'demo-a'"))
+    expect(all.askers.map((a) => a.id)).toContain("demo-a")
+    const far = await listHistory(db, { ...base, status: "all", page: 1000 })
+    expect(far).toMatchObject({ rows: [], total: all.total })
+  })
+
+  it("주소 쿼리 → 거르기(모르는 값은 기본)", () => {
+    expect(historyQueryOf({})).toEqual({
+      status: "all",
+      days: 7,
+      asker: null,
+      page: 1,
+      run: null,
+    })
+    expect(
+      historyQueryOf({
+        status: "executed",
+        days: "30",
+        page: "3",
+        asker: "demo-a",
+        run: "x",
+      }),
+    ).toEqual({
+      status: "executed",
+      days: 30,
+      asker: "demo-a",
+      page: 3,
+      run: "x",
+    })
+    expect(
+      historyQueryOf({ status: "drop", days: "31", page: "-1" }),
+    ).toMatchObject({ status: "all", days: 7, page: 1 })
   })
 })

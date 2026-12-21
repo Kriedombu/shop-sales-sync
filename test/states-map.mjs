@@ -19,20 +19,7 @@ const NOT_ADMIN = "관리자만 할 수 있습니다"
  * 칸을 STATE_MAP에 넣고 여기서 뺀다(뒤 순서 12-E). 화면 없이 명세만 먼저 쓰는 차례(12-A)의 칸이 대조에서 새지 않게
  * @type {Record<string, { until: string, why: string }>}
  */
-export const STATE_PLANNED = {
-  "SC-2.1": {
-    until: "app/(app)/agent/drawer.tsx",
-    why: "뒤 순서 12-E — AI 질문 서랍",
-  },
-  "SC-2.4": {
-    until: "app/(app)/agent/proposal-card.tsx",
-    why: "뒤 순서 12-E — 제안 카드 · 승인 확인",
-  },
-  "SC-10": {
-    until: "app/(app)/agent/page.tsx",
-    why: "뒤 순서 12-E — 에이전트 기록",
-  },
-}
+export const STATE_PLANNED = {}
 
 /** @type {Record<string, Cell>} */
 export const STATE_MAP = {
@@ -102,6 +89,280 @@ export const STATE_MAP = {
       { url: "/sales", texts: ["잠정"] },
       { url: "/sales?state=running", texts: ["수집 중", "작업 2개 도는 중"] },
     ],
+  },
+
+  // ── SC-2.1 AI 질문 서랍 · SC-2.4 제안 카드 · SC-2.5 승인 확인 · SC-10 에이전트 기록(뒤 순서 12-E — 견본 app/layout-preview/agent/samples.ts)
+  "SC-2.1 기본": {
+    previews: [
+      {
+        url: "/sales?ask=base",
+        texts: [
+          "지난 7일 매출과 광고비는?",
+          "8,412,300,000원",
+          "쓴 지표 · 기간 · 조건",
+          "보내기",
+        ],
+        aria: ["근거 표"],
+      },
+    ],
+  },
+  "SC-2.1 로딩": {
+    previews: [
+      { url: "/sales?ask=loading", texts: ["급증을 찾는 중"], busy: true },
+    ],
+  },
+  "SC-2.1 빈": {
+    previews: [
+      {
+        url: "/sales?ask=empty",
+        texts: [
+          "어제 매출은?",
+          "지난 7일 광고비는?",
+          "광고비가 급증한 캠페인이 있나요?",
+        ],
+      },
+    ],
+  },
+  "SC-2.1 오류": {
+    previews: [
+      {
+        url: "/sales?ask=error",
+        texts: [
+          "AI를 부르지 못했습니다(AI 서비스에 닿지 못했습니다)",
+          "다시 묻기",
+        ],
+      },
+    ],
+  },
+  "SC-2.1 거절": {
+    previews: [
+      {
+        url: "/sales?ask=rejected",
+        texts: ["1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으세요."],
+      },
+    ],
+  },
+  "SC-2.1 성공 + 경고": {
+    previews: [{ url: "/sales?ask=warn", texts: ["근거에서 찾지 못한 숫자"] }],
+  },
+  "SC-2.1 권한 없음": {
+    previews: [
+      {
+        url: "/sales?state=forbidden&ask=base",
+        texts: ["8,412,300,000원", "보내기"],
+      },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-2.1 데모 상태": {
+    previews: [
+      {
+        url: "/sales?ask=base",
+        texts: ["모의 응답 — 실제 AI를 부르지 않습니다"],
+      },
+      { url: "/sales?ask=live", texts: ["실제 AI — 답마다 비용이 듭니다"] },
+    ],
+    real: ["test/e2e/agent.test.mjs › T-86"],
+  },
+  "SC-2.1 많음": {
+    previews: [
+      {
+        url: "/sales?ask=many",
+        texts: [
+          "한 대화는 20번까지 물을 수 있습니다. 「새 대화」를 눌러 이어 물으세요",
+        ],
+      },
+    ],
+  },
+  "SC-2.1 긴 문자열": {
+    previews: [
+      {
+        url: "/sales?ask=longq",
+        texts: ["해외 직구 전용관을 빼고 매체 G · M을 함께 봐 줘", "근거"],
+        aria: ["근거 표"],
+      },
+    ],
+  },
+  "SC-2.4 기본": {
+    previews: [
+      {
+        url: "/sales?ask=proposal",
+        texts: [
+          "겨울 시즌 검색",
+          "일 예산을 30만 원에서 18만 원으로 줄이자고 제안합니다.",
+          "지금 예산",
+          "제안 예산",
+          "앞 7일 평균",
+          "승인",
+          "거절",
+        ],
+      },
+    ],
+  },
+  "SC-2.4 로딩": {
+    previews: [
+      {
+        url: "/sales?ask=proposal&dialog=pending",
+        texts: ["예산을 바꿀까요?", "매체에 예산 바꾸기를 요청했습니다"],
+        busy: true,
+      },
+    ],
+  },
+  "SC-2.4 빈": {
+    previews: [
+      {
+        url: "/sales?ask=nospike",
+        texts: [
+          "기준(앞 7일 평균의 2.5배 · 1만 원 이상)을 넘은 캠페인이 없습니다",
+        ],
+      },
+    ],
+  },
+  "SC-2.4 오류": {
+    previews: [
+      {
+        url: "/sales?ask=failed",
+        texts: [
+          "매체가 예산을 바꾸지 못했습니다",
+          "제안 뒤 예산이 바뀌어 실행하지 않았습니다",
+          "결과 확인",
+        ],
+      },
+      {
+        url: "/sales?ask=proposal&dialog=error",
+        texts: ["매체가 예산을 바꾸지 못했습니다", "매체 예산은 그대로입니다."],
+      },
+    ],
+  },
+  "SC-2.4 거절": {
+    previews: [
+      {
+        url: "/sales?ask=proposal&dialog=already",
+        texts: ["이미 처리된 제안입니다"],
+      },
+    ],
+  },
+  "SC-2.4 성공": {
+    previews: [
+      {
+        url: "/sales?ask=done",
+        texts: [
+          "승인했습니다. 매체 예산을 18만 원으로 바꿨습니다",
+          "거절했습니다",
+        ],
+      },
+    ],
+  },
+  "SC-2.4 권한 없음": {
+    previews: [
+      { url: "/sales?state=forbidden&ask=proposal", texts: [NOT_ADMIN] },
+    ],
+    real: [
+      "test/e2e/auth.test.mjs › 허용 목록(VIEWER_ACTIONS) 밖은 모두 FORBIDDEN",
+    ],
+  },
+  "SC-2.4 많음": {
+    previews: [
+      {
+        url: "/sales?ask=three",
+        texts: ["겨울 시즌 검색", "재방문 유도", "브랜드 키워드"],
+      },
+    ],
+  },
+  "SC-2.4 긴 문자열": {
+    previews: [
+      {
+        url: "/sales?ask=long",
+        texts: ["브랜드 A1 겨울 시즌 한정 협업 라인"],
+      },
+    ],
+  },
+  "SC-10 기본": {
+    previews: [
+      {
+        url: "/agent",
+        texts: ["이번 주 광고비가 늘어난 곳은?", "결정한 사람", "실행 결과"],
+        aria: ["에이전트 기록"],
+      },
+      {
+        url: "/agent?run=executed",
+        texts: ["단계", "급증 찾기", "매체 요청 ID", "ad-g-7f3c2a91"],
+      },
+    ],
+    real: ["test/e2e/agent.test.mjs › T-88"],
+  },
+  "SC-10 로딩": {
+    previews: [
+      { url: "/agent?state=loading", texts: ["에이전트 기록"], busy: true },
+    ],
+  },
+  "SC-10 빈": {
+    previews: [
+      {
+        url: "/agent?state=empty",
+        texts: ["아직 AI에게 물은 적이 없습니다", "통합 매출로"],
+      },
+      {
+        url: "/agent?run=empty",
+        texts: ["기준을 넘은 캠페인이 없어 제안 · 결정 · 실행 단계가 없습니다"],
+      },
+    ],
+  },
+  "SC-10 오류": {
+    previews: [
+      {
+        url: "/agent?state=error",
+        texts: ["불러오지 못했습니다", "다시 시도"],
+      },
+      { url: "/agent?run=error", texts: ["기록을 불러오지 못했습니다"] },
+    ],
+  },
+  "SC-10 거절": {
+    previews: [
+      { url: "/agent?run=missing", texts: ["기록을 찾을 수 없습니다"] },
+    ],
+    real: ["test/e2e/agent.test.mjs › T-88"],
+  },
+  "SC-10 성공 + 경고": {
+    previews: [
+      {
+        url: "/agent",
+        texts: ["결과를 모르는 실행 1건이 있습니다", "그 실행 보기"],
+      },
+      { url: "/agent?run=unknown", texts: ["결과 확인"] },
+    ],
+  },
+  "SC-10 권한 없음": {
+    previews: [
+      { url: "/agent?state=forbidden", texts: ["조회자로 보고 있습니다"] },
+      { url: "/agent?state=forbidden&run=unknown", texts: [NOT_ADMIN] },
+    ],
+  },
+  "SC-10 데모 상태": {
+    previews: [
+      { url: "/agent", texts: ["모의", "실제"] },
+      {
+        url: "/agent?run=live",
+        texts: ["실제 AI", "입력 18,234 · 출력 412 토큰"],
+      },
+    ],
+  },
+  "SC-10 긴 문자열": {
+    previews: [
+      {
+        url: "/agent?state=long",
+        texts: ["해외 직구 전용관을 빼고 매체 G · M을 함께 봐 줘"],
+      },
+      {
+        url: "/agent?state=long&run=long",
+        texts: ["브랜드 A1 겨울 시즌 한정 협업 라인"],
+      },
+    ],
+  },
+  "SC-10 많음": {
+    previews: [{ url: "/agent?state=many", texts: ["/ 137건"] }],
   },
 
   // ── SC-3 수집 로그 · SC-4 작업 상세

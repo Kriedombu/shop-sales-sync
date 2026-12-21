@@ -131,7 +131,7 @@ async function settle(db: PrismaClient, runId?: string) {
   const one = runId ? Prisma.sql`AND id = ${runId}::uuid` : Prisma.empty
   await db.$executeRaw`
     UPDATE agent_run SET status = 'failed', error_type = 'timeout', finished_at = clock_timestamp()
-    WHERE status = 'running' AND started_at < clock_timestamp() - make_interval(secs => ${STALE_SEC}) ${one}`
+    WHERE status = 'running' AND started_at < clock_timestamp() - make_interval(secs => ${STALE_SEC}::float8) ${one}`
   const oneP = runId ? Prisma.sql`AND run_id = ${runId}::uuid` : Prisma.empty
   await db.$executeRaw`
     UPDATE agent_proposal SET status = 'expired'
@@ -245,9 +245,13 @@ export async function readRun(
   >`
     SELECT seq, kind::text AS kind, tool, input, output, is_error, started_at, duration_ms
     FROM agent_step WHERE run_id = ${runId}::uuid ORDER BY seq`
+  // 이 실행이 만든 제안 + 같은 캠페인에 이미 대기 중이라 새로 만들지 않고 다시 보인 제안(도구 결과 existing — SC-2.4)
   const proposals = await proposalsWhere(
     db,
-    Prisma.sql`p.run_id = ${runId}::uuid`,
+    Prisma.sql`(p.run_id = ${runId}::uuid OR p.id IN (
+      SELECT (st.output->>'proposalId')::uuid FROM agent_step st
+      WHERE st.run_id = ${runId}::uuid AND st.tool = 'propose_budget_change' AND NOT st.is_error
+        AND st.output ? 'proposalId'))`,
   )
   return ok({
     id: r.id,

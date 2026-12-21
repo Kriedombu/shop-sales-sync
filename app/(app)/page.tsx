@@ -4,11 +4,14 @@
 import { Suspense } from "react"
 import type { Session } from "@/lib/auth/session-core"
 import { requireSession } from "@/lib/auth/guard"
+import { aiMode } from "@/lib/agent/model"
 import type { Params } from "@/lib/sales/query"
 import { loadingPeriodOf, loadSales } from "@/lib/sales/view"
 import { SalesLoading, SalesView } from "./sales-view"
 
 export const dynamic = "force-dynamic"
+// AI 질문(askAgent)이 이 경로에서 돈다 — after()의 에이전트 고리(한 번 60초)도 같은 함수 한도 안
+export const maxDuration = 300
 
 /** 주소 쿼리 → 글(같은 조건이면 같은 글 — Suspense 열쇠 · 돌아올 주소) */
 function searchOf(params: Params) {
@@ -20,7 +23,10 @@ function searchOf(params: Params) {
 }
 
 async function SalesBody({ s, params }: { s: Session; params: Params }) {
-  return <SalesView data={await loadSales(s, params)} />
+  // 모드는 서버 환경 변수로만 정한다 — 키는 넘기지 않는다(T-86)
+  return (
+    <SalesView data={await loadSales(s, params)} ask={{ mode: aiMode() }} />
+  )
 }
 
 export default async function SalesPage({

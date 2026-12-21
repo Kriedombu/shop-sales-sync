@@ -16,7 +16,6 @@ import {
   DataTable,
   DateRangePicker,
   DetailList,
-  Drawer,
   EmptyState,
   ErrorState,
   FilterBar,
@@ -26,7 +25,6 @@ import {
   Meter,
   OverviewPage,
   Panel,
-  Prose,
   SectionHead,
   SegmentedControl,
   Skeleton,
@@ -66,6 +64,7 @@ import type {
 } from "@/lib/sales/view"
 import type { TileId } from "@/lib/settings/rules"
 import { downloadChecked, exportHref, savePng } from "./export-actions"
+import { AgentDrawer, type AskSample } from "./agent/drawer"
 import { TilePicker } from "./tile-picker"
 
 const C = COPY.screens.sales
@@ -545,12 +544,19 @@ const withId = <V extends object>(xs: readonly V[], key: (x: V) => string) =>
 const show = <V,>(p: Part<V>, draw: (d: V) => ReactNode) =>
   p.ok ? draw(p.data) : <Retry />
 
-export function SalesView({ data }: { data: SalesViewData }) {
+export function SalesView({
+  data,
+  ask,
+}: {
+  data: SalesViewData
+  /** AI 질문 서랍(SC-2.1) — 모드는 서버 환경 변수로만(page.tsx aiMode) · 견본 쪽은 받은 대화를 연 채로 */
+  ask: { mode: "mock" | "live"; sample?: AskSample }
+}) {
   const router = useRouter()
   const q = data.query
   const today = data.today
   const [picking, setPicking] = useState(false)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState(ask.sample !== undefined)
   const [pngFailed, setPngFailed] = useState(false)
   const [fileFailed, setFileFailed] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
@@ -863,17 +869,13 @@ export function SalesView({ data }: { data: SalesViewData }) {
         onOpenChange={setPicking}
         returnFocus={opener}
       />
-      <Drawer
-        title={C.ask.title}
+      <AgentDrawer
         isOpen={asking}
         onOpenChange={setAsking}
-        placement="right"
-        size="panel"
-      >
-        <Prose>
-          <p>{C.ask.body}</p>
-        </Prose>
-      </Drawer>
+        mode={ask.mode}
+        role={data.role}
+        {...(ask.sample ? { sample: ask.sample } : {})}
+      />
     </>
   )
 

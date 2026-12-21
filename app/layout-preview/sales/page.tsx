@@ -2,12 +2,16 @@
 // 실제 화면(app/(app)/page.tsx)과 같은 부품(SalesView · SalesLoading)에 견본 데이터를 넣는다. 숫자는 지어낸 것(실제 수집 결과 아님)
 // 주소 /layout-preview/sales?state= 기본(없음 — 성공 + 경고 · 잠정 · 목표 진도) · empty · loading · error · forbidden · many · long · nocost
 // · running(데모 상태 「수집 중」 — 요약 칸) · stale(경고 띠 「마지막 성공이 24시간보다 오래됨」) — 상태 명세 대조 T-45(test/e2e/states.test.mjs)
+// AI 질문 서랍(SC-2.1 · SC-2.4 · SC-2.5 — 뒤 순서 12-E)은 &ask= empty · base · loading · error · rejected(너무 자주) · warn(근거 없는 숫자) ·
+// many(20번) · live(실제 모드 띠) · nospike · proposal · three · long · done(실행됨 · 거절) · failed(실패 · 결과 모름) — 확인 창은 &dialog= open · pending ·
+// error · already. 조회자는 state=forbidden과 함께. 견본 데이터는 ../agent/samples.ts
 // 거절(세션 만료)은 견본이 없다 — 실제 화면이 로그인으로 넘긴다(test/e2e). 성공은 「해당 없음」(보기만 하는 화면)
 import { dateText } from "kriedombu-ui"
 import { addDays, byLargest, parseSalesQuery } from "@/lib/sales/query"
 import { DEFAULT_TILES } from "@/lib/settings/rules"
 import { periodTextOf, type SalesViewData } from "@/lib/sales/view"
 import { SalesLoading, SalesView } from "@/app/(app)/sales-view"
+import { askSample } from "../agent/samples"
 
 const TODAY = "2026-12-19"
 const LONG_BRAND =
@@ -239,9 +243,9 @@ function sample(state: string | undefined): SalesViewData {
 export default async function SalesPreview({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string }>
+  searchParams: Promise<{ state?: string; ask?: string; dialog?: string }>
 }) {
-  const { state } = await searchParams
+  const { state, ask, dialog } = await searchParams
   if (state === "loading")
     return (
       <SalesLoading
@@ -251,5 +255,14 @@ export default async function SalesPreview({
         }}
       />
     )
-  return <SalesView data={sample(state)} />
+  const sampleAsk = askSample(ask, dialog)
+  return (
+    <SalesView
+      data={sample(state)}
+      ask={{
+        mode: ask === "live" ? "live" : "mock",
+        ...(sampleAsk ? { sample: sampleAsk } : {}),
+      }}
+    />
+  )
 }

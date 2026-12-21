@@ -154,9 +154,9 @@ WITH runs AS (
     coalesce(sum(j.deduped), 0)::int AS deduped, coalesce(sum(j.stale), 0)::int AS stale,
     coalesce(sum(j.attempts), 0)::int AS retries,
     count(*) FILTER (WHERE j.status = 'running' OR (j.status = 'queued' AND j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000})))::int AS active,
+      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000}::float8)))::int AS active,
     count(*) FILTER (WHERE j.status = 'queued' AND NOT (j.started_at IS NULL
-      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000})))::int AS later,
+      AND t.received_at > clock_timestamp() - make_interval(secs => ${IN_FLIGHT_MS / 1000}::float8)))::int AS later,
     count(*) FILTER (WHERE j.status = 'retry_wait')::int AS waiting,
     count(*) FILTER (WHERE j.status = 'done')::int AS done,
     count(*) FILTER (WHERE j.status = 'failed_final')::int AS failed,

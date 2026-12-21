@@ -187,8 +187,9 @@ describe("T-45 견본 — 명세 칸마다 그 상태", () => {
           (aria) => ({
             text: document.body.innerText,
             busy: Boolean(
+              // 줄 모양 자리 · 답을 만드는 중인 말(AI 질문 서랍) · 처리 중 단추(승인 확인 창 「실행하는 중」)
               document.querySelector(
-                '[data-slot="skeleton-group"][aria-busy="true"]',
+                '[data-slot="skeleton-group"][aria-busy="true"], [data-slot="conversation-message"][aria-busy="true"], button[data-pending]',
               ),
             ),
             aria: aria.filter(
