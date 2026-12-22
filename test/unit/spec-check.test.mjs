@@ -97,6 +97,24 @@ describe("문서 검사", () => {
     expect(p).toContain("exceptions.md: T-02가 추적표에 없음")
   })
 
+  it("세 자리 시험 ID(뒤 순서 14부터)도 같은 규칙: 목록에 없으면 · 추적표에 안 걸리면 걸림", () => {
+    const d = sample()
+    d["api.md"] += " T-107"
+    d["README.md"] = d["README.md"].replace(
+      "| T-02 | 둘 |",
+      "| T-02 | 둘 |\n| T-100 | 셋 |",
+    )
+    const p = checkSpec(d)
+    expect(p).toContain("api.md: T-107는 시험 목록에 없음")
+    expect(p.some((x) => x.includes("T-100"))).toBe(true)
+    d["README.md"] = d["README.md"].replace(
+      "| REQ-02 | 가 | T-02 |",
+      "| REQ-02 | 가 | T-02 T-100 |",
+    )
+    d["api.md"] = d["api.md"].replace(" T-107", "")
+    expect(checkSpec(d)).toEqual([])
+  })
+
   it("예외 문서에 없는 예외 ID를 가리키면 걸림", () => {
     const d = sample()
     d["data-model.md"] += " E30"

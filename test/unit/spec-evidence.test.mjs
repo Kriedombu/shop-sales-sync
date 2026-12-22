@@ -26,6 +26,13 @@ describe("요구사항-검증 추적표 증거 칸", () => {
       .filter((t) => !by.has(t) && !BY_HAND[t])
     expect(bare).toEqual([])
   })
+  it("「아직 만들지 않은 몫」으로 적은 시험 ID에 증거 시험 파일이 생기면 그 줄을 지움(낡은 「아직」을 남기지 않음)", () => {
+    const by = testsById()
+    const stale = Object.entries(BY_HAND)
+      .filter(([t, v]) => typeof v === "string" && by.has(t))
+      .map(([t]) => `${t} — ${[...(by.get(t) ?? [])].join(" · ")}`)
+    expect(stale).toEqual([])
+  })
   it("BY_HAND · 운영 칸이 가리키는 것이 있음", () => {
     for (const v of Object.values(BY_HAND))
       if (typeof v !== "string")
@@ -49,5 +56,21 @@ describe("요구사항-검증 추적표 증거 칸", () => {
       " 이름 T-05`, () => {})",
     ].join("\n")
     expect([...idsOfTest(src)].sort()).toEqual(["T-01", "T-03", "T-05"])
+  })
+
+  it("세 자리 시험 ID를 두 자리로 잘라 읽지 않음(뒤 순서 14부터)", () => {
+    // 견본 ID는 이어 붙여 만든다 — 이 파일 소스에 시험 이름 꼴로 나오면 증거로 셈
+    const [t10, t100, t101] = ["10", "100", "101"].map((n) => `T-${n}`)
+    expect([...idsOfTest(`it("${t100} · ${t10}", () => {})`)].sort()).toEqual([
+      t10,
+      t100,
+    ])
+    const doc = [
+      "## 요구사항-검증 추적표",
+      "| 요구 | 시나리오 | 시험 | 판정 | 증거 |",
+      `| REQ-50 | 가 | ${t100} ${t101} | 나 | 다 |`,
+      "## 다음",
+    ].join("\n")
+    expect(traceRows(doc)[0].tests).toEqual([t100, t101])
   })
 })

@@ -307,3 +307,58 @@ RETURNING j.id, j.lease_no, j.cursor;
 - **비교 증감**: 비율 칸(광고 대비 매출 · 손익분기 · 매체 보고)은 화면에 보인 소수 둘째 자리 값끼리 견줍니다
 - **「○○까지 반영됨」의 곳마다 꼴**: P · O · M · G는 `watermark.last_window_to`(날짜 · 끝 포함), C는 `last_window_to`(UTC 시각 · 끝 뺌 → 그 앞 1ms의 한국 날짜), L은 `last_success_at`의 한국 날짜. 그날이 오늘 이후면 어제. 브랜드가 여럿이면 가장 이른 날, 받은 적 없는 계정이 있으면 「아직 없음」
 - **채널 · 매체 상태**: 그 곳 계정의 **가장 최근 작업**(만든 시각이 늦은 것) 상태로 — 끝내 실패면 「끝내 실패」 · 재시도 대기면 「재시도 대기」 · 대기 · 도는 중이면 「수집 중」 · 아니면 정상. 지난 작업을 모두 세지 않는다(한 번 실패한 곳이 뒤에 성공해도 「끝내 실패」로 남던 결함 R-027)
+
+## 운영 지표(뒤 순서 14)
+
+운영 지표 쪽(SC-12 · REQ-50 · 결정 D-049)의 숫자는 새 표 없이 `collect_job` · `trigger_log` · `source_account` · `source`에서 직접 쓴 SQL로 읽습니다(`lib/data/metrics.ts`). 화면 숫자 = 시험이 따로 쓴 SQL(T-100).
+
+| 숫자                   | 정의                                                                                                                                                                                                                                                                                                                                                                                | 없을 때                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 셈에 드는 작업         | `status IN ('done', 'failed_final')` · `kind <> 'file'`(파일 · 손 입력은 수집이 아님) · 곳이 API(`source.transport = 'api'`) · 그 작업을 넣은 실행을 받은 시각의 한국 날짜(`(coalesce(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul')::date` — 실행이 없는 작업은 만든 시각)가 기간 안. 취소(`cancelled`)와 아직 끝나지 않은 작업(`queued` · `running` · `retry_wait`)은 뺌 | —                        |
+| 작업 수 N              | 셈에 드는 작업 수                                                                                                                                                                                                                                                                                                                                                                   | 0 → 칸 「–」             |
+| 실패 n · 실패율        | `failed_final` 수 · n ÷ N × 100(소수 첫째 자리 · 0.5는 0에서 먼 쪽)                                                                                                                                                                                                                                                                                                                 | N = 0이면 「–」          |
+| 처리 건수              | 셈에 드는 작업의 `fetched` 합(받은 건수 — 새로 넣은 · 중복 · 옛 판 모두)                                                                                                                                                                                                                                                                                                            | 0                        |
+| 걸린 시간              | 작업마다 `finished_at − started_at`(처음 가져간 때부터 끝까지 — 그 사이 재시도 대기 · 다음 실행 대기 포함 · 처음 가져가기 전 기다림은 뺌). `started_at`이 없는 작업(가져가기 전에 끝내 실패)은 걸린 시간 셈에서만 뺌                                                                                                                                                                | 값이 하나도 없으면 「–」 |
+| 중앙값 · 95번째 백분위 | `percentile_cont(0.5)` · `percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM finished_at − started_at))` — 사이 값을 이어 붙인 백분위(연속) · 초 단위 소수 첫째 자리                                                                                                                                                                                                   | 「–」                    |
+| 날별                   | 위 셈을 실행 받은 한국 날짜로 묶음 · 기간의 모든 날을 줄로(작업 없는 날은 0 · 걸린 시간은 빈 값)                                                                                                                                                                                                                                                                                    | —                        |
+| 곳별                   | 위 셈을 `source_account.source_code`로 묶음(브랜드 둘을 합침) · API 곳 모두를 줄로(작업 없는 곳은 0 · 「–」) · 마지막 상태 = 그 곳 계정들의 가장 최근 작업(만든 시각 — 기간과 상관없음) 상태 · 마지막 실행 시각 = 그 작업을 넣은 실행을 받은 시각                                                                                                                                   | —                        |
+| 끝나지 않은 작업 수    | 기간 안 실행의 `queued` · `running` · `retry_wait` 작업 수(셈에서 뺀 것 — 경고 글)                                                                                                                                                                                                                                                                                                  | 0이면 글 없음            |
+
+```sql
+-- $1 시작 · $2 끝(한국 날짜 · 끝 포함) — 곳별 한 줄 + 합계(ROLLUP)
+SELECT a.source_code,
+  count(*) AS jobs,
+  count(*) FILTER (WHERE j.status = 'failed_final') AS failed,
+  coalesce(sum(j.fetched), 0) AS fetched,
+  percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM j.finished_at - j.started_at)) AS p50_sec,
+  percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM j.finished_at - j.started_at)) AS p95_sec
+FROM collect_job j
+JOIN source_account a ON a.id = j.account_id
+JOIN source s ON s.code = a.source_code AND s.transport = 'api'
+LEFT JOIN trigger_log t ON t.id = j.trigger_id
+WHERE j.status IN ('done', 'failed_final') AND j.kind <> 'file'
+  AND (coalesce(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1 AND $2
+GROUP BY ROLLUP (a.source_code)
+```
+
+- `percentile_cont`는 `ORDER BY` 값이 NULL인 줄(`started_at` 없음)을 무시합니다 — 실패율에는 들고 걸린 시간에는 들지 않습니다
+- 인덱스: 지금은 더하지 않습니다(작업은 하루 수십 개 · 90일이어도 수천 줄). 지표 SQL을 순서 10 실행 계획 목록(`test/sql-catalog.mjs`)에 넣어 계획을 README에 싣고, 줄이 늘어 순차 읽기가 문제가 되면 그때 `collect_job (trigger_id)`부터 봅니다
+
+## 성능 측정 DB(뒤 순서 14)
+
+성능 기록(REQ-51 · 결정 D-049)은 앱 DB가 아니라 **측정 전용 로컬 DB**에서 잽니다 — 운영 · 시험 데이터와 섞이지 않고, 같은 씨앗이면 같은 데이터가 다시 만들어집니다.
+
+- 자리: 로컬 Docker PostgreSQL(시험 DB와 같은 서버) 안의 DB `sss_perf` — 앱 마이그레이션을 그대로 적용(고객사 한 곳 꼴). 사람 실행기 `pnpm perf`가 만들고 지우지 않음(다시 돌리면 씨앗이 같을 때 건너뜀)
+- 계정: 판매 곳 넷(P · C · O · L) × 브랜드 둘 = 8 · 광고 곳 둘(G · M) × 브랜드 둘 = 4
+- 판매 원본: **300,000건**(`raw_record` 한 줄 = 그 곳이 주는 판매 한 건 — P 주문 · C · L 판매 줄 · O 정산 줄. 원문의 「주문 30만 건」을 이 단위로 셈 · `current_version`은 외부 ID마다 판 하나) · 기간 90일(측정 날짜에서 고정 — 생성일을 씨앗과 함께 적음)
+- 분포(씨앗 고정 · 판정은 T-104): 곳 비중(P 40% · C 25% · O 20% · L 15%) · 브랜드 비중(60 : 40) · 날마다 요일 변동(토 · 일 +30%) · 월초 사흘 +20% · 상품 200개 인기 치우침(지프 꼴 s = 1.1) · 주문당 상품 줄 1 – 3개 · 취소 5%(0원 줄 · `status = 'cancelled'`) · 금액은 곳의 원본 꼴 그대로(부가세 · 단위 바꾸기를 같은 정규화가 함)
+- 광고 원본: 날마다 캠페인 줄(G 6 · M 4 캠페인 × 브랜드 둘)
+- 집계: 앱의 다시 계산(`daily_total` · `daily_group_total` — 페이지 트랜잭션 7단계와 같은 함수)으로 만들고, 견줌 SQL(T-44)이 0줄이어야 측정을 시작함
+- 잴 꼴 셋(같은 DB · 같은 데이터 · 같은 예열 · 같은 반복 — 한 꼴을 다 잰 뒤 다음 꼴):
+  - ⓐ **원본 바로 합 · 인덱스 없음** — `current_version` ⋈ `raw_record`(상품 줄은 `raw_record.body`)에서 그 화면 숫자를 바로 셈 · 측정 DB에서 `current_version (account_id, business_day)` 인덱스를 지운 상태
+  - ⓑ **원본 바로 합 · 인덱스 있음** — ⓐ와 같은 SQL · 그 인덱스를 되살림(+ 실행 계획을 보고 더한 인덱스가 있으면 README에 적음)
+  - ⓒ **지금 코드** — 앱의 읽기 함수가 쓰는 SQL 그대로(집계 표 `daily_total` · `daily_group_total` + 그 기본 키)
+- 경우: 순서 10 `test/sql-catalog.mjs`의 SC-2 경우 가운데 집계 표를 읽는 것 모두(데이터 있음 · 거르기 목록 · 수집 상태처럼 집계 표를 읽지 않는 것은 뺌 — 14-E에서 목록을 코드로 고정) × 기간 7 · 30 · 90일 · 브랜드 전체
+- 맞음 확인: ⓐ ⓑ의 결과 숫자 = ⓒ(앱 읽기 함수) 결과 — 다르면 그 경우의 측정은 무효(실행기 실패 · T-105)
+- 재는 법: 경우 × 꼴 × 기간마다 첫 회(측정 시작 직후 한 번 — 그 경우를 처음 부른 때 · OS 캐시는 비우지 않음 — 한계로 적음) → 예열 5번 버림 → 30번 잼(앱과 같은 Prisma 연결 · 쿼리 하나의 왕복 시간 `performance.now()`) → p50 · p95(가장 가까운 순위 — 30개 중 15번째 · 29번째) · 최소 · 최대 · 실행 계획 `EXPLAIN (ANALYZE, BUFFERS)` 한 번
+- 남기는 곳: 결과 파일 `.test-tmp/perf.txt`(판정이 맨 위) · README 절 「성능 기록 — 주문 30만 건」(실행기가 다시 씀 — 실행 환경 · 건수와 분포 · 쿼리 · 인덱스 · 예열 · 반복 · 실행 계획 · 잰 코드의 지문. 지문이 지금 코드와 다르면 낡음으로 게이트 빨강 · T-106)

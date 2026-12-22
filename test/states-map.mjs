@@ -19,7 +19,12 @@ const NOT_ADMIN = "관리자만 할 수 있습니다"
  * 칸을 STATE_MAP에 넣고 여기서 뺀다(뒤 순서 12-E). 화면 없이 명세만 먼저 쓰는 차례(12-A)의 칸이 대조에서 새지 않게
  * @type {Record<string, { until: string, why: string }>}
  */
-export const STATE_PLANNED = {}
+export const STATE_PLANNED = {
+  "SC-12": {
+    until: "app/(app)/collect/metrics/page.tsx",
+    why: "뒤 순서 14-D에서 운영 지표 화면을 만들고 칸을 STATE_MAP에 넣음(명세는 14-A)",
+  },
+}
 
 /** @type {Record<string, Cell>} */
 export const STATE_MAP = {

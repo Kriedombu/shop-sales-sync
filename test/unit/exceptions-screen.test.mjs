@@ -16,7 +16,10 @@ const ROOT = join(import.meta.dirname, "../..")
  * 그 키가 copy에 생기면 빨강이다(⑤ 미룬 줄은 키가 없을 때만 — 키를 넣고도 검사를 미루지 않게)
  * @type {Record<string, string>}
  */
-export const PENDING = {}
+export const PENDING = {
+  E59: "뒤 순서 14-D 운영 지표 화면",
+  E60: "뒤 순서 14-D 운영 지표 화면",
+}
 
 /** @type {Record<string, string[] | string>} */
 const SCREEN = {
@@ -147,6 +150,12 @@ const SCREEN = {
   E56: "허용: 창 안 오류 글(E56의 화면 칸에 정한 문구 없음)",
   E57: ["screens.recon.notFound"],
   E58: "허용: 칸 아래 오류 글(E58의 화면 칸에 정한 문구 없음)",
+  // 뒤 순서 14 — 운영 지표(E59 · E60은 14-D에서 copy 키를 넣고 PENDING에서 뺌) · 성능 기록(사람 실행기 · 게이트)
+  E59: ["screens.metrics.rangeTooLong"],
+  E60: ["screens.metrics.loadError"],
+  E61: "허용: 화면 없음(측정 실행기의 결과 파일)",
+  E62: "허용: 화면 없음(측정 실행기의 결과 파일)",
+  E63: "허용: 화면 없음(게이트의 단위 시험)",
 }
 
 /** 표 줄 → 칸들 */
@@ -244,9 +253,9 @@ describe("예외 표의 화면 칸 ↔ 화면 문구(D-038)", () => {
   const md = readFileSync(join(ROOT, "docs/spec/exceptions.md"), "utf8")
   const rows = parseRows(md)
 
-  it("F01-F21 · E01-E58이 모두 있고 어긋남이 없다", () => {
+  it("F01-F21 · E01-E63이 모두 있고 어긋남이 없다", () => {
     expect(rows.filter((r) => r.id.startsWith("F")).length).toBe(21)
-    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(58)
+    expect(rows.filter((r) => r.id.startsWith("E")).length).toBe(63)
     expect(check(rows, SCREEN, copyAt, PENDING)).toEqual([])
   })
 

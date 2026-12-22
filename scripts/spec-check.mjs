@@ -55,7 +55,9 @@ export const INCIDENTS = [
 ]
 
 const REQ = /\bREQ-\d{2}\b/g
-const TEST = /\bT-\d{2}\b/g
+/** 시험 ID 꼴(두 자리 · 세 자리 — 뒤 순서 14부터 T-100). spec-evidence도 이것을 씀 — 두 자리만 보면 T-100을 건너뛰거나 T-10으로 읽음 */
+export const TEST_ID = /\bT-\d{2,3}\b/g
+const TEST = TEST_ID
 const EXC = /\b[EF]\d{2}\b/g
 
 /**
@@ -136,7 +138,7 @@ export function checkSpec(docs) {
       if (!reqSet.has(id)) problems.push(`${f}: ${id}는 요구 ID 표에 없음`)
 
   // 3. 시험 ID
-  const testRows = rows(/** @type {string} */ (testSec), /^T-\d{2}$/).map(
+  const testRows = rows(/** @type {string} */ (testSec), /^T-\d{2,3}$/).map(
     (c) => c[0],
   )
   const testSet = new Set(testRows)

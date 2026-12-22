@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { pathToFileURL } from "node:url"
+import { TEST_ID } from "./spec-check.mjs"
 
 const ROOT = join(import.meta.dirname, "..")
 export const DOC = join(ROOT, "docs/spec/README.md")
@@ -22,9 +23,16 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   "T-70": ["db/runs"],
   // 뒤 순서 12(승인형 에이전트 · AI 질문) — T-51 · T-80 – T-86 · T-88 · T-89는 test/db/agent · agent-approve · unit/agent ·
   // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
-  // 뒤 순서 13(입금 대조) — T-90 – T-96 · T-99는 test/unit/recon-rules · test/db/recon(13-D). 남은 몫은 화면(13-E)에서
-  "T-97": "뒤 순서 13-E 조회자 거절(화면 문지기)",
-  "T-98": "뒤 순서 13-E 화면 요약 = SQL · 내보내기 CSV",
+  // 뒤 순서 13(입금 대조) — T-90 – T-96 · T-99는 test/unit/recon-rules · test/db/recon(13-D) · T-97 · T-98은 e2e/recon-screen(13-F)
+  // 뒤 순서 14(운영 지표 · 성능 기록) — 14-C – 14-F에서 시험을 만들면 그 줄을 지움(unit/spec-evidence가 남은 줄을 잡음)
+  "T-100": "뒤 순서 14-F 지표 = 따로 센 SQL",
+  "T-101": "뒤 순서 14-F 한국 날짜 경계 · 기간",
+  "T-102": "뒤 순서 14-F 사고 → 실패율 · 실행 목록",
+  "T-103": "뒤 순서 14-F 빈 · 조회자 · 오류",
+  "T-104": "뒤 순서 14-E 측정 DB 30만 건 · 분포",
+  "T-105": "뒤 순서 14-E 꼴 셋 = 앱 읽기 함수",
+  "T-106": "뒤 순서 14-E README 성능 절 칸 일곱 · 낡음",
+  "T-107": "뒤 순서 14-F 화면 3폭 · 상태 견본",
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
@@ -79,7 +87,7 @@ export function idsOfTest(src) {
   const titles = [...src.matchAll(TITLE)].map((m) => m[2])
   return new Set(
     [head.join("\n"), ...titles].flatMap((t) =>
-      [...t.matchAll(/\bT-\d{2}\b/g)].map((m) => m[0]),
+      [...t.matchAll(TEST_ID)].map((m) => m[0]),
     ),
   )
 }
@@ -116,7 +124,7 @@ export function traceRows(doc) {
     rows.push({
       line: i,
       req: m[1],
-      tests: [...cells[2].matchAll(/T-\d{2}/g)].map((x) => x[0]),
+      tests: [...cells[2].matchAll(TEST_ID)].map((x) => x[0]),
       cells,
     })
   }
