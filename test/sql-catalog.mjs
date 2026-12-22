@@ -2,7 +2,8 @@
 // 경우마다 앱의 읽기 함수를 그대로 부르고, 그 함수가 DB로 보내는 SQL 글 · 값을 붙잡는다(손으로 옮겨 적지 않음).
 // 쓰는 곳: scripts/sql/plans.run.mjs(실제 데이터에서 EXPLAIN ANALYZE · README 다시 씀) · test/db/sql-doc.test.mjs(README의 SQL = 앱이 보내는 SQL)
 import { Prisma } from "@prisma/client"
-import { listRuns, todayHours } from "../lib/data/runs"
+import { presetRange, readMetrics } from "../lib/data/metrics"
+import { listRuns, RUN_FILTER_ALL, todayHours } from "../lib/data/runs"
 import * as R from "../lib/sales/read"
 import { parseSalesQuery } from "../lib/sales/query"
 import { squash } from "../scripts/sql/squash.mjs"
@@ -58,7 +59,6 @@ export function sqlCases(today, keys) {
   }
   const base = q({ compare: "prev" })
   const period = { from: base.from, to: base.to }
-  const filter = { trigger: "all", status: "all", q: "", page: 1 }
   return [
     // ── SC-2 통합 매출 — loadSales(lib/sales/view.ts)가 부르는 차례
     {
@@ -146,13 +146,25 @@ export function sqlCases(today, keys) {
       title:
         "실행 목록(실행마다 가져온 건수 · 새로 들어감 · 중복 · 옛 판 · 재시도 · 상태) — 전체 수 + 한 쪽",
       screen: "SC-3",
-      run: (db) => listRuns({ db }, /** @type {any} */ (filter)),
+      run: (db) => listRuns({ db }, RUN_FILTER_ALL),
     },
     {
       id: "today-hours",
       title: "오늘 실행 막대(두 시간 칸마다 작업 수 · 가장 나쁜 결과)",
       screen: "SC-3",
       run: (db) => todayHours({ db }),
+    },
+    // ── SC-12 운영 지표(뒤 순서 14 · D-049) — 실패 링크가 여는 실행 목록은 위 「runs」와 같은 SQL 글(값만 다름)
+    {
+      id: "metrics",
+      title:
+        "운영 지표(끝난 작업의 실패율 · 걸린 시간 중앙값 · 95번째 · 처리 건수 — 합계 · 날별 · 곳별 + 곳의 마지막 상태) — 최근 30일",
+      screen: "SC-12",
+      run: (db) =>
+        readMetrics(
+          { db },
+          { range: "30d", ...presetRange("30d", today), rejected: false },
+        ),
     },
   ]
 }
