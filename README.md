@@ -301,6 +301,742 @@
 - [재현 기록](docs/repro-log.md) — 원문이 정한 네 사고 R-101–R-104(옛 꼴에서 사고가 나고 지금 코드에서 막히는 것 · 화면 캡처 `docs/repro/`) · 만들며 난 결함 R-001–R-100 · R-301–R-308 · 배포 뒤 확인 R-201–R-205
 - [협업 요청](docs/협업-요청.md) — 사람 단계 · 판정 · 다른 레포 요청
 
+<!-- perf:start — pnpm perf가 다시 씀 · 손으로 고치지 않음 -->
+
+## 성능 기록 — 주문 30만 건
+
+통합 매출(SC-2) 쿼리를 판매 원본 30만 건에서 꼴 셋으로 같은 조건에서 잰 기록입니다(REQ-51 · 결정 D-049). 측정 전용 로컬 DB에서 사람 실행기 `pnpm perf`가 재고 이 절을 다시 씁니다 — 숫자를 손으로 옮기지 않습니다.
+
+잰 코드 지문: `6659cc6a4778` · 잰 때 2026-12-23 01:37:47 KST — 읽기 SQL · 다시 세는 SQL · 측정 SQL · 생성기가 바뀌면 지문이 달라져 게이트가 빨강입니다(다시 `pnpm perf`).
+
+### 실행 환경
+
+- OS Linux 6.18.58.1-microsoft-standard-WSL2 · CPU AMD Custom APU 0932 × 8 · 메모리 7.8GiB
+- Node v26.13.1 · PostgreSQL 17.7 (Debian 17.7-3.pgdg13+1)(로컬 Docker · Docker 29.9.3) · 앱과 같은 Prisma 연결
+- 한계: 로컬 한 대의 숫자라 운영(Supabase)과 다릅니다 · OS 캐시를 비우지 않아 「첫 회」는 차가운 캐시가 아닙니다 · 30번 반복은 꼬리(p95)를 재기에 얇습니다
+
+### 건수와 분포
+
+씨앗 `sss-perf-1` · 기간 90일(마지막 날 2026-12-21 고정 — 같은 씨앗이면 같은 데이터) · 원본 꼴 그대로 만들어 받기와 같은 정규화 함수로 넣음 · 집계는 앱의 7단계 다시 만들기 · 견줌 SQL 0줄 확인 뒤 잼
+
+| 항목                               | 값                                    |
+| ---------------------------------- | ------------------------------------- |
+| 판매 원본(줄 = 그 곳의 판매 한 건) | 300,000                               |
+| 　mall-p                           | 120,000(브랜드 b1 72,000 · b2 48,000) |
+| 　mall-c                           | 75,000(브랜드 b1 45,000 · b2 30,000)  |
+| 　mall-o                           | 60,000(브랜드 b1 36,000 · b2 24,000)  |
+| 　mall-l                           | 45,000(브랜드 b1 27,000 · b2 18,000)  |
+| 날                                 | 90일                                  |
+| 토 · 일 배수(평일 대비)            | 1.301                                 |
+| 월초 사흘 배수(평일 대비)          | 1.201                                 |
+| P 주문 취소 비율                   | 4.94%                                 |
+| 상품 줄 · 나온 상품                | 304,506줄 · 200개                     |
+| 1위 상품 몫(지프 s = 1.1 기대)     | 19.72%(21.28%)                        |
+| 광고 줄 ad-g                       | 1,080                                 |
+| 광고 줄 ad-m                       | 720                                   |
+| current_version 줄                 | 301,800                               |
+| daily_total 줄                     | 1,080                                 |
+| daily_group_total 줄               | 54,590                                |
+| 집계 견줌 SQL                      | 0줄                                   |
+
+### 쿼리
+
+경우는 지표 SQL 목록(`test/sql-catalog.mjs`)의 SC-2 경우 가운데 집계 표를 읽는 열 가지(`scripts/perf/cases.mjs`) × 기간 7 · 30 · 90일(브랜드 전체 · 기간 끝 = 마지막 날). 90일은 화면의 기간 상한(31일)을 넘는 부하 확인이라 읽기 함수에 바로 넘깁니다.
+
+- ⓒ 지금 코드(집계 표): 앱의 읽기 함수가 보내는 SQL 그대로(아래)
+- ⓐ 원본 바로 합 · 인덱스 없음 · ⓑ 원본 바로 합 · 인덱스 있음: 같은 SQL에서 `daily_total` · `daily_group_total` 자리만 「지금 판 ⋈ 원본에서 그 자리에서 다시 센 것」으로 바꿈(`scripts/perf/rewrite.mjs` — 견줌 SQL과 같은 문장). 경우마다 결과 숫자가 ⓒ와 같아야 측정이 유효합니다(다르면 실행기 실패)
+
+<details><summary>원본 바로 합의 두 자리(daily_total · daily_group_total)</summary>
+
+```sql
+(
+  SELECT x.account_id, x.business_day, x.amount_won::bigint AS amount_won, x.item_count::int AS item_count,
+    x.cancelled_count::int AS cancelled_count, x.impressions::bigint AS impressions, x.clicks::bigint AS clicks,
+    x.provisional, now() AS updated_at
+  FROM (
+  SELECT cv.account_id, cv.business_day, sum(cv.amount_won) AS amount_won, sum(coalesce((r.metrics->>'orders')::int, 1))::int AS item_count,
+    (count(*) FILTER (WHERE r.groups->0->>'status' = 'cancelled'))::int AS cancelled_count,
+    sum(coalesce((r.metrics->>'impressions')::bigint, 0)) AS impressions,
+    sum(coalesce((r.metrics->>'clicks')::bigint, 0)) AS clicks,
+    coalesce(bool_or(r.metrics->>'status' = 'partial'), false) AS provisional
+  FROM current_version cv JOIN raw_record r ON r.id = cv.raw_id
+  WHERE cv.account_id IN (SELECT a.id FROM source_account a JOIN source s ON s.code = a.source_code WHERE s.kind IN ('sales', 'ad'))
+  GROUP BY cv.account_id, cv.business_day) x)
+```
+
+```sql
+(
+  SELECT cv.account_id, cv.business_day, cv.group_kind::group_kind AS group_kind, cv.group_key, cv.group_name,
+    cv.status::order_status AS status, cv.amount_won, cv.orig_amount_won, cv.item_count, cv.quantity,
+    cv.impressions, cv.clicks, cv.reported_value_won, now() AS updated_at
+  FROM (
+  SELECT cv.account_id, cv.business_day, g.kind AS group_kind, g.key AS group_key, max(g.name) AS group_name,
+    g.status, sum(g.amount_won)::bigint AS amount_won, sum(g.orig_amount_won)::bigint AS orig_amount_won,
+    sum(coalesce((r.metrics->>'orders')::int, 1))::int AS item_count, sum(g.qty)::bigint AS quantity, sum(g.impressions)::bigint AS impressions,
+    sum(g.clicks)::bigint AS clicks, sum(g.reported_value_won)::bigint AS reported_value_won
+  FROM current_version cv JOIN raw_record r ON r.id = cv.raw_id
+  CROSS JOIN LATERAL jsonb_to_recordset(r.groups) AS g(kind text, key text, name text, status text,
+    amount_won bigint, orig_amount_won bigint, qty bigint, impressions bigint, clicks bigint,
+    reported_value_won bigint)
+  GROUP BY cv.account_id, cv.business_day, g.kind, g.key, g.status) cv
+  WHERE cv.account_id IN (SELECT a.id FROM source_account a JOIN source s ON s.code = a.source_code WHERE s.kind IN ('sales', 'ad')))
+```
+
+</details>
+
+<details><summary>지표 칸 · 비교 기간 · 비용 · 손익 (`summary`) — ⓒ SQL 3개</summary>
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $5::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $6::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $5::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $6::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+```sql
+SELECT count(*)::int AS n FROM cost_rate
+```
+
+</details>
+
+<details><summary>목표 진도 (`targets`) — ⓒ SQL 3개</summary>
+
+```sql
+SELECT id FROM brand ORDER BY id
+```
+
+```sql
+SELECT brand_id AS brand, metric::text AS metric, value::text AS value
+      FROM sales_target WHERE month = $1::date AND brand_id = ANY($2)
+```
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $5::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $6::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+</details>
+
+<details><summary>추이 그래프(일별 · 비교 기간) (`trend`) — ⓒ SQL 2개</summary>
+
+```sql
+WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
+      s AS (SELECT d, sum(amt)::bigint AS sales FROM (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE) x GROUP BY d),
+      a AS (SELECT d, sum(amt)::bigint AS ad, bool_or(provisional) AS provisional
+            FROM (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $5::date AND $6::date AND TRUE) y GROUP BY d)
+      SELECT d::text AS bucket, min(d)::text AS "from", max(d)::text AS "to",
+        coalesce(sum(s.sales), 0)::bigint AS sales, coalesce(sum(a.ad), 0)::bigint AS ad,
+        coalesce(bool_or(a.provisional), false) OR max(d) >= $7::date AS provisional
+      FROM days LEFT JOIN s USING (d) LEFT JOIN a USING (d)
+      GROUP BY 1 ORDER BY 1
+```
+
+```sql
+WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
+      s AS (SELECT d, sum(amt)::bigint AS sales FROM (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE) x GROUP BY d),
+      a AS (SELECT d, sum(amt)::bigint AS ad, bool_or(provisional) AS provisional
+            FROM (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $5::date AND $6::date AND TRUE) y GROUP BY d)
+      SELECT d::text AS bucket, min(d)::text AS "from", max(d)::text AS "to",
+        coalesce(sum(s.sales), 0)::bigint AS sales, coalesce(sum(a.ad), 0)::bigint AS ad,
+        coalesce(bool_or(a.provisional), false) OR max(d) >= $7::date AS provisional
+      FROM days LEFT JOIN s USING (d) LEFT JOIN a USING (d)
+      GROUP BY 1 ORDER BY 1
+```
+
+</details>
+
+<details><summary>채널별 표 (`channels`) — ⓒ SQL 2개</summary>
+
+```sql
+SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS sales,
+        coalesce(sum(x.orders), 0)::bigint AS orders, coalesce(sum(x.cancelled), 0)::bigint AS cancelled
+      FROM source s LEFT JOIN (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE) x ON x.source_code = s.code
+      WHERE s.kind = 'sales' AND (s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a WHERE a.source_code = s.code AND TRUE)) GROUP BY s.code, s.display_name ORDER BY s.code
+```
+
+```sql
+SELECT a.source_code, a.watermark,
+      (j.status IN ('queued', 'running'))::int AS running,
+      (j.status = 'retry_wait')::int AS retry,
+      (j.status = 'failed_final')::int AS failed
+    FROM source_account a LEFT JOIN LATERAL (
+      SELECT status FROM collect_job WHERE account_id = a.id ORDER BY created_at DESC, id DESC LIMIT 1
+    ) j ON TRUE
+    WHERE TRUE
+```
+
+</details>
+
+<details><summary>매체별 표 (`ads`) — ⓒ SQL 2개</summary>
+
+```sql
+SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS ad,
+        coalesce(sum(x.impressions), 0)::bigint AS impressions, coalesce(sum(x.clicks), 0)::bigint AS clicks,
+        coalesce(sum(x.reported), 0)::bigint AS reported,
+        coalesce(bool_or(x.provisional), false) OR $1::date >= $2::date AS provisional
+      FROM source s LEFT JOIN (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE) x ON x.source_code = s.code
+      WHERE s.kind = 'ad' AND (s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a WHERE a.source_code = s.code AND TRUE)) GROUP BY s.code, s.display_name ORDER BY s.code
+```
+
+```sql
+SELECT a.source_code, a.watermark,
+      (j.status IN ('queued', 'running'))::int AS running,
+      (j.status = 'retry_wait')::int AS retry,
+      (j.status = 'failed_final')::int AS failed
+    FROM source_account a LEFT JOIN LATERAL (
+      SELECT status FROM collect_job WHERE account_id = a.id ORDER BY created_at DESC, id DESC LIMIT 1
+    ) j ON TRUE
+    WHERE TRUE
+```
+
+</details>
+
+<details><summary>상품별 표 (`products`) — ⓒ SQL 1개</summary>
+
+```sql
+SELECT g.group_kind::text AS kind, g.group_key AS key, max(g.group_name) AS name,
+        sum(g.amount_won)::bigint AS sales, sum(g.item_count)::bigint AS orders, sum(g.quantity)::bigint AS qty,
+        coalesce(sum(g.item_count) FILTER (WHERE g.status = 'cancelled'), 0)::bigint AS cancelled
+      FROM daily_group_total g JOIN source_account a ON a.id = g.account_id
+      WHERE g.group_kind IN ('product', 'none')
+        AND g.business_day BETWEEN $1::date AND $2::date AND TRUE
+      GROUP BY g.group_kind, g.group_key
+      ORDER BY (g.group_kind = 'none'), sum(g.amount_won) DESC, g.group_key
+```
+
+</details>
+
+<details><summary>기간 합 — 브랜드 하나 (`totals-brand`) — ⓒ SQL 1개</summary>
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND a.brand_id = $3), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $4::date AND $5::date AND a.brand_id = $6),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $8::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $9::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+</details>
+
+<details><summary>기간 합 — 상품 거르기 (`totals-product`) — ⓒ SQL 1개</summary>
+
+```sql
+WITH s AS (
+      SELECT g.business_day AS d, a.brand_id, a.source_code,
+        sum(g.amount_won)::bigint AS amt, sum(g.item_count)::bigint AS orders,
+        coalesce(sum(g.item_count) FILTER (WHERE g.status = 'cancelled'), 0)::bigint AS cancelled,
+        coalesce(sum(g.orig_amount_won) FILTER (WHERE g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+      FROM daily_group_total g JOIN source_account a ON a.id = g.account_id
+      WHERE g.group_kind = $1::group_kind AND g.group_key = $2
+        AND g.business_day BETWEEN $3::date AND $4::date AND TRUE
+      GROUP BY 1, 2, 3), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $5::date AND $6::date AND TRUE),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $8::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $9::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+</details>
+
+<details><summary>기간 합 — 캠페인 거르기 (`totals-campaign`) — ⓒ SQL 1개</summary>
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      t.item_count::bigint AS orders,
+      t.cancelled_count::bigint AS cancelled,
+      coalesce((SELECT sum(g.orig_amount_won) FROM daily_group_total g
+              WHERE g.account_id = t.account_id AND g.business_day = t.business_day AND g.status = 'cancelled'), 0)::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE), a AS (
+      SELECT g.business_day AS d, a.brand_id, a.source_code, sum(g.amount_won)::bigint AS amt,
+        sum(g.impressions)::bigint AS impressions, sum(g.clicks)::bigint AS clicks,
+        sum(g.reported_value_won)::bigint AS reported, bool_or(t.provisional) AS provisional
+      FROM daily_group_total g JOIN source_account a ON a.id = g.account_id
+        JOIN daily_total t ON t.account_id = g.account_id AND t.business_day = g.business_day
+      WHERE g.group_kind = 'campaign' AND g.group_key = $3
+        AND g.business_day BETWEEN $4::date AND $5::date AND TRUE
+      GROUP BY 1, 2, 3),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $6::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $8::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+</details>
+
+<details><summary>기간 합 — 주문 상태 「정상」 (`totals-status`) — ⓒ SQL 1개</summary>
+
+```sql
+WITH s AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code,
+      t.amount_won AS amt,
+      (t.item_count - t.cancelled_count)::bigint AS orders,
+      0::bigint AS cancelled,
+      0::bigint AS cancelled_orig
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE), a AS (
+    SELECT t.business_day AS d, a.brand_id, a.source_code, t.amount_won AS amt,
+      t.impressions, t.clicks,
+      coalesce((SELECT sum(g.reported_value_won) FROM daily_group_total g
+        WHERE g.account_id = t.account_id AND g.business_day = t.business_day), 0)::bigint AS reported,
+      t.provisional
+    FROM daily_total t JOIN source_account a ON a.id = t.account_id JOIN source s ON s.code = a.source_code
+    WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE),
+    sc AS (
+      SELECT x.*,
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $5::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS cogs_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $6::cost_kind AND c.target = x.source_code
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS fee_rate,
+
+  (SELECT c.value FROM cost_rate c WHERE c.kind = $7::cost_kind AND c.target = x.brand_id
+     AND c.effective_from <= x.d ORDER BY c.effective_from DESC LIMIT 1) AS ship_won
+      FROM s x
+    ),
+    st AS (
+      SELECT count(*)::int AS sales_rows, sum(amt)::bigint AS sales, sum(orders)::bigint AS orders,
+        sum(cancelled)::bigint AS cancelled, sum(cancelled_orig)::bigint AS cancelled_orig,
+        round(sum(amt * coalesce(cogs_rate, 0) / 100))::bigint AS cogs,
+        round(sum(amt * coalesce(fee_rate, 0) / 100))::bigint AS fee,
+        round(sum((orders - cancelled) * coalesce(ship_won, 0)))::bigint AS shipping,
+        bool_or(cogs_rate IS NULL) AS cogs_missing, bool_or(fee_rate IS NULL) AS fee_missing,
+        bool_or(ship_won IS NULL) AS ship_missing
+      FROM sc
+    ),
+    at AS (
+      SELECT count(*)::int AS ad_rows, sum(amt)::bigint AS ad, sum(impressions)::bigint AS impressions,
+        sum(clicks)::bigint AS clicks, sum(reported)::bigint AS reported
+      FROM a
+    )
+    SELECT * FROM st CROSS JOIN at
+```
+
+</details>
+
+### 인덱스
+
+ⓐ는 `current_version_account_id_business_day_idx`를 지운 상태, ⓑ · ⓒ는 되살린 상태(앱 마이그레이션 그대로 — 더한 인덱스 없음). 잰 때 있던 인덱스:
+
+| 표                | 인덱스                                             | 정의                                                                                                                                              |
+| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| current_version   | current_version_account_id_business_day_idx        | `CREATE INDEX current_version_account_id_business_day_idx ON public.current_version USING btree (account_id, business_day)`                       |
+| current_version   | current_version_pkey                               | `CREATE UNIQUE INDEX current_version_pkey ON public.current_version USING btree (account_id, external_id)`                                        |
+| daily_group_total | daily_group_total_pkey                             | `CREATE UNIQUE INDEX daily_group_total_pkey ON public.daily_group_total USING btree (account_id, business_day, group_kind, group_key, status)`    |
+| daily_total       | daily_total_pkey                                   | `CREATE UNIQUE INDEX daily_total_pkey ON public.daily_total USING btree (account_id, business_day)`                                               |
+| raw_record        | raw_record_account_id_external_id_content_hash_key | `CREATE UNIQUE INDEX raw_record_account_id_external_id_content_hash_key ON public.raw_record USING btree (account_id, external_id, content_hash)` |
+| raw_record        | raw_record_pkey                                    | `CREATE UNIQUE INDEX raw_record_pkey ON public.raw_record USING btree (id)`                                                                       |
+
+### 예열
+
+경우 × 꼴 × 기간마다 첫 회 1번(그 경우를 처음 부른 때 — 「첫 회」 칸) → 예열 5번 버림. 꼴 하나를 다 잰 뒤 다음 꼴(ⓐ → ⓑ → ⓒ).
+
+### 반복
+
+예열 뒤 30번 잼 — 경우의 쿼리마다 왕복 시간(`performance.now()`)을 더한 것. p50 · p95는 가장 가까운 순위(30개 중 15번째 · 29번째 — 잰 값 그대로). 단위 ms.
+
+| 경우            | 기간 | 꼴                           | 첫 회 | p50   | p95   | 최소  | 최대  |
+| --------------- | ---- | ---------------------------- | ----- | ----- | ----- | ----- | ----- |
+| summary         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 5125  | 1433  | 1481  | 1412  | 1550  |
+| targets         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 1757  | 1757  | 1804  | 1683  | 1811  |
+| trend           | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 356   | 377   | 422   | 354   | 437   |
+| channels        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 92.55 | 109   | 121   | 97.08 | 122   |
+| ads             | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 1724  | 1843  | 1922  | 1784  | 2079  |
+| products        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 181   | 156   | 172   | 131   | 176   |
+| totals-brand    | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 525   | 557   | 631   | 517   | 640   |
+| totals-product  | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 412   | 339   | 375   | 307   | 389   |
+| totals-campaign | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 935   | 901   | 965   | 849   | 1000  |
+| totals-status   | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 245   | 281   | 316   | 231   | 316   |
+| summary         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 8199  | 4829  | 5246  | 4599  | 6872  |
+| targets         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1657  | 1624  | 1669  | 1596  | 1690  |
+| trend           | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 577   | 866   | 900   | 835   | 903   |
+| channels        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 203   | 252   | 285   | 235   | 285   |
+| ads             | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3036  | 3149  | 3196  | 2961  | 3202  |
+| products        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 441   | 462   | 671   | 408   | 700   |
+| totals-brand    | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1476  | 1599  | 1736  | 1523  | 1765  |
+| totals-product  | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 581   | 612   | 650   | 563   | 662   |
+| totals-campaign | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 4565  | 2445  | 4357  | 2414  | 4502  |
+| totals-status   | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 409   | 523   | 566   | 485   | 588   |
+| summary         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 7401  | 7378  | 7506  | 7298  | 7603  |
+| targets         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3360  | 1614  | 1660  | 1590  | 1670  |
+| trend           | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 683   | 1120  | 1169  | 1062  | 1208  |
+| channels        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 306   | 699   | 751   | 633   | 774   |
+| ads             | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 6439  | 6737  | 6795  | 6273  | 6810  |
+| products        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1212  | 1180  | 1203  | 1107  | 1205  |
+| totals-brand    | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3809  | 4255  | 4314  | 4180  | 4321  |
+| totals-product  | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 2912  | 1395  | 2934  | 1348  | 2975  |
+| totals-campaign | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 8066  | 6482  | 6556  | 6402  | 6562  |
+| totals-status   | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 638   | 1269  | 1335  | 615   | 1345  |
+| summary         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 696   | 673   | 706   | 660   | 722   |
+| targets         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 817   | 817   | 841   | 809   | 845   |
+| trend           | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 319   | 165   | 177   | 164   | 183   |
+| channels        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 93.46 | 73.14 | 77.96 | 71.64 | 101   |
+| ads             | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 1120  | 1479  | 1518  | 1440  | 1663  |
+| products        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 180   | 142   | 153   | 133   | 159   |
+| totals-brand    | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 303   | 292   | 331   | 277   | 352   |
+| totals-product  | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 327   | 254   | 286   | 242   | 289   |
+| totals-campaign | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 599   | 564   | 583   | 548   | 592   |
+| totals-status   | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 127   | 121   | 132   | 120   | 140   |
+| summary         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2313  | 2269  | 2302  | 2255  | 2328  |
+| targets         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 903   | 825   | 853   | 697   | 869   |
+| trend           | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 564   | 832   | 861   | 826   | 862   |
+| channels        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 183   | 302   | 313   | 297   | 313   |
+| ads             | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1981  | 2020  | 2058  | 1967  | 2061  |
+| products        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 421   | 438   | 457   | 406   | 477   |
+| totals-brand    | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 699   | 920   | 951   | 908   | 965   |
+| totals-product  | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 585   | 592   | 622   | 568   | 623   |
+| totals-campaign | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1134  | 1323  | 1419  | 1270  | 1422  |
+| totals-status   | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 399   | 542   | 557   | 536   | 563   |
+| summary         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3754  | 2106  | 3546  | 2083  | 3551  |
+| targets         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 722   | 743   | 850   | 706   | 857   |
+| trend           | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 496   | 1231  | 1251  | 1220  | 1255  |
+| channels        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 294   | 1055  | 1074  | 1042  | 1076  |
+| ads             | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3108  | 3523  | 3565  | 3478  | 3669  |
+| products        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1244  | 1188  | 1305  | 1127  | 1332  |
+| totals-brand    | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1490  | 2756  | 2836  | 2740  | 2878  |
+| totals-product  | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1025  | 1582  | 1625  | 1527  | 1628  |
+| totals-campaign | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2645  | 3474  | 3544  | 2545  | 3552  |
+| totals-status   | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 618   | 1856  | 1877  | 1834  | 1877  |
+| summary         | 7일  | ⓒ 지금 코드(집계 표)         | 40.03 | 8.07  | 8.82  | 7.78  | 10.17 |
+| targets         | 7일  | ⓒ 지금 코드(집계 표)         | 15.24 | 8.59  | 8.88  | 8.03  | 9.57  |
+| trend           | 7일  | ⓒ 지금 코드(집계 표)         | 6.85  | 3.58  | 4.10  | 3.36  | 4.87  |
+| channels        | 7일  | ⓒ 지금 코드(집계 표)         | 8.28  | 2.97  | 4.09  | 2.53  | 4.14  |
+| ads             | 7일  | ⓒ 지금 코드(집계 표)         | 5.75  | 3.42  | 5.82  | 2.88  | 7.82  |
+| products        | 7일  | ⓒ 지금 코드(집계 표)         | 64.98 | 6.53  | 6.79  | 6.13  | 6.82  |
+| totals-brand    | 7일  | ⓒ 지금 코드(집계 표)         | 5.31  | 2.65  | 2.93  | 2.50  | 3.03  |
+| totals-product  | 7일  | ⓒ 지금 코드(집계 표)         | 5.12  | 2.79  | 3.26  | 2.53  | 3.39  |
+| totals-campaign | 7일  | ⓒ 지금 코드(집계 표)         | 6.50  | 3.67  | 4.87  | 3.45  | 4.96  |
+| totals-status   | 7일  | ⓒ 지금 코드(집계 표)         | 4.97  | 2.42  | 2.64  | 2.23  | 2.68  |
+| summary         | 30일 | ⓒ 지금 코드(집계 표)         | 38.39 | 16.60 | 19.98 | 16.33 | 22.11 |
+| targets         | 30일 | ⓒ 지금 코드(집계 표)         | 8.93  | 8.53  | 10.89 | 8.32  | 11.22 |
+| trend           | 30일 | ⓒ 지금 코드(집계 표)         | 5.47  | 4.05  | 4.76  | 3.82  | 4.85  |
+| channels        | 30일 | ⓒ 지금 코드(집계 표)         | 3.64  | 3.25  | 3.64  | 3.03  | 3.80  |
+| ads             | 30일 | ⓒ 지금 코드(집계 표)         | 4.82  | 3.63  | 4.10  | 3.38  | 4.17  |
+| products        | 30일 | ⓒ 지금 코드(집계 표)         | 16.73 | 16.19 | 17.33 | 15.81 | 18.31 |
+| totals-brand    | 30일 | ⓒ 지금 코드(집계 표)         | 5.13  | 4.80  | 5.22  | 4.64  | 5.36  |
+| totals-product  | 30일 | ⓒ 지금 코드(집계 표)         | 5.74  | 5.46  | 5.83  | 5.23  | 5.84  |
+| totals-campaign | 30일 | ⓒ 지금 코드(집계 표)         | 8.32  | 8.43  | 8.99  | 8.13  | 9.51  |
+| totals-status   | 30일 | ⓒ 지금 코드(집계 표)         | 4.82  | 4.31  | 5.03  | 4.13  | 5.58  |
+| summary         | 90일 | ⓒ 지금 코드(집계 표)         | 35.60 | 20.54 | 21.64 | 20.09 | 23.67 |
+| targets         | 90일 | ⓒ 지금 코드(집계 표)         | 8.74  | 8.41  | 9.13  | 8.10  | 9.50  |
+| trend           | 90일 | ⓒ 지금 코드(집계 표)         | 5.75  | 5.19  | 6.99  | 4.81  | 8.07  |
+| channels        | 90일 | ⓒ 지금 코드(집계 표)         | 4.02  | 3.41  | 4.84  | 3.20  | 5.20  |
+| ads             | 90일 | ⓒ 지금 코드(집계 표)         | 5.00  | 4.83  | 5.27  | 4.66  | 5.61  |
+| products        | 90일 | ⓒ 지금 코드(집계 표)         | 40.77 | 40.97 | 48.72 | 40.32 | 50.69 |
+| totals-brand    | 90일 | ⓒ 지금 코드(집계 표)         | 10.45 | 10.33 | 10.75 | 10.06 | 10.90 |
+| totals-product  | 90일 | ⓒ 지금 코드(집계 표)         | 13.52 | 11.63 | 12.15 | 11.40 | 12.32 |
+| totals-campaign | 90일 | ⓒ 지금 코드(집계 표)         | 20.19 | 20.09 | 24.38 | 19.75 | 24.50 |
+| totals-status   | 90일 | ⓒ 지금 코드(집계 표)         | 9.46  | 9.04  | 10.09 | 8.83  | 10.44 |
+
+### 실행 계획
+
+경우 × 꼴 × 기간마다 `EXPLAIN (ANALYZE, BUFFERS)` 한 번 — 전문은 [docs/perf/plans.md](docs/perf/plans.md). 아래는 90일의 맨 위 노드(쿼리가 여럿이면 가장 오래 걸린 것):
+
+| 경우            | 꼴                           | 맨 위 노드       |
+| --------------- | ---------------------------- | ---------------- |
+| summary         | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| targets         | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| trend           | ⓐ 원본 바로 합 · 인덱스 없음 | `GroupAggregate` |
+| channels        | ⓐ 원본 바로 합 · 인덱스 없음 | `GroupAggregate` |
+| ads             | ⓐ 원본 바로 합 · 인덱스 없음 | `GroupAggregate` |
+| products        | ⓐ 원본 바로 합 · 인덱스 없음 | `Sort`           |
+| totals-brand    | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| totals-product  | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| totals-campaign | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| totals-status   | ⓐ 원본 바로 합 · 인덱스 없음 | `Nested Loop`    |
+| summary         | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| targets         | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| trend           | ⓑ 원본 바로 합 · 인덱스 있음 | `GroupAggregate` |
+| channels        | ⓑ 원본 바로 합 · 인덱스 있음 | `GroupAggregate` |
+| ads             | ⓑ 원본 바로 합 · 인덱스 있음 | `GroupAggregate` |
+| products        | ⓑ 원본 바로 합 · 인덱스 있음 | `Sort`           |
+| totals-brand    | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| totals-product  | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| totals-campaign | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| totals-status   | ⓑ 원본 바로 합 · 인덱스 있음 | `Nested Loop`    |
+| summary         | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+| targets         | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+| trend           | ⓒ 지금 코드(집계 표)         | `Sort`           |
+| channels        | ⓒ 지금 코드(집계 표)         | `Sort`           |
+| ads             | ⓒ 지금 코드(집계 표)         | `GroupAggregate` |
+| products        | ⓒ 지금 코드(집계 표)         | `Sort`           |
+| totals-brand    | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+| totals-product  | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+| totals-campaign | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+| totals-status   | ⓒ 지금 코드(집계 표)         | `Nested Loop`    |
+
+<!-- perf:end -->
+
 <!-- sql:start — pnpm sql:plans가 다시 씀 · 손으로 고치지 않음 -->
 
 ## 지표 SQL과 실행 계획
