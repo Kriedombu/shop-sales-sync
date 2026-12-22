@@ -11,7 +11,7 @@ import { PERIODS, perfCases } from "../../scripts/perf/cases.mjs"
 import { RAW_INDEX, canon } from "../../scripts/perf/measure.mjs"
 import { END_DAY, PRODUCT_LIST } from "../../scripts/perf/plan.mjs"
 import { rawFormOf } from "../../scripts/perf/rewrite.mjs"
-import { dbStats, seedPerf } from "../../scripts/perf/seed.mjs"
+import { dbStats, pinCustomPlans, seedPerf } from "../../scripts/perf/seed.mjs"
 import { capturing } from "../sql-catalog.mjs"
 
 const ADMIN = process.env.DATABASE_URL_TEST || LOCAL_ADMIN_URL
@@ -23,6 +23,7 @@ const TARGET = {
 const TOTAL = 3000
 /** @type {PrismaClient} */
 let db
+let db_url = ""
 /** @type {Awaited<ReturnType<typeof seedPerf>>} */
 let seeded
 
@@ -32,7 +33,8 @@ beforeAll(async () => {
     targets: [TARGET],
     fresh: true,
   })
-  db = new PrismaClient({ datasourceUrl: env.DATABASE_URL_PERFTEST })
+  db_url = env.DATABASE_URL_PERFTEST ?? ""
+  db = new PrismaClient({ datasourceUrl: db_url })
   seeded = await seedPerf(db, { total: TOTAL })
 }, 300_000)
 
@@ -100,4 +102,33 @@ describe("꼴 셋의 결과 = 앱 읽기 함수(T-105)", () => {
       SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = ${RAW_INDEX.name}`
     expect(idx[0]?.n).toBe(1)
   }, 300_000)
+})
+
+describe("측정 연결은 매개변수 계획으로 고정(R-309)", () => {
+  it("고정한 뒤 연 연결에서 같은 쿼리를 여덟 번 — 일반 계획 0 · 매개변수 계획 8", async () => {
+    const url = new URL(db_url)
+    url.searchParams.set("connection_limit", "1")
+    await pinCustomPlans(db_url, TARGET.db)
+    const one = new PrismaClient({ datasourceUrl: url.toString() })
+    try {
+      /** @type {{ m: string }[]} */
+      const m = await one.$queryRawUnsafe(
+        "SELECT current_setting('plan_cache_mode') AS m",
+      )
+      expect(m[0]?.m).toBe("force_custom_plan")
+      // 매개변수 하나 · 계획 비용이 값과 무관한 쿼리 — 고정하지 않으면(auto) 여섯째 회부터 일반 계획을 고름(주입으로 확인)
+      const SQL =
+        "SELECT count(*)::int AS n FROM current_version WHERE business_day >= $1::date"
+      for (let k = 0; k < 8; k += 1)
+        await one.$queryRawUnsafe(SQL, "2026-10-01")
+      /** @type {{ g: number, c: number }[]} */
+      const st = await one.$queryRawUnsafe(
+        "SELECT generic_plans::int AS g, custom_plans::int AS c FROM pg_prepared_statements WHERE statement LIKE '%FROM current_version WHERE business_day >= $1::date%' AND statement NOT LIKE '%pg_prepared_statements%'",
+      )
+      expect(st).toHaveLength(1)
+      expect(st[0]).toEqual({ g: 0, c: 8 })
+    } finally {
+      await one.$disconnect()
+    }
+  })
 })

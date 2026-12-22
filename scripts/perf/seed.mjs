@@ -17,6 +17,28 @@ import {
 const BATCH = 2000
 
 /**
+ * 측정 DB의 모든 새 연결을 매개변수에 맞춘 계획(custom plan)으로 고정한다(R-309).
+ * Prisma는 쿼리를 준비된 문장으로 돌리고, PostgreSQL은 같은 문장을 다섯 번 넘게 돌리면 일반 계획(generic plan)으로 바꿀 수 있다 —
+ * 그러면 예열 뒤 잰 시간과 EXPLAIN(늘 새 문장 · 매개변수 계획)으로 적은 실행 계획이 서로 다른 계획이 된다.
+ * DB 설정이라 이 뒤에 여는 연결에만 걸린다 — 부른 뒤 새 클라이언트를 연다. 측정 역할이 DB 주인이라 따로 권한이 필요 없다
+ * @param {string} url 측정 DB 주소(측정 역할)
+ * @param {string} dbName
+ */
+export async function pinCustomPlans(url, dbName) {
+  if (!/^[a-z_][a-z0-9_]*$/.test(dbName))
+    throw new Error(`DB 이름 꼴이 아님: ${dbName}`)
+  const { PrismaClient } = await import("@prisma/client")
+  const c = new PrismaClient({ datasourceUrl: url })
+  try {
+    await c.$executeRawUnsafe(
+      `ALTER DATABASE ${dbName} SET plan_cache_mode = force_custom_plan`,
+    )
+  } finally {
+    await c.$disconnect()
+  }
+}
+
+/**
  * @param {import("@prisma/client").PrismaClient} db
  * @param {{ total?: number, say?: (s: string) => void }} [o]
  * @returns {Promise<{ stats: import("./plan.mjs").Stats, generated: import("./plan.mjs").Stats, problems: string[] }>}

@@ -40,7 +40,7 @@ import {
   judge,
 } from "./plan.mjs"
 import { RAW_DAILY, RAW_GROUPS, rawFormOf } from "./rewrite.mjs"
-import { dbStats, seedPerf } from "./seed.mjs"
+import { dbStats, pinCustomPlans, seedPerf } from "./seed.mjs"
 import { totalsDiff } from "../../lib/collect/totals.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -74,8 +74,18 @@ it("성능 기록 — 측정 DB · 꼴 셋 · README 절", async () => {
   const env = await prepareLocal({ targets: [TARGET] })
   const url = env.DATABASE_URL_PERF
   if (!url) throw new Error("측정 DB 주소 없음")
+  // 잰 시간과 적은 실행 계획이 같은 계획이게 — 연결을 매개변수 계획으로 고정한 뒤 클라이언트를 엶(R-309)
+  await pinCustomPlans(url, TARGET.db)
   const db = new PrismaClient({ datasourceUrl: url })
   try {
+    /** @type {{ m: string }[]} */
+    const pcm = await db.$queryRawUnsafe(
+      "SELECT current_setting('plan_cache_mode') AS m",
+    )
+    if (pcm[0]?.m !== "force_custom_plan")
+      throw new Error(
+        `계획 캐시 고정이 걸리지 않음(plan_cache_mode ${pcm[0]?.m ?? "빈 값"})`,
+      )
     // 서버 판은 측정 전에 읽음 — 못 읽으면 한 시간 측정 뒤가 아니라 여기서 멈춤(R-307 · 「SHOW server_version」의 열 이름이 달라 「?」로 찍힌 일)
     /** @type {{ v: string }[]} */
     const pgv = await db.$queryRawUnsafe(
