@@ -136,7 +136,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await resetQueue(URL_A) // 다음 파일이 빈 큐를 전제로 함(파일 순서는 vitest가 정함)
   await clean()
   await db.$disconnect()

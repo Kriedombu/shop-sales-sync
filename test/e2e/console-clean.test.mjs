@@ -51,7 +51,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await q(URL_A, "DELETE FROM collect_job WHERE dedupe_key = $1", [TAG])
 })
 

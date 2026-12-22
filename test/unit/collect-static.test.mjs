@@ -243,6 +243,78 @@ describe("시험 파일이 큐를 남기지 않음", () => {
   })
 })
 
+const STOP = /[\w$]+\??\.stop(?:\?\.)?\(\)/g
+const CLEANUP = /\b(?:resetQueue|resetSettings|clean|q)\(|TRUNCATE|DELETE FROM/
+
+/**
+ * 띄운 앱 끄기 위반(2026-12-22 R-100) — ① stop()을 기다리지 않음(`await` · 화살표 반환 없이) ② afterAll에서 끄기 전에 DB를 비움.
+ * SIGTERM만 보내고 바로 TRUNCATE하면 아직 도는 서버 작업(연결 뒤 다시 받기)과 교착이 났다(recon-screen 11번 중 5번)
+ * @param {{ file: string, src: string }[]} files
+ */
+export function stopViolations(files) {
+  /** @type {string[]} */
+  const bad = []
+  for (const { file, src } of files) {
+    const code = strip(src)
+    for (const m of code.matchAll(STOP)) {
+      const before = code.slice(Math.max(0, (m.index ?? 0) - 6), m.index)
+      if (!/(?:await |=> )$/.test(before))
+        bad.push(`${file}: 기다리지 않는 ${m[0]}`)
+    }
+    for (const body of callBodies(code, "afterAll")) {
+      const s = body.search(new RegExp(STOP.source))
+      const c = body.search(CLEANUP)
+      if (s >= 0 && c >= 0 && c < s)
+        bad.push(`${file}: afterAll에서 앱을 끄기 전에 DB 정리`)
+    }
+  }
+  return bad
+}
+
+describe("띄운 앱은 끝날 때까지 기다려 끈 뒤 정리(R-100)", () => {
+  it("e2e 시험 · 앱을 띄우는 스크립트: stop()을 모두 기다림 · afterAll에서 끄기가 DB 정리보다 먼저", () => {
+    const root = join(import.meta.dirname, "../..")
+    const files = [
+      ...readdirSync(join(root, "test/e2e"))
+        .filter((x) => x.endsWith(".mjs"))
+        .map((f) => `test/e2e/${f}`),
+      ...["scripts/db/supabase.mjs", "scripts/repro/scenario.mjs"],
+      ...readdirSync(join(root, "scripts/demo"))
+        .filter((x) => x.endsWith(".mjs"))
+        .map((f) => `scripts/demo/${f}`),
+    ].map((file) => ({ file, src: readFileSync(join(root, file), "utf8") }))
+    const one = new RegExp(STOP.source)
+    expect(files.filter((f) => one.test(f.src)).length).toBeGreaterThan(20)
+    expect(stopViolations(files)).toEqual([])
+  })
+
+  it("위반 주입: 기다리지 않는 끄기 · 끄기 전 정리는 걸리고 바른 꼴은 지나감", () => {
+    expect(
+      stopViolations([
+        {
+          file: "a",
+          src: "afterAll(async () => {\n  srv?.stop()\n  await resetQueue(u)\n})",
+        },
+        {
+          file: "b",
+          src: "afterAll(async () => {\n  await resetQueue(u)\n  await srv?.stop()\n})",
+        },
+        { file: "c", src: "try {\n  x()\n} finally {\n  s.stop()\n}" },
+        { file: "d", src: "} finally {\n  mock.stop?.()\n}" },
+        {
+          file: "ok",
+          src: "afterAll(async () => {\n  await browser?.close()\n  await srv?.stop()\n  await resetQueue(u)\n  await clean()\n})\nafterAll(() => srv?.stop())\nawait mock.stop?.()",
+        },
+      ]),
+    ).toEqual([
+      "a: 기다리지 않는 srv?.stop()",
+      "b: afterAll에서 앱을 끄기 전에 DB 정리",
+      "c: 기다리지 않는 s.stop()",
+      "d: 기다리지 않는 mock.stop?.()",
+    ])
+  })
+})
+
 // 먼저 순서 6 결정 6-1 ① · 계획 6-C 3 — 겹쳐 받기 꼴(오프셋 채널 O · 쪽 번호 채널 P)
 // 결과로 보는 시험은 test/e2e/versions.test.mjs V9 · V12(위반 주입 5 · 7이 빨강) — 여기서는 식이 바뀌면 바로 빨강
 describe("시험이 시드 계정 수를 숫자로 박지 않음", () => {

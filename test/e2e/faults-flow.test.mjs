@@ -47,7 +47,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   for (const url of [URL_A, URL_B]) {
     await resetQueue(url) // 다음 파일이 빈 큐 · 꺼진 사고를 전제로 함
     await resetSettings(url)

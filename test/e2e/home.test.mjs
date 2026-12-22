@@ -14,7 +14,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
 })
 
 describe("로그인 → 첫 화면", () => {

@@ -257,6 +257,7 @@ beforeAll(async () => {
 // 매체 G 갱신 토큰은 쓸 때마다 바뀐다 — 이 파일이 돌린 새 토큰을 연결 정보에 되돌려 적어 다음 파일(수집기)이 맞는 토큰을 쓰게 한다
 // (파일 순서는 vitest가 지난 실행 기록으로 정해 CI와 로컬이 다를 수 있음)
 afterAll(async () => {
+  await srv?.stop() // 끈 뒤 되돌림 — 도는 서버가 토큰을 다시 쓰지 않게(R-100)
   for (const tenant of /** @type {const} */ (["a", "b"]))
     for (const [key, c] of Object.entries(cred[tenant])) {
       const [brand, source] = key.split("/")
@@ -268,7 +269,6 @@ afterAll(async () => {
         [c.refresh_token, brand],
       )
     }
-  srv?.stop()
 })
 
 // 시험이 중간에 멈춰도 켠 사고가 다음 시험으로 번지지 않게 모두 끈다
@@ -661,8 +661,7 @@ describe("M6 · M7 결정성 · 고객사 경계", () => {
     const one = hashOf((await allP(await tokenP(), from, to)).items)
     const two = hashOf((await allP(await tokenP(), from, to)).items)
     expect(two).toBe(one)
-    srv.stop()
-    await new Promise((r) => srv.proc.once("exit", r))
+    await srv.stop()
     srv = await startServer({
       port: PORT,
       tenantEnv: env,

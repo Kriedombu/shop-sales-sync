@@ -56,8 +56,8 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await srv?.stop()
   await resetQueue(URL_A) // 다음 파일이 빈 큐를 전제로 함
-  srv?.stop()
   await db.$disconnect()
 })
 

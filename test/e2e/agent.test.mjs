@@ -79,7 +79,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await q(
     URL_A,
     `DELETE FROM daily_group_total WHERE account_id = $1::uuid AND group_kind = 'campaign' AND group_key = $2

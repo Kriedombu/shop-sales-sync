@@ -51,9 +51,9 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await clean() // 다음 파일의 수집이 켜진 사고를 만나지 않게
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
+  await clean() // 다음 파일의 수집이 켜진 사고를 만나지 않게
 })
 
 async function clean() {

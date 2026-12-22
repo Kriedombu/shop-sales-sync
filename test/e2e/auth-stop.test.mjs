@@ -53,9 +53,9 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await srv?.stop()
   await resetQueue(URL_A)
   await resetSettings(URL_A)
-  srv?.stop()
   await db.$disconnect()
 })
 

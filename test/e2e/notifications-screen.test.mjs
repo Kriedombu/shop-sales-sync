@@ -45,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await clean()
   await resetQueue(URL_A) // 다음 파일이 빈 큐를 전제로 함
 })

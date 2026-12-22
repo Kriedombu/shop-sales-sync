@@ -43,7 +43,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await resetQueue(URL_A)
   await resetSettings(URL_A)
   await db.$disconnect()

@@ -57,9 +57,9 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await srv?.stop()
   await resetQueue(DB.a) // 다음 파일이 빈 큐를 전제로 함(파일 순서는 vitest가 정함)
   await resetQueue(DB.b) // 다음 파일이 빈 큐를 전제로 함(파일 순서는 vitest가 정함)
-  srv?.stop()
 })
 
 beforeEach(async () => {
@@ -114,7 +114,7 @@ describe("C12 예약 주소 보호 (T-12)", () => {
       expect(r.status).toBe(500)
       expect(await r.json()).toMatchObject({ code: "CONFIG" })
     } finally {
-      s.stop()
+      await s.stop()
     }
     expect(await counts()).toEqual({
       a: { jobs: 0, trig: 0 },
@@ -216,7 +216,7 @@ describe("C10 고객사 A의 DB가 끊긴 채 예약 (T-10)", () => {
       ])
       expect(s.stderr()).not.toMatch(/postgresql:\/\//)
     } finally {
-      s.stop()
+      await s.stop()
     }
   })
 })

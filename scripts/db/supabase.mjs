@@ -32,6 +32,7 @@ import { TOTALS_DIFF_SQL } from "../../lib/collect/totals.mjs"
 import { CLEAR_COLLECTED_SQL } from "../../lib/db/tables.mjs"
 import { runReconChecks } from "../deploy/recon-check.mjs"
 import { assertPortFree } from "../lib/port-free.mjs"
+import { stopProc } from "../lib/stop-proc.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -471,13 +472,13 @@ async function startMock() {
   for (;;) {
     if ((await fetch(`${base}/login`).catch(() => null))?.status === 200) break
     if (Date.now() > end) {
-      server.kill("SIGTERM")
+      await stopProc(server)
       throw new Error("60초 안에 모의 서버가 뜨지 않음")
     }
     await new Promise((r) => setTimeout(r, 300))
   }
   const faultsOff = mockFaultsOff(base, adminKey)
-  return { base, faultsOff, stop: () => server.kill("SIGTERM") }
+  return { base, faultsOff, stop: () => stopProc(server) }
 }
 
 /** 수집 데이터의 크기 · 판정 재료 @param {string} url */
@@ -556,7 +557,7 @@ export async function recollectAll(tenants, now = Date.now()) {
       }
     }
   } finally {
-    mock.stop()
+    await mock.stop()
   }
   return failed
 }
@@ -566,12 +567,12 @@ export async function recollectAll(tenants, now = Date.now()) {
 export const RECON_BACKFILL_DAYS = 62
 
 /**
- * recollect-recon(뒤 순서 13-G): 마이그레이션 · 시드가 새로 만든 은행 · 정산서 계정만 모의 데이터 60일을 받는다(비우지 않음).
+ * recollect-recon(뒤 순서 13-G): 마이그레이션 · 시드가 새로 만든 은행 · 정산서 계정만 모의 데이터 RECON_BACKFILL_DAYS(62)일을 받는다(비우지 않음).
  * 예약 수집은 지난 7일만 받으므로 그대로 두면 7일보다 앞서 발행돼 이번 주에 지급된 정산서가 없어 그 입금이 「정산서 없는 입금」으로
  * 잘못 뜬다(시험은 62일을 받고 안 맞음 0 — test/db/recon.test.mjs T-90). 다시 셈은 작업이 끝날 때마다 돌고, 끝에 배포 뒤 확인과
  * 같은 대조 검사(scripts/deploy/recon-check.mjs — 예약 줄은 뺌)로 판정한다. 은행 · 정산서 곳에 켜진 모의 사고만 끈다
  * @param {TenantConfig[]} tenants
- * @param {{ now?: number, days?: number, mock?: { base: string, faultsOff?: (tenant: string, only?: (s: string) => boolean) => Promise<number>, stop?: () => void } }} [o]
+ * @param {{ now?: number, days?: number, mock?: { base: string, faultsOff?: (tenant: string, only?: (s: string) => boolean) => Promise<number>, stop?: () => Promise<void> } }} [o]
  *   mock: 시험이 띄운 모의 서버(없으면 이 기계에서 빌드한 앱을 띄움) · days: 받는 날 수(시험의 위반 주입만 바꿈)
  */
 export async function recollectRecon(tenants, o = {}) {
@@ -652,7 +653,7 @@ export async function recollectRecon(tenants, o = {}) {
       }
     }
   } finally {
-    if (!o.mock) mock.stop?.()
+    if (!o.mock) await mock.stop?.()
   }
   return failed
 }
@@ -710,8 +711,7 @@ async function main() {
         migrate: "마이그레이션 · 시드",
         check: "연결 확인",
         "recollect-all": "수집 데이터 비우고 처음부터 다시 받기(60일)",
-        "recollect-recon":
-          "은행 · 정산서 계정만 60일 받기(비우지 않음) · 입금 대조 검사",
+        "recollect-recon": `은행 · 정산서 계정만 ${RECON_BACKFILL_DAYS}일 받기(비우지 않음) · 입금 대조 검사`,
       }[mode]
     } — 고객사 ${tenants.map((t) => t.id).join(" · ")}`,
   )

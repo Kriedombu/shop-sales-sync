@@ -35,7 +35,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await resetSettings(URL_A)
 })
 

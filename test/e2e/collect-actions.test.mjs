@@ -102,7 +102,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   await q(
     URL_A,
     "DELETE FROM operator_action WHERE kind IN ('job.ack', 'job.rerun')",

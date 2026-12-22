@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process"
 import { join } from "node:path"
 import { assertPortFree } from "../../scripts/lib/port-free.mjs"
+import { stopProc } from "../../scripts/lib/stop-proc.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 
@@ -42,9 +43,8 @@ export async function startServer({ port, tenantEnv, extraEnv = {} }) {
     base,
     proc,
     stderr: () => stderr,
-    stop: () => {
-      proc.kill("SIGTERM")
-    },
+    /** 끄고 끝날 때까지 기다림 — 정리(resetQueue 등)는 이 뒤에(R-100) */
+    stop: () => stopProc(proc),
   }
 }
 

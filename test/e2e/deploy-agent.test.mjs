@@ -48,7 +48,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   for (const url of [URL_A, URL_B]) {
     await resetQueue(url) // 다음 파일이 빈 큐 · 꺼진 사고 · 시드 예산을 전제로 함
     await resetSettings(url)
@@ -86,6 +86,48 @@ describe("배포 뒤 확인 — 에이전트 줄 A1 – A5 (12-G · 판정 G6)",
       },
       { timeoutMs: 170000, what: "매체 G 처음부터 다시 받기 끝" },
     )
+    // 운영 재현(2026-12-22 R-205): 앞 확인의 F13(계정마다 급증 · 바뀜으로 남음)을 다음 예약이 다른 브랜드 계정에서 받아 둔 상태 —
+    // 브랜드 2 매체 G를 급증째 받아 두면 확인의 한 실행이 제안 둘을 낸다. 옛 확인은 「그 계정의 가장 최근 대기 제안」을 골라
+    // 화면이 승인한 카드와 다른 제안을 봤다(A4 빨강)
+    const off = await fetch(`${srv.base}/mock/_admin/faults`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${ADMIN_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        tenant: "a",
+        source: "ad-g",
+        fault: "ad_spike",
+        on: true,
+      }),
+    })
+    expect(off.status, await off.clone().text()).toBe(200)
+    const [b2] = await q(
+      URL_A,
+      "SELECT id::text FROM source_account WHERE source_code = 'ad-g' ORDER BY brand_id DESC LIMIT 1",
+    )
+    const [{ n: jobsBefore }] = await q(
+      URL_A,
+      "SELECT count(*)::int AS n FROM collect_job WHERE account_id = $1::uuid",
+      [b2.id],
+    )
+    await page.goto(`${srv.base}/connections/${b2.id}`, {
+      waitUntil: "networkidle0",
+    })
+    await press(page, "지금 수집", "main")
+    await until(
+      async () => {
+        const [r] = await q(
+          URL_A,
+          `SELECT count(*)::int AS n, count(*) FILTER (WHERE status <> 'done')::int AS open
+             FROM collect_job WHERE account_id = $1::uuid`,
+          [b2.id],
+        )
+        return r.n > jobsBefore && r.open === 0 ? true : null
+      },
+      { timeoutMs: 120000, what: "브랜드 2 매체 G 급증째 받기 끝" },
+    )
     await page.browserContext().close()
 
     const r = spawnSync("node", ["scripts/deploy/check.mjs", "agent"], {
@@ -96,6 +138,9 @@ describe("배포 뒤 확인 — 에이전트 줄 A1 – A5 (12-G · 판정 G6)",
     })
     expect(r.stdout, r.stderr).toMatch(/판정: 통과 — \d+개 모두/)
     expect(r.status).toBe(0)
+    // 주입이 걸렸는가 — 이번 실행이 브랜드 1 · 2의 급증마다 제안(둘)
+    expect(r.stdout).toMatch(/이번 실행 제안 2건/)
+    expect(r.stdout).toMatch(/승인한 카드 \S+ · 상태 executed/)
     for (const id of [
       "A1 서랍 모의 띠",
       "A2 사고 스위치 F13 켬",

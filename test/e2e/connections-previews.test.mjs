@@ -29,7 +29,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
 })
 
 /** 가로 스크롤 · axe · checkRender(screens.test.mjs와 같은 판정) */

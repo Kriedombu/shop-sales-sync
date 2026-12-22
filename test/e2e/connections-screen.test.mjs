@@ -68,7 +68,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
   if (saved) {
     await q(
       URL_A,

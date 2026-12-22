@@ -41,7 +41,7 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   await browser?.close()
-  srv?.stop()
+  await srv?.stop()
 })
 
 /** 쿠키를 나누지 않는 새 창(로그인한 창과 손님 창이 섞이지 않게) */

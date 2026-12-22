@@ -3,7 +3,7 @@
 //   A1 매출 쪽 「질문하기」 → 서랍 모의 띠(「모의 응답 — 실제 AI를 부르지 않습니다」)
 //   A2 사고 스위치 「매체 G — F13 광고비 급증」 켬 → 그 연결 하나 「지금 수집」 → 큐가 가라앉음(집계 표를 직접 고치지 않음)
 //   A3 급증을 묻고 → 제안 카드 → 「승인」 → 확인 창 「승인하고 실행」 → 카드 결과 글
-//   A4 DB: 제안 executed · 매체 예산(모의 매체 표) = 제안 금액 · 이번 실행 모두 mode=mock · 토큰 0 · 응답 어디에도 키 꼴(sk-ant-) 없음
+//   A4 DB: 승인한 카드의 제안(이번 실행의 제안 가운데 누른 단추가 든 카드) executed · 매체 예산(모의 매체 표) = 제안 금액 · 이번 실행 모두 mode=mock · 토큰 0 · 응답 어디에도 키 꼴(sk-ant-) 없음
 //   A5 기록 한 건 서랍(/agent/<ID> → /agent?run=)에 질문 → 모델 왕복 → 도구 → 답 · 제안 → 결정 → 실행이 시간 순서로
 // 남는 것: 이 실행 기록 · 바뀐 모의 예산 · 매체 G 어제 광고비의 급증(F13은 「바뀜으로 남음」 — 데모 자료). 사고 스위치는 한 번 쓰고 꺼진다
 import puppeteer from "puppeteer"
@@ -12,6 +12,28 @@ import { press, pressAction } from "../../test/e2e/press.mjs"
 const ASK = "광고비가 급증한 캠페인이 있나요?"
 const FAULT = "매체 G — F13 광고비 급증"
 const KEY_SHAPE = /sk-ant-[A-Za-z0-9_-]{8,}/
+
+/**
+ * 한 실행의 제안 — 그 실행이 만든 것 + 같은 캠페인에 대기 중이라 다시 보인 것(lib/agent/runs.ts 기록 서랍과 같은 규칙)
+ * @param {(sql: string, args?: unknown[]) => Promise<any[]>} db
+ * @param {string} runId
+ * @returns {Promise<{ id: string, campaign_id: string, campaign_name: string | null, won: string, status: string }[]>}
+ */
+export function runProposals(db, runId) {
+  return db(
+    `SELECT p.id::text, p.campaign_id, p.proposed_won::text AS won, p.status::text AS status,
+       (SELECT g.group_name FROM daily_group_total g
+         WHERE g.account_id = p.account_id AND g.group_kind = 'campaign' AND g.group_key = p.campaign_id
+         ORDER BY g.business_day DESC LIMIT 1) AS campaign_name
+       FROM agent_proposal p
+      WHERE p.run_id = $1::uuid OR p.id IN (
+        SELECT (st.output->>'proposalId')::uuid FROM agent_step st
+         WHERE st.run_id = $1::uuid AND st.tool = 'propose_budget_change' AND NOT st.is_error
+           AND st.output ? 'proposalId')
+      ORDER BY p.created_at, p.id`,
+    [runId],
+  )
+}
 
 /**
  * @param {{
@@ -134,22 +156,47 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
     )
 
     // A3 묻고 → 제안 → 승인 → 실행
+    // 제안은 「이번 실행」의 것으로 고른다 — 한 실행이 급증 캠페인마다 제안을 내고(F13은 계정마다 급증 · 바뀜으로 남음),
+    // 같은 캠페인에 대기 제안이 있으면 새로 만들지 않고 그것을 다시 보인다(SC-2.4). 「그 계정의 가장 최근 대기 제안」으로 고르면
+    // 화면이 승인한 카드와 다른 제안을 보게 된다(2026-12-22 운영 — 제안 둘 중 G2-01을 승인했는데 G1-01을 봄 · R-205)
     await go("/")
     await pressAction(page, "질문하기")
     await press(page, ASK, '[role="dialog"]')
     const proposed = await seen("일 예산을", 90000)
-    const [p] = await db(
-      `SELECT id::text, run_id::text, campaign_id, proposed_won::text AS won FROM agent_proposal
-        WHERE account_id = $1::uuid AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
-      [acc.id],
+    const [run] = await db(
+      `SELECT id::text FROM agent_run WHERE started_at >= $1 AND question = $2
+        ORDER BY started_at DESC LIMIT 1`,
+      [startedAt, ASK],
     )
+    const props = run ? await runProposals(db, run.id) : []
+    const waiting = props.filter((x) => x.status === "pending")
     check(
       "A3 급증 → 제안 카드",
-      proposed && Boolean(p),
-      p ? `캠페인 ${p.campaign_id} · 제안 ${p.won}원` : "대기 제안 없음",
+      proposed && waiting.length > 0,
+      run
+        ? `이번 실행 제안 ${props.length}건(대기 ${waiting.length}) — ${props.map((x) => `${x.campaign_id} ${x.won}원`).join(" · ")}`
+        : "이번 실행 없음",
     )
-    if (!p) return
+    if (!run || waiting.length === 0) return
     await press(page, "승인", '[role="dialog"]')
+    // 누른 단추(press가 남긴 표지)가 든 카드 → 그 카드의 캠페인 = 승인한 제안
+    const clicked = await page.evaluate(
+      (/** @type {{ id: string, keys: string[] }[]} */ list) => {
+        let el = document.querySelector("[data-e2e-press]")
+        for (; el; el = el.parentElement) {
+          const text = /** @type {HTMLElement} */ (el).innerText ?? ""
+          const hit = list.filter((x) => x.keys.some((k) => text.includes(k)))
+          if (hit.length === 1) return hit[0].id
+          if (hit.length > 1) return null
+        }
+        return null
+      },
+      waiting.map((x) => ({
+        id: x.id,
+        keys: [x.campaign_id, x.campaign_name ?? ""].filter((k) => k !== ""),
+      })),
+    )
+    const p = waiting.find((x) => x.id === clicked)
     await seen("예산을 바꿀까요?", 20000)
     await press(page, "승인하고 실행", '[role="alertdialog"]')
     check(
@@ -158,19 +205,23 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
       "「승인했습니다. 매체 예산을 …」",
     )
 
-    // A4 DB 판정
-    const [after] = await db(
-      `SELECT p.status::text AS s, b.amount_won::text AS budget
-         FROM agent_proposal p
-         LEFT JOIN source_credential c ON c.account_id = p.account_id
-         LEFT JOIN mock.budget b ON b.client_id = c.client_id AND b.campaign_id = p.campaign_id
-        WHERE p.id = $1::uuid`,
-      [p.id],
-    )
+    // A4 DB 판정 — 승인한 카드의 제안
+    const [after] = p
+      ? await db(
+          `SELECT p.status::text AS s, b.amount_won::text AS budget
+             FROM agent_proposal p
+             LEFT JOIN source_credential c ON c.account_id = p.account_id
+             LEFT JOIN mock.budget b ON b.client_id = c.client_id AND b.campaign_id = p.campaign_id
+            WHERE p.id = $1::uuid`,
+          [p.id],
+        )
+      : []
     check(
       "A4 제안 실행됨 · 매체 예산 = 제안 금액",
-      after?.s === "executed" && after?.budget === p.won,
-      `상태 ${after?.s} · 매체 예산 ${after?.budget} · 제안 ${p.won}`,
+      Boolean(p) && after?.s === "executed" && after?.budget === p?.won,
+      p
+        ? `승인한 카드 ${p.campaign_id} · 상태 ${after?.s} · 매체 예산 ${after?.budget} · 제안 ${p.won}`
+        : "누른 카드의 제안을 찾지 못함",
     )
     const runs = await db(
       `SELECT mode::text, input_tokens, output_tokens FROM agent_run WHERE started_at >= $1`,
@@ -186,8 +237,8 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
     )
 
     // A5 기록 한 건 서랍 — 시간줄 제목(굵은 글) 순서
-    await go(`/agent/${p.run_id}`)
-    const moved = new URL(page.url()).searchParams.get("run") === p.run_id
+    await go(`/agent/${run.id}`)
+    const moved = new URL(page.url()).searchParams.get("run") === run.id
     const shown = await seen("매체 요청 ID", 30000)
     const order = await page.evaluate(() => {
       const titles = [

@@ -239,7 +239,7 @@
 
 1. Supabase 대시보드의 그 프로젝트에서 되살리기(restore)를 누릅니다 — 걸리는 시간은 확인 필요
 2. `pnpm check:supabase` — 연결 구성(트랜잭션 풀러 6543 · 세션 풀러 5432) · 마이그레이션 · 고객사 표지 · 격리 · 잠금 끊기 · DB 쪽 트랜잭션 한도를 판정합니다. 결과는 `.test-tmp/supabase-check.txt`입니다([D-009](docs/decisions.md) · `scripts/db/supabase.mjs:6-19`)
-3. 마이그레이션 판정이 빠졌으면 `pnpm db:migrate:supabase` — 고객사 DB마다 따로 마이그레이션하고 시드를 넣습니다. 시드는 몇 번 돌려도 같은 결과입니다(`scripts/db/supabase.mjs:661-685` · `lib/db/seed.mjs:3`)
+3. 마이그레이션 판정이 빠졌으면 `pnpm db:migrate:supabase` — 고객사 DB마다 따로 마이그레이션하고 시드를 넣습니다. 시드는 몇 번 돌려도 같은 결과입니다(`scripts/db/supabase.mjs:662-686` · `lib/db/seed.mjs:3`)
 4. 멈춘 동안의 수집을 메웁니다
    - 멈춘 기간이 7일 안이면 다음 예약이나 「지금 수집」이 지난 7일을 다시 받습니다(`lib/collect/config.mjs:39`)
    - 7일보다 길면 수집 로그의 「기간 다시 수집」으로 빈 기간을 받습니다(31일까지 — `lib/ops/runs.ts:20`)
