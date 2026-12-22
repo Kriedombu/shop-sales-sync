@@ -8,6 +8,9 @@
 //    자리를 가정한 시험(매출 「질문하기」)이 생겨 2026-12-22 CI 4건 빨강(재현 R-086)
 // ⑥ beforeAll이 모은 표(COLLECT_TABLES)에 넣은 준비를 같은 파일의 시험 본문이 비우지 않는다(seedSales · resetQueue ·
 //    CLEAR_COLLECTED_SQL) — 앞 시험이 뒤 시험의 준비를 지운다(2026-12-22 실제 모드 급증 질문 시험 · 재현 R-088). 준비는 그 시험 안에
+// ⑦ e2e는 확인 출력의 제안 건수를 숫자로 단언하지 않는다 — 모의 매체 G는 날마다 캠페인 수가 달라 저절로 급증이 생기고
+//    한국 00 – 09시에는 「어제」(UTC 날짜)가 시각 비율로 차올라 같은 코드가 시각에 따라 2건 · 3건이 된다(2026-12-23 CI 빨강 둘 · 재현 R-310).
+//    주입한 캠페인이 제안 줄에 있는지를 단언한다
 // ④ axe는 test/e2e/axe.mjs 한 곳에서만 돌리고 건너뛸 규칙(KNOWN)도 거기 하나 — 화면 시험 여덟 파일에 베낀 KNOWN을
 //    디자인 시스템이 고친 뒤 따로 지워야 했다(2026-12-20 kriedombu-ui v0.12.0 · 재현 기록 「베낀 목록」)
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -143,6 +146,15 @@ export function newPageViolations(
       ({ file, src }) =>
         !file.endsWith("/open-page.mjs") && /\.newPage\s*\(/.test(src),
     )
+    .map(({ file }) => file.replace(ROOT + "/", ""))
+}
+
+/** 위반: e2e가 「제안 N건」을 숫자 그대로 단언(정규식 · 글 안의 「제안 2건」 — \d로 쓴 줄 고르기는 됨) */
+export function proposalCountViolations(
+  /** @type {{ file: string, src: string }[]} */ files,
+) {
+  return files
+    .filter(({ src }) => /제안 [0-9]+건/.test(src))
     .map(({ file }) => file.replace(ROOT + "/", ""))
 }
 
@@ -331,6 +343,22 @@ describe("시험 위생", () => {
       "/x/c.test.mjs",
       "/x/d.test.mjs",
     ])
+  })
+
+  it("e2e는 제안 건수를 숫자로 단언하지 않음(주입한 캠페인을 단언)", () => {
+    expect(proposalCountViolations(read(["test/e2e"]))).toEqual([])
+    expect(
+      proposalCountViolations([
+        {
+          file: "/x/bad.mjs",
+          src: "expect(r.stdout).toMatch(/이번 실행 제안 2건/)",
+        },
+        {
+          file: "/x/ok.mjs",
+          src: "lines.find((l) => /이번 실행 제안 \\d+건/.test(l))\nexpect(line).toMatch(/G1-01 \\d+원/)",
+        },
+      ]),
+    ).toEqual(["/x/bad.mjs"])
   })
 
   it("검사가 위반을 잡음(견본)", () => {

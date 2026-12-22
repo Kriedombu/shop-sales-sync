@@ -22,6 +22,11 @@ const ROOT = join(import.meta.dirname, "../..")
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
 
+/** 확인 출력의 「이번 실행 제안 N건 … — 캠페인 금액 · …」 한 줄(없으면 빈 글 — 단언이 빨강) @param {string} out */
+function proposalLine(out) {
+  return out.split("\n").find((l) => /이번 실행 제안 \d+건/.test(l)) ?? ""
+}
+
 async function clean() {
   for (const url of [URL_A, URL_B]) {
     await resetQueue(url) // 다음 파일이 빈 큐 · 꺼진 사고 · 시드 예산을 전제로 함
@@ -138,8 +143,11 @@ describe("배포 뒤 확인 — 에이전트 줄 A1 – A5 (12-G · 판정 G6)",
     })
     expect(r.stdout, r.stderr).toMatch(/판정: 통과 — \d+개 모두/)
     expect(r.status).toBe(0)
-    // 주입이 걸렸는가 — 이번 실행이 브랜드 1 · 2의 급증마다 제안(둘)
-    expect(r.stdout).toMatch(/이번 실행 제안 2건/)
+    // 주입이 걸렸는가 — 이번 실행이 브랜드 1 · 2의 주입한 급증(계정마다 ID 순 첫 캠페인 G1-01 · G2-01)마다 제안.
+    // 건수를 정확히 단언하지 않는다(재현 R-310): 모의 매체 G는 날마다 캠페인 수가 달라 앞 7일 평균이 낮은 캠페인이
+    // 저절로 급증이 되고, 한국 00 – 09시에는 「어제」(G는 UTC 날짜)가 지금 시각 비율로 차올라 같은 코드가 시각에 따라 2건 · 3건이 된다
+    expect(proposalLine(r.stdout)).toMatch(/G1-01 \d+원/)
+    expect(proposalLine(r.stdout)).toMatch(/G2-01 \d+원/)
     expect(r.stdout).toMatch(/승인한 카드 \S+ · 상태 executed/)
     for (const id of [
       "A1 서랍 모의 띠",
