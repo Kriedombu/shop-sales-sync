@@ -201,6 +201,10 @@ describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
 
 describe("perf/run.sh — 위반 주입(가짜 docker · 측정)(T-106 실행기 · D-049)", () => {
   /** @param {Record<string, string>} bins @param {string} measure 가짜 측정(vitest 자리) 몸 */
+  /** 가짜 docker — inspect는 공유 메모리 바이트를 답함(1GB · R-306) */
+  const docker = (/** @type {number} */ shm = 1073741824) =>
+    `case "$1" in inspect) echo ${shm} ;; ps) echo cid ;; esac; exit 0`
+  const DOCKER_OK = docker()
   const run = (bins, measure = "exit 0") => {
     const out = mkdtempSync(join(TMP, "perf-"))
     const bin = fakeBin({ ...bins, "fake-vitest": measure })
@@ -233,9 +237,28 @@ describe("perf/run.sh — 위반 주입(가짜 docker · 측정)(T-106 실행기
     expect(ms).toBeLessThan(15_000)
   })
 
+  it("로컬 DB 공유 메모리(/dev/shm)가 512MB 미만이면 시작 전 확인에서 멈춤(R-306) — 측정은 돌지 않음", () => {
+    const { r, sum, ms, out } = run(
+      { docker: docker(67108864) },
+      'echo called > "$PERF_BODY.called"; exit 0',
+    )
+    expect(r.status).toBe(2)
+    expect(sum.split("\n")[0]).toMatch(
+      /^판정: 중단 — 시작 전 확인 · 로컬 DB 공유 메모리\(\/dev\/shm\) 64MB/,
+    )
+    expect(existsSync(join(out, "perf-body.txt.called"))).toBe(false)
+    expect(ms).toBeLessThan(15_000)
+    // 답이 숫자가 아니어도(컨테이너를 못 찾음) 0으로 보고 멈춤
+    const z = run({
+      docker: 'case "$1" in inspect) echo "no such object" ;; esac; exit 0',
+    })
+    expect(z.r.status).toBe(2)
+    expect(z.sum.split("\n")[0]).toMatch(/공유 메모리\(\/dev\/shm\) 0MB/)
+  })
+
   it("측정 도중 중단 낱말(시험 DB 연결 거절) → 끊고 「중단 — 측정」 · 손주까지", () => {
     const { r, sum, ms } = run(
-      { docker: "exit 0" },
+      { docker: DOCKER_OK },
       'sleep 43.7 & echo "Error: connect ECONNREFUSED 127.0.0.1:55432"; sleep 30; exit 0',
     )
     expect(r.status).toBe(99)
@@ -247,17 +270,17 @@ describe("perf/run.sh — 위반 주입(가짜 docker · 측정)(T-106 실행기
   it("측정 본문의 판정을 맨 위로 · 본문 없음 · 통과라 적고 실패로 끝남은 실패", () => {
     const body = (/** @type {string} */ first, /** @type {number} */ code) =>
       `printf '%s\\n' '${first}' '경우 줄' > "$PERF_BODY"; exit ${code}`
-    const a = run({ docker: "exit 0" }, body("판정: 실패 — 측정 무효 1건", 1))
+    const a = run({ docker: DOCKER_OK }, body("판정: 실패 — 측정 무효 1건", 1))
     expect(a.r.status).toBe(1)
     expect(a.sum.split("\n")[0]).toMatch(/^판정: 실패 — 측정 무효 1건 · 모두/)
     expect(a.sum).toContain("경우 줄")
 
-    const b = run({ docker: "exit 0" }, "exit 1")
+    const b = run({ docker: DOCKER_OK }, "exit 1")
     expect(b.sum.split("\n")[0]).toMatch(
       /^판정: 실패 — 종료 코드 1 · 본문 없음/,
     )
 
-    const c = run({ docker: "exit 0" }, body("판정: 통과 — 꼴 셋", 1))
+    const c = run({ docker: DOCKER_OK }, body("판정: 통과 — 꼴 셋", 1))
     expect(c.sum.split("\n")[0]).toMatch(
       /^판정: 실패 — 종료 코드 1\(본문은 통과라 적었으나/,
     )

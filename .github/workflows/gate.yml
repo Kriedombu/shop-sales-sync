@@ -41,6 +41,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres -d sss_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
+          --shm-size 1g
     env:
       GUARD_WORDS: ${{ secrets.GUARD_WORDS }}
       DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/sss_test

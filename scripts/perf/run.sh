@@ -31,6 +31,14 @@ if ! docker info > /dev/null 2>&1; then
 elif ! docker compose -p shop-sales-sync up -d --wait >> "$LOG" 2>&1; then
   VERDICT="판정: 중단 — 시작 전 확인 · 로컬 DB(Docker compose)를 띄우지 못함"
   STATUS=2
+else
+  # 병렬 쿼리의 공유 메모리 — 64MB(Docker 기본)면 30분 뒤 90일 측정에서 멈춤(R-306). compose.yaml shm_size가 걸린 컨테이너인지
+  SHM="$(docker inspect -f '{{.HostConfig.ShmSize}}' "$(docker compose -p shop-sales-sync ps -q postgres 2>> "$LOG")" 2>> "$LOG")"
+  case "$SHM" in '' | *[!0-9]*) SHM=0 ;; esac
+  if [ "$SHM" -lt 536870912 ]; then
+    VERDICT="판정: 중단 — 시작 전 확인 · 로컬 DB 공유 메모리(/dev/shm) $((SHM / 1048576))MB — 512MB 이상이어야 함(compose.yaml shm_size · 옛 컨테이너면 docker compose -p shop-sales-sync up -d --force-recreate)"
+    STATUS=2
+  fi
 fi
 if [ "$STATUS" = 0 ]; then
   echo "… 측정 도는 중 — $(date +%H:%M:%S) 시작(데이터 만들기 몇 분 + 꼴 셋 측정 수십 분 추정) · 멈추려면 Ctrl-C(끊고 「중단」으로 요약 · 알림)"

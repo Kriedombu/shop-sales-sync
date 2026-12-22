@@ -2,6 +2,9 @@
 services:
   postgres:
     image: postgres:17.7
+    # 병렬 쿼리가 쓰는 공유 메모리(/dev/shm) — Docker 기본 64MB로는 30만 건 측정(pnpm perf)이
+    # 「could not resize shared memory segment … No space left on device」로 멈춤(재현 R-306). 실행기가 시작 전에 512MB 이상인지 봄
+    shm_size: 1gb
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
