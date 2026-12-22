@@ -25,8 +25,6 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
   // 뒤 순서 13(입금 대조) — T-90 – T-96 · T-99는 test/unit/recon-rules · test/db/recon(13-D) · T-97 · T-98은 e2e/recon-screen(13-F)
   // 뒤 순서 14(운영 지표 · 성능 기록) — 14-C – 14-F에서 시험을 만들면 그 줄을 지움(unit/spec-evidence가 남은 줄을 잡음)
-  "T-100": "뒤 순서 14-F 지표 = 따로 센 SQL",
-  "T-101": "뒤 순서 14-F 한국 날짜 경계 · 기간",
   "T-102": "뒤 순서 14-F 사고 → 실패율 · 실행 목록",
   "T-103": "뒤 순서 14-F 빈 · 조회자 · 오류",
   "T-104": "뒤 순서 14-E 측정 DB 30만 건 · 분포",

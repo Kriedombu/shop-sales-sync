@@ -3,6 +3,7 @@
 // 주소 /layout-preview/collect/checks?state= 기본(없음) · empty · loading · error · many · long — 실제 데이터 화면은 test/e2e/checks-screen.test.mjs가 찍는다
 import { dateTimeText } from "kriedombu-ui"
 import { checkRow, type ChecksPage } from "@/lib/data/checks"
+import { RUN_FILTER_ALL } from "@/lib/data/runs"
 import { BASE, conflict, gap } from "../check-samples"
 import { CollectView } from "@/app/(app)/collect/collect-view"
 import Loading from "@/app/(app)/collect/loading"
@@ -71,7 +72,7 @@ export default async function ChecksPreview({
         ],
         unchecked: 3,
       }}
-      filter={{ page: 1, trigger: "all", status: "all", q: "" }}
+      filter={RUN_FILTER_ALL}
       runs={{
         rows: [
           {
@@ -93,7 +94,7 @@ export default async function ChecksPreview({
         ],
         total: 1,
         page: 1,
-        filter: { page: 1, trigger: "all", status: "all", q: "" },
+        filter: RUN_FILTER_ALL,
       }}
       hours={Array.from({ length: 12 }, (_, i) => ({
         hour: String(i * 2).padStart(2, "0"),

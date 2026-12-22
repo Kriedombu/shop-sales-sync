@@ -6,7 +6,12 @@
 import { dateTimeText } from "kriedombu-ui"
 import { CollectView, type RunView } from "@/app/(app)/collect/collect-view"
 import Loading from "@/app/(app)/collect/loading"
-import type { CollectAlerts, HourBar, RunFilter } from "@/lib/data/runs"
+import {
+  RUN_FILTER_ALL,
+  type CollectAlerts,
+  type HourBar,
+  type RunFilter,
+} from "@/lib/data/runs"
 import { checkRow } from "@/lib/data/checks"
 import { BASE as CHECKS } from "../check-samples"
 import { drawerSample } from "../job-samples"
@@ -16,7 +21,7 @@ const AT = (min: number) =>
     new Date(Date.parse("2026-12-18T09:00:04Z") - min * 60000).toISOString(),
   )
 
-const ALL: RunFilter = { page: 1, trigger: "all", status: "all", q: "" }
+const ALL: RunFilter = RUN_FILTER_ALL
 
 const run = (
   i: number,

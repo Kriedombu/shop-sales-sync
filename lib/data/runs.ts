@@ -5,7 +5,8 @@
 // - 데이터 접근 층은 고객사 인자를 받지 않고 세션의 DB만 쓴다 — 다른 고객사의 줄은 내 DB에 없다(E14)
 // - 화면 · 내려받기가 같은 함수를 쓴다(결정 8-5 ① — 화면 표와 파일이 어긋나지 않게)
 import { dateTimeText } from "kriedombu-ui"
-import { kstDay, kstStart } from "../collect/time.mjs"
+import { addDays, isDay, kstDay, kstStart } from "../collect/time.mjs"
+import { FAULT_SOURCES } from "../faults/catalog.mjs"
 import { BRAND_NAME } from "../db/brand.mjs"
 import type { Session } from "../auth/session-core"
 import { IN_FLIGHT_MS } from "./jobs"
@@ -60,7 +61,29 @@ export type RunFilter = {
   status: RunState | "all"
   /** 실행 ID 앞부분 · 요청 ID */
   q: string
+  /** 뒤 순서 14(운영 지표에서 걸어 옴): 그 곳의 작업이 든 실행만 — "" 전체 */
+  source: string
+  /** 끝내 실패 작업(source가 있으면 그 곳의)이 든 실행만 */
+  failed: boolean
+  /** 실행을 받은 한국 날짜(끝 포함) — 둘 다 있을 때만 · "" 없음 */
+  from: string
+  to: string
 }
+
+/** 거르기 없음(견본 · 시험) */
+export const RUN_FILTER_ALL: RunFilter = {
+  page: 1,
+  trigger: "all",
+  status: "all",
+  q: "",
+  source: "",
+  failed: false,
+  from: "",
+  to: "",
+}
+
+/** 실행 목록 기간 거르기의 한도(내려받기와 같음) */
+export const RUNS_RANGE_MAX_DAYS = 92
 
 export type RunRow =
   | {
@@ -105,13 +128,23 @@ export type RunsPage = {
 const one = (v: string | string[] | undefined) =>
   (Array.isArray(v) ? v[0] : v) ?? ""
 
-/** 주소(?page · trigger · status · q) → 거르기. 모르는 값은 「전체」 */
+/** 주소(?page · trigger · status · q · source · failed · from · to) → 거르기. 모르는 값 · 틀린 기간은 그 거르기만 뺌 */
 export function runFilterOf(
   sp: Record<string, string | string[] | undefined>,
+  today = kstDay(Date.now()),
 ): RunFilter {
   const n = Number(one(sp.page))
   const t = one(sp.trigger)
   const st = one(sp.status)
+  const src = one(sp.source)
+  const f = one(sp.from)
+  const to = one(sp.to)
+  const okRange =
+    isDay(f) &&
+    isDay(to) &&
+    f <= to &&
+    to <= today &&
+    addDays(f, RUNS_RANGE_MAX_DAYS - 1) >= to
   return {
     page: Number.isInteger(n) && n > 1 ? n : 1,
     trigger: (RUN_TRIGGERS as readonly string[]).includes(t)
@@ -121,6 +154,10 @@ export function runFilterOf(
       ? (st as RunState)
       : "all",
     q: one(sp.q).trim().slice(0, 80),
+    source: FAULT_SOURCES.some((x) => x.code === src) ? src : "",
+    failed: one(sp.failed) === "1",
+    from: okRange ? f : "",
+    to: okRange ? to : "",
   }
 }
 
@@ -130,6 +167,12 @@ export function runSearch(f: Partial<RunFilter>) {
   if (f.trigger && f.trigger !== "all") p.set("trigger", f.trigger)
   if (f.status && f.status !== "all") p.set("status", f.status)
   if (f.q) p.set("q", f.q)
+  if (f.source) p.set("source", f.source)
+  if (f.failed) p.set("failed", "1")
+  if (f.from && f.to) {
+    p.set("from", f.from)
+    p.set("to", f.to)
+  }
   if (f.page && f.page > 1) p.set("page", String(f.page))
   const s = p.toString()
   return s ? `?${s}` : ""
@@ -147,6 +190,7 @@ const STATE_SQL = `CASE
   ELSE 'partial' END`
 
 // $1 사람 행동 종류 · $2 계기('all' | 종류 | 'action') · $3 상태('all' | 상태) · $4 ID 검색('' | 앞부분) · $5 시작 · $6 끝(시각 · null이면 끝없음)
+// · $7 곳('' 전체) · $8 끝내 실패만 — 둘 중 하나라도 걸리면 그 작업이 든 실행 줄만(사람 행동 줄은 뺌 · 뒤 순서 14)
 const ROWS_SQL = `
 WITH runs AS (
   SELECT t.id::text AS id, t.request_id, t.received_at AS at, t.kind::text AS trigger, o.display_name AS who,
@@ -193,7 +237,10 @@ x AS (
 SELECT * FROM x
 WHERE ($2 = 'all' OR trigger = $2)
   AND ($3 = 'all' OR state = $3)
-  AND ($4 = '' OR (type = 'run' AND (id LIKE lower($4) || '%' OR request_id = $4)))`
+  AND ($4 = '' OR (type = 'run' AND (id LIKE lower($4) || '%' OR request_id = $4)))
+  AND (($7 = '' AND NOT $8::boolean) OR (type = 'run' AND id IN (
+    SELECT j2.trigger_id::text FROM collect_job j2 JOIN source_account a2 ON a2.id = j2.account_id
+    WHERE j2.trigger_id IS NOT NULL AND ($7 = '' OR a2.source_code = $7) AND (NOT $8::boolean OR j2.status = 'failed_final'))))`
 
 type Raw = {
   type: "run" | "action"
@@ -256,8 +303,10 @@ export async function listRuns(
     filter.trigger,
     filter.status,
     filter.q,
-    null,
-    null,
+    filter.from ? new Date(kstStart(filter.from)) : null,
+    filter.to ? new Date(kstStart(filter.to) + 86_400_000) : null,
+    filter.source,
+    filter.failed,
   ]
   const [c] = await s.db.$queryRawUnsafe<{ n: number }[]>(
     `SELECT count(*)::int AS n FROM (${ROWS_SQL}) y`,
@@ -267,7 +316,7 @@ export async function listRuns(
   const last = Math.max(1, Math.ceil(total / RUNS_PAGE_SIZE))
   const page = Math.min(filter.page, last)
   const rows = await s.db.$queryRawUnsafe<Raw[]>(
-    `${ROWS_SQL} ORDER BY at DESC, type DESC, id DESC LIMIT ${RUNS_PAGE_SIZE} OFFSET $7`,
+    `${ROWS_SQL} ORDER BY at DESC, type DESC, id DESC LIMIT ${RUNS_PAGE_SIZE} OFFSET $9`,
     ...args,
     (page - 1) * RUNS_PAGE_SIZE,
   )
@@ -289,6 +338,8 @@ export async function allRuns(
     filter.q,
     new Date(kstStart(range.from)),
     to,
+    filter.source,
+    filter.failed,
   )
   return rows.map(rowOf)
 }

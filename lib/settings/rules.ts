@@ -2,6 +2,8 @@
 // 범위는 docs/spec/data-model.md 「비용 · 목표」 · 예외 E30 · api.md 「Server Actions」
 // 틀리면 칸마다 까닭 코드를 돌려준다 — 화면 글은 app/copy.ts가 코드로 고른다
 
+import { isDay } from "../collect/time.mjs"
+
 export const COST_KINDS = ["fee_rate", "cogs_rate", "shipping_won"] as const
 export type CostKind = (typeof COST_KINDS)[number]
 export const TARGET_METRICS = ["sales", "ad_cost", "roas"] as const
@@ -47,12 +49,8 @@ export type FieldError = {
 export type Parsed<T> =
   { ok: true; value: T } | { ok: false; errors: FieldError[] }
 
-/** 엄격한 날짜 꼴 — 2026-02-31처럼 넘어가는 날은 틀림 */
-export function isStrictDay(s: unknown): s is string {
-  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
-  const t = Date.parse(`${s}T00:00:00Z`)
-  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s
-}
+/** 엄격한 날짜 꼴 — 2026-02-31처럼 넘어가는 날은 틀림(공용 isDay와 같음 — 한 벌로) */
+export const isStrictDay = (s: unknown): s is string => isDay(s)
 
 /** 달 꼴 YYYY-MM → 그 달 1일 */
 export function monthStart(s: unknown): string | null {

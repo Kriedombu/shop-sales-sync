@@ -27,6 +27,7 @@ import {
   collectAlerts,
   listRuns,
   nextSchedule,
+  RUN_FILTER_ALL,
   runFilterOf,
   todayHours,
 } from "../../lib/data/runs"
@@ -182,9 +183,7 @@ describe("실행 목록(listRuns)", () => {
       cron,
     ])
     expect(runFilterOf({ page: "-3", q: " x " })).toEqual({
-      page: 1,
-      trigger: "all",
-      status: "all",
+      ...RUN_FILTER_ALL,
       q: "x",
     })
   })
