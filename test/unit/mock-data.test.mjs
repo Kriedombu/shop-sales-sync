@@ -6,6 +6,7 @@ import {
   extKey,
   reviseItem,
   sameRevisionDifferent,
+  showsStale,
 } from "../../lib/mock/data.mjs"
 import { MOCK_SOURCES } from "../../lib/mock/sources.mjs"
 import { addDays, kstDay, rng, utcDay } from "../../lib/mock/util.mjs"
@@ -146,6 +147,52 @@ describe("바뀜 얹기", () => {
     )
     expect(gone.items.find((i) => i.order_no === x.order_no)).toBeUndefined()
     expect(gone.staleKeys.size).toBe(0)
+  })
+
+  // R-301: 매체 M 광고 ID는 날마다 되풀이 — 외부 ID로 견주면 옛 판이 없는 앞 쪽에서 한 번뿐인 사고를 씀
+  it("옛 판(F08) 쪽 판정: 옛 판 건이 실제로 든 쪽만 — 다른 날의 같은 광고 ID가 든 쪽은 아님(매체 M)", () => {
+    const days = [6, 5, 4, 3, 2, 1].map(past)
+    const day = past(2)
+    const m = baseItems("ad-m", "a", "b1", day, NOW)[4]
+    const changes = new Map([
+      [
+        day,
+        [
+          {
+            day,
+            external_id: extKey("ad-m", m),
+            kind: /** @type {const} */ ("revise"),
+            item: reviseItem("ad-m", m, NOW, r),
+            prev: m,
+          },
+        ],
+      ],
+    ])
+    /** @type {Record<string, unknown>[]} */
+    const items = []
+    /** @type {Set<Record<string, unknown>>} */
+    const staleItems = new Set()
+    for (const d of days) {
+      const x = applyChanges(
+        "ad-m",
+        baseItems("ad-m", "a", "b1", d, NOW),
+        changes.get(d) ?? [],
+        { stale: true },
+      )
+      items.push(...x.items)
+      for (const s of x.staleItems) staleItems.add(s)
+    }
+    // 모의 서버 매체 M 쪽 자르기와 같은 차례(날 · 광고 ID) · 한 쪽 50건
+    items.sort(
+      (a, b) =>
+        String(a.date).localeCompare(String(b.date)) ||
+        String(a.ad_id).localeCompare(String(b.ad_id)),
+    )
+    const [p1, p2] = [items.slice(0, 50), items.slice(50, 100)]
+    expect(p1.some((x) => x.ad_id === m.ad_id)).toBe(true) // 함정: 같은 ID가 첫 쪽에도 있음
+    expect(showsStale(p1, staleItems)).toBe(false)
+    expect(showsStale(p2, staleItems)).toBe(true)
+    expect(p2.find((x) => staleItems.has(x))).toEqual(m)
   })
 
   it("금액 바뀜(F07): 금액이 달라지고 판 정보가 오름 · 수정 시각 곳은 지금으로", () => {
