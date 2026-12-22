@@ -190,7 +190,7 @@
  "lib/collect/run.mjs:248-248": [
   "  for (let i = 0; i <= DUPLICATE_PAGE_RETRIES; i++) {"
  ],
- "lib/collect/sources.mjs:442-454": [
+ "lib/collect/sources.mjs:609-621": [
   "    }))",
   "    if (r.status === 400 && obj(r.body).error === \"cursor_expired\") {",
   "      // 그 기간을 처음부터(한 작업에 한 번 — 두 번째면 실패 · E18)",
@@ -205,7 +205,7 @@
   "          cur: null,",
   "          restarts: Number(cur.restarts) + 1,"
  ],
- "lib/collect/sources.mjs:396-396": [
+ "lib/collect/sources.mjs:563-563": [
   "    const last = items.length < size || page * size >= total"
  ],
  "lib/collect/config.mjs:5-6": [
@@ -373,10 +373,18 @@
  "lib/collect/config.mjs:42-42": [
   "export const OFFSET_OVERLAP = 20"
  ],
- "lib/collect/sources.mjs:574-574": [
-  "      ? {"
+ "lib/collect/sources.mjs:698-698": [
+  "          offset: offset + 100 - OFFSET_OVERLAP,"
  ],
- "lib/collect/sources.mjs:581-581": [
+ "lib/collect/sources.mjs:704-712": [
+  "    const gap =",
+  "      last && firstTotal - total > OFFSET_OVERLAP",
+  "        ? {",
+  "            from: cur.from,",
+  "            to: cur.to,",
+  "            first_total: firstTotal,",
+  "            last_total: total,",
+  "          }",
   "        : null"
  ],
  "lib/collect/config.mjs:40-40": [

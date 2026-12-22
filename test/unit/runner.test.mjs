@@ -6,6 +6,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -198,6 +199,71 @@ describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
   })
 })
 
+describe("perf/run.sh — 위반 주입(가짜 docker · 측정)(T-106 실행기 · D-049)", () => {
+  /** @param {Record<string, string>} bins @param {string} measure 가짜 측정(vitest 자리) 몸 */
+  const run = (bins, measure = "exit 0") => {
+    const out = mkdtempSync(join(TMP, "perf-"))
+    const bin = fakeBin({ ...bins, "fake-vitest": measure })
+    const t = Date.now()
+    const r = bash(`bash scripts/perf/run.sh`, {
+      PATH: `${bin}:${process.env.PATH}`,
+      PERF_OUT_DIR: out,
+      PERF_VITEST: join(bin, "fake-vitest"),
+      HOME: out,
+    })
+    return {
+      r,
+      ms: Date.now() - t,
+      sum: readFileSync(join(out, "perf.txt"), "utf8"),
+      out,
+    }
+  }
+
+  it("Docker에 닿지 않으면 시작 전 확인에서 멈춤 — 측정은 돌지 않음", () => {
+    const { r, sum, ms, out } = run(
+      { docker: "exit 1" },
+      'echo called > "$PERF_BODY.called"; exit 0',
+    )
+    expect(r.status).toBe(2)
+    expect(sum.split("\n")[0]).toMatch(
+      /^판정: 중단 — 시작 전 확인 · Docker에 닿지 않음/,
+    )
+    expect(existsSync(join(out, "perf-body.txt.called"))).toBe(false)
+    expect(sum).toMatch(/트리 [0-9a-f]{12}/)
+    expect(ms).toBeLessThan(15_000)
+  })
+
+  it("측정 도중 중단 낱말(시험 DB 연결 거절) → 끊고 「중단 — 측정」 · 손주까지", () => {
+    const { r, sum, ms } = run(
+      { docker: "exit 0" },
+      'sleep 43.7 & echo "Error: connect ECONNREFUSED 127.0.0.1:55432"; sleep 30; exit 0',
+    )
+    expect(r.status).toBe(99)
+    expect(sum.split("\n")[0]).toMatch(/^판정: 중단 — 측정 · .*ECONNREFUSED/)
+    expect(ms).toBeLessThan(15_000)
+    expect(leftover("43.7")).toBe(false)
+  })
+
+  it("측정 본문의 판정을 맨 위로 · 본문 없음 · 통과라 적고 실패로 끝남은 실패", () => {
+    const body = (/** @type {string} */ first, /** @type {number} */ code) =>
+      `printf '%s\\n' '${first}' '경우 줄' > "$PERF_BODY"; exit ${code}`
+    const a = run({ docker: "exit 0" }, body("판정: 실패 — 측정 무효 1건", 1))
+    expect(a.r.status).toBe(1)
+    expect(a.sum.split("\n")[0]).toMatch(/^판정: 실패 — 측정 무효 1건 · 모두/)
+    expect(a.sum).toContain("경우 줄")
+
+    const b = run({ docker: "exit 0" }, "exit 1")
+    expect(b.sum.split("\n")[0]).toMatch(
+      /^판정: 실패 — 종료 코드 1 · 본문 없음/,
+    )
+
+    const c = run({ docker: "exit 0" }, body("판정: 통과 — 꼴 셋", 1))
+    expect(c.sum.split("\n")[0]).toMatch(
+      /^판정: 실패 — 종료 코드 1\(본문은 통과라 적었으나/,
+    )
+  })
+})
+
 describe("agent-live.sh — 키 비밀 파일이 없으면 시작 전 확인에서 멈춤(T-87 실행기)", () => {
   it("없는 키 파일 → 몇 초 안에 「판정: 중단 — 시작 전 확인」 · 실제 모드 단계는 돌지 않음", () => {
     const out = mkdtempSync(join(TMP, "live-"))
@@ -282,11 +348,12 @@ describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고
     if (!src.includes("$(fingerprint)")) bad.push("트리 지문 없음")
     return bad
   }
-  it("verify-run.sh · shots-run.sh · agent-live.sh", () => {
+  it("verify-run.sh · shots-run.sh · agent-live.sh · perf/run.sh", () => {
     for (const f of [
       "scripts/verify-run.sh",
       "scripts/shots-run.sh",
       "scripts/agent-live.sh",
+      "scripts/perf/run.sh",
     ])
       expect(problems(readFileSync(join(ROOT, f), "utf8")), f).toEqual([])
   })

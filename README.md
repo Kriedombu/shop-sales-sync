@@ -113,8 +113,8 @@
 | 호출 제한(429) — 짧음            | `Retry-After`가 10초 이하이고 남은 시간이 `Retry-After + 10초` 이상이면 기다렸다 같은 요청. 한 페이지에 3번까지 | `lib/collect/config.mjs:13-16` · `lib/collect/http.mjs:82-94` · T-30       |
 | 인증 만료(401)                   | 토큰을 한 번 새로 받아 같은 요청. 시도 횟수는 올리지 않음                                                       | `lib/collect/http.mjs:96-103` · T-29                                       |
 | 같은 페이지가 두 번 옴           | 넣지 않고 같은 요청을 한 번 더. 커서를 넘기지 않음                                                              | `lib/collect/config.mjs:47` · `lib/collect/run.mjs:248` · T-34             |
-| 커서 만료(모의몰 C)              | 그 기간을 처음부터. 한 작업에 한 번까지                                                                         | `lib/collect/sources.mjs:442-454` · T-36                                   |
-| 일부 구간만 응답                 | 받은 것은 넣고 남은 구간을 이어 받음. 실패로 치지 않음                                                          | `lib/collect/sources.mjs:396` · T-32                                       |
+| 커서 만료(모의몰 C)              | 그 기간을 처음부터. 한 작업에 한 번까지                                                                         | `lib/collect/sources.mjs:609-621` · T-36                                   |
+| 일부 구간만 응답                 | 받은 것은 넣고 남은 구간을 이어 받음. 실패로 치지 않음                                                          | `lib/collect/sources.mjs:563` · T-32                                       |
 
 다음 실행(예약 또는 「지금 수집」)까지 기다리는 것
 
@@ -170,8 +170,8 @@
 
 페이지를 넘기는 도중 목록이 바뀌면 경계에서 건이 빠지거나 두 번 나올 수 있습니다. 이 데모는 일부를 겹쳐 받아 막습니다([D-019](docs/decisions.md) · [API 계약 「곳마다 재개 · 반영 기준」](docs/spec/api.md)).
 
-- 모의몰 O(오프셋 페이지): 한 장 100건 가운데 20건을 겹쳐 받습니다. 다음 오프셋은 `offset + 100 − 20`입니다(`lib/collect/config.mjs:42` · `lib/collect/sources.mjs:574`)
-- 모의몰 O: 첫 응답과 끝 응답의 `total`이 20보다 많이 줄면 「빠졌을 수 있음」(`possible_gap`)을 남기고 수집 로그 「확인 필요」에 올립니다(`lib/collect/sources.mjs:581`)
+- 모의몰 O(오프셋 페이지): 한 장 100건 가운데 20건을 겹쳐 받습니다. 다음 오프셋은 `offset + 100 − 20`입니다(`lib/collect/config.mjs:42` · `lib/collect/sources.mjs:698`)
+- 모의몰 O: 첫 응답과 끝 응답의 `total`이 20보다 많이 줄면 「빠졌을 수 있음」(`possible_gap`)을 남기고 수집 로그 「확인 필요」에 올립니다(`lib/collect/sources.mjs:704-712`)
 - 모의몰 P(쪽 번호): 끊겼다가 다시 가져가면 앞 쪽 하나(k−1쪽)부터 받습니다([API 계약](docs/spec/api.md))
 - 모의몰 L(수정 시각 증분): 마지막 반영 시각보다 5분 앞부터 받습니다(`lib/collect/config.mjs:40`)
 - 예약 · 「지금 수집」은 오늘 포함 지난 7일을 매번 다시 받습니다(`lib/collect/config.mjs:39`)
