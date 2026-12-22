@@ -200,11 +200,11 @@ describe("verify-run.sh — 위반 주입(가짜 docker · pnpm)", () => {
 })
 
 describe("perf/run.sh — 위반 주입(가짜 docker · 측정)(T-106 실행기 · D-049)", () => {
-  /** @param {Record<string, string>} bins @param {string} measure 가짜 측정(vitest 자리) 몸 */
   /** 가짜 docker — inspect는 공유 메모리 바이트를 답함(1GB · R-306) */
   const docker = (/** @type {number} */ shm = 1073741824) =>
     `case "$1" in inspect) echo ${shm} ;; ps) echo cid ;; esac; exit 0`
   const DOCKER_OK = docker()
+  /** @param {Record<string, string>} bins @param {string} measure 가짜 측정(vitest 자리) 몸 */
   const run = (bins, measure = "exit 0") => {
     const out = mkdtempSync(join(TMP, "perf-"))
     const bin = fakeBin({ ...bins, "fake-vitest": measure })

@@ -1,4 +1,5 @@
 // 성능 기록 도우미(scripts/perf/measure.mjs · rewrite.mjs) — 백분위 · 결과 견줌 · 원본 바로 합 꼴 바꾸기 · README 절 · 지문(T-105 · T-106 · E62 · E63)
+import { format } from "prettier"
 import { describe, expect, it } from "vitest"
 import {
   FIELDS,
@@ -10,6 +11,7 @@ import {
   sectionOf,
   sectionProblems,
   summarize,
+  tableRows,
   withSection,
 } from "../../scripts/perf/measure.mjs"
 import {
@@ -127,6 +129,17 @@ describe("README 성능 절(T-106 · E63)", () => {
         `「${f}」`,
       )
     }
+    // 서버 판을 못 읽은 기록(「?」)은 빨강(R-307)
+    const noVersion = withSection(
+      "# 제목\n",
+      renderSection({
+        ...record("0123456789ab"),
+        env: { ...record("0123456789ab").env, postgres: "?" },
+      }),
+    )
+    expect(sectionProblems(noVersion, "0123456789ab").join("\n")).toMatch(
+      /PostgreSQL 판 숫자가 없음/,
+    )
     expect(sectionProblems("# 제목", "0123456789ab")).toEqual([
       "README에 성능 기록 절이 없음 — pnpm perf를 돌림",
     ])
@@ -135,6 +148,34 @@ describe("README 성능 절(T-106 · E63)", () => {
     expect(sectionOf(again)).toContain("aaaaaaaaaaaa")
     expect(again.startsWith("# 제목")).toBe(true)
     expect(again.split(MARK_START)).toHaveLength(2)
+  })
+
+  it("실행기가 prettier로 칸 너비를 채운 절도 같은 판정 · 표 줄을 칸으로 읽음(R-308)", async () => {
+    // 실제 README처럼 이름 · 기간 길이가 섞여 ⓐ 줄의 칸이 공백으로 채워지는 표
+    const base = record("0123456789ab")
+    const at = (
+      /** @type {string} */ id,
+      /** @type {number} */ days,
+      /** @type {string} */ form,
+    ) => ({ ...base.results[0], id, days, form: /** @type {any} */ (form) })
+    const raw = withSection(
+      "# 제목\n",
+      renderSection({
+        ...base,
+        results: [
+          at("summary", 7, "raw"),
+          at("totals-campaign", 30, "raw-index"),
+        ],
+      }),
+    )
+    const formatted = await format(raw, { parser: "markdown" })
+    // 칸 너비가 실제로 채워졌는지(공백 하나 가정이 깨지는 꼴)
+    expect(formatted).toMatch(/\| {2,}\|| {2}\|/)
+    expect(sectionProblems(formatted, "0123456789ab")).toEqual([])
+    const s = sectionOf(formatted) ?? ""
+    const rows = tableRows(s).filter((c) => /^(7|30|90)일$/.test(c[1] ?? ""))
+    expect(rows.length).toBeGreaterThan(0)
+    for (const c of rows) expect(c.every((x) => x === x.trim())).toBe(true)
   })
 
   it("지문은 잰 코드(읽기 SQL · 측정 SQL · 생성기)가 바뀌면 달라짐", () => {

@@ -298,7 +298,7 @@
 - [요구 구체화](docs/spec/README.md) — 요구 ID · 시험 목록(T-01–T-107) · 요구사항-검증 추적표 · 정한 값
   - [화면 동작](docs/spec/screens.md) · [API 계약](docs/spec/api.md) · [데이터 모델](docs/spec/data-model.md) · [예외 처리 기준](docs/spec/exceptions.md)
 - [결정 기록](docs/decisions.md) — D-001–D-049. 고른 것 · 견준 안 · 대가 · 확인 방법
-- [재현 기록](docs/repro-log.md) — 원문이 정한 네 사고 R-101–R-104(옛 꼴에서 사고가 나고 지금 코드에서 막히는 것 · 화면 캡처 `docs/repro/`) · 만들며 난 결함 R-001–R-100 · R-301–R-306 · 배포 뒤 확인 R-201–R-205
+- [재현 기록](docs/repro-log.md) — 원문이 정한 네 사고 R-101–R-104(옛 꼴에서 사고가 나고 지금 코드에서 막히는 것 · 화면 캡처 `docs/repro/`) · 만들며 난 결함 R-001–R-100 · R-301–R-308 · 배포 뒤 확인 R-201–R-205
 - [협업 요청](docs/협업-요청.md) — 사람 단계 · 판정 · 다른 레포 요청
 
 <!-- sql:start — pnpm sql:plans가 다시 씀 · 손으로 고치지 않음 -->

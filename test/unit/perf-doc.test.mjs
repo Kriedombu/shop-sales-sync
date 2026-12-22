@@ -8,6 +8,7 @@ import {
   perfFingerprint,
   sectionOf,
   sectionProblems,
+  tableRows,
 } from "../../scripts/perf/measure.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -37,17 +38,17 @@ describe("README 성능 기록 절(T-106)", () => {
       .map((l) => l.split(" | ").slice(0, 6))
     expect(fromFile.length).toBeGreaterThan(0)
     for (const [id, days, form, , p50, p95] of fromFile) {
-      const row = s
-        .split("\n")
-        .find((l) => l.startsWith(`| ${id} | ${days} | ${form} |`))
-      expect(row, `${id} ${days} ${form}`).toBeDefined()
-      const cells = (row ?? "").split("|").map((x) => x.trim())
+      // 칸 너비는 prettier가 채움 — 칸으로 나눠 견줌(R-308)
+      const cells = tableRows(s).find(
+        (c) => c[0] === id && c[1] === days && c[2] === form,
+      )
+      expect(cells, `${id} ${days} ${form}`).toBeDefined()
       const near = (
         /** @type {string | undefined} */ a,
         /** @type {string | undefined} */ b,
       ) => Math.abs(Number(a) - Number(b)) <= Math.max(0.01, Number(b) * 0.005)
-      expect(near(cells[5], p50), `${id} ${days} ${form} p50`).toBe(true)
-      expect(near(cells[6], p95), `${id} ${days} ${form} p95`).toBe(true)
+      expect(near(cells?.[4], p50), `${id} ${days} ${form} p50`).toBe(true)
+      expect(near(cells?.[5], p95), `${id} ${days} ${form} p95`).toBe(true)
     }
   })
 })

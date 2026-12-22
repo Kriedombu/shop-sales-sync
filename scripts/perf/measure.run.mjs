@@ -76,6 +76,14 @@ it("성능 기록 — 측정 DB · 꼴 셋 · README 절", async () => {
   if (!url) throw new Error("측정 DB 주소 없음")
   const db = new PrismaClient({ datasourceUrl: url })
   try {
+    // 서버 판은 측정 전에 읽음 — 못 읽으면 한 시간 측정 뒤가 아니라 여기서 멈춤(R-307 · 「SHOW server_version」의 열 이름이 달라 「?」로 찍힌 일)
+    /** @type {{ v: string }[]} */
+    const pgv = await db.$queryRawUnsafe(
+      "SELECT current_setting('server_version') AS v",
+    )
+    const postgres = pgv[0]?.v ?? ""
+    if (!/^\d+/.test(postgres))
+      throw new Error(`PostgreSQL 판을 읽지 못함(${postgres || "빈 값"})`)
     await db.$executeRawUnsafe(
       "CREATE TABLE IF NOT EXISTS perf_seed (print text NOT NULL, made_at timestamptz NOT NULL DEFAULT now())",
     )
@@ -219,8 +227,6 @@ it("성능 기록 — 측정 DB · 꼴 셋 · README 절", async () => {
     const idx = await db.$queryRawUnsafe(
       "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename IN ('raw_record', 'current_version', 'daily_total', 'daily_group_total') ORDER BY 1, 2",
     )
-    /** @type {{ v: string }[]} */
-    const pgv = await db.$queryRawUnsafe("SHOW server_version")
     /** @type {{ t: string, n: bigint }[]} */
     const sizes = await db.$queryRawUnsafe(
       "SELECT 'current_version' AS t, count(*) AS n FROM current_version UNION ALL SELECT 'daily_total', count(*) FROM daily_total UNION ALL SELECT 'daily_group_total', count(*) FROM daily_group_total",
@@ -294,7 +300,7 @@ it("성능 기록 — 측정 DB · 꼴 셋 · README 절", async () => {
         cpu: `${cpu[0]?.model ?? "?"} × ${cpu.length}`,
         memory: `${(totalmem() / 2 ** 30).toFixed(1)}GiB`,
         node: process.version,
-        postgres: pgv[0]?.v ?? "?",
+        postgres,
         docker,
       },
       seed: SEED,

@@ -276,6 +276,24 @@ export function withSection(readme, section) {
 }
 
 /**
+ * 절 안 표의 줄 — 칸마다 앞뒤 공백을 걷은 글(R-308 — 실행기가 prettier로 칸 너비를 채우므로 공백 하나를 가정하지 않음)
+ * @param {string} section
+ * @returns {string[][]}
+ */
+export function tableRows(section) {
+  return section
+    .split("\n")
+    .filter((l) => /^\|.*\|\s*$/.test(l))
+    .map((l) =>
+      l
+        .trim()
+        .slice(1, -1)
+        .split("|")
+        .map((c) => c.trim()),
+    )
+}
+
+/**
  * 절 검사(T-106 · E63) — 문제 글 목록(빈 목록이 통과)
  * @param {string} readme
  * @param {string} fingerprint 지금 코드의 지문
@@ -295,7 +313,14 @@ export function sectionProblems(readme, fingerprint) {
     out.push(
       `낡음 — 잰 코드 지문 ${m[1]} · 지금 코드 ${fingerprint}(읽기 SQL · 측정 SQL · 생성기가 바뀜) — pnpm perf를 다시 돌림`,
     )
-  if (!/\| \S+ \| (7|30|90)일 \| ⓐ/.test(s))
+  if (
+    !tableRows(s).some(
+      (c) => /^(7|30|90)일$/.test(c[1] ?? "") && (c[2] ?? "").startsWith("ⓐ"),
+    )
+  )
     out.push("결과 표에 측정 줄이 없음")
+  // 실행 환경 줄의 서버 판(R-307 — 「PostgreSQL ?」로 찍힌 채 통과하지 않게)
+  if (!/^- Node \S+ · PostgreSQL \d+/m.test(s))
+    out.push("실행 환경 줄에 PostgreSQL 판 숫자가 없음 — pnpm perf를 다시 돌림")
   return out
 }
