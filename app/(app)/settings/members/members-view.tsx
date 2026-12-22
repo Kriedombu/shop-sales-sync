@@ -43,7 +43,7 @@ import {
   renewInvite,
   revokeInvite,
   setMemberRole,
-} from "./actions"
+} from "@/app/(app)/client-actions"
 import { Retry, Section, ViewerNotice } from "../parts"
 
 const C = COPY.screens.members

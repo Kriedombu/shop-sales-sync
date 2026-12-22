@@ -30,7 +30,7 @@ import {
   type NoteRow,
   type NotesQuery,
 } from "@/lib/data/notifications-query"
-import { markRead } from "./actions"
+import { markRead } from "@/app/(app)/client-actions"
 
 const N = COPY.screens.notes
 
@@ -69,8 +69,6 @@ export function NotesView({
     start(async () => {
       const r = await markRead({ all: true })
       if (!r.ok) {
-        if (r.code === "UNAUTHENTICATED")
-          router.push(`/login?next=${encodeURIComponent(path)}`)
         setNotice({
           tone: "danger",
           title: N.readAllError,

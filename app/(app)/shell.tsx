@@ -29,6 +29,7 @@ import {
 } from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { COPY } from "@/app/copy"
+import { useSessionEnded } from "@/lib/client/safe-action"
 import { unreadText } from "@/lib/data/notifications-query"
 
 const S = COPY.screens
@@ -191,6 +192,7 @@ export default function AppShell({
 }) {
   const pathname = usePathname()
   const logout = useRef<HTMLFormElement>(null)
+  useSessionEnded()
   return (
     <NextNavLocation>
       <AdminFrame

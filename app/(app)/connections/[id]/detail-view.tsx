@@ -35,8 +35,7 @@ import {
   type HistoryFilter,
   type OverviewPeriod,
 } from "@/lib/data/connections-query"
-import { collectNow } from "../../collect/actions"
-import { pause, resume } from "../actions"
+import { collectNow, pause, resume } from "@/app/(app)/client-actions"
 import type { DayView, DetailView } from "../conn-view"
 import { HistoryTab, SettingsTab, type HistoryPage } from "./detail-tabs"
 
@@ -124,8 +123,6 @@ export function ConnectionDetailView(p: DetailProps) {
     start(async () => {
       const r = await fn()
       if (!r.ok) {
-        if (r.code === "UNAUTHENTICATED")
-          router.push(`/login?next=${encodeURIComponent(base)}`)
         setNotice({ tone: "danger", title: r.message })
         return
       }
@@ -137,8 +134,6 @@ export function ConnectionDetailView(p: DetailProps) {
     start(async () => {
       const r = await collectNow({ account: conn.id })
       if (!r.ok) {
-        if (r.code === "UNAUTHENTICATED")
-          router.push(`/login?next=${encodeURIComponent(base)}`)
         setNotice({ tone: "danger", title: r.message })
         return
       }

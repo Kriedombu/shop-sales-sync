@@ -28,7 +28,7 @@ import {
 import { COPY } from "@/app/copy"
 import { QUESTION_MAX } from "@/lib/agent/config.mjs"
 import type { RunView } from "@/lib/agent/runs"
-import { askAgent, readAgentRun } from "./actions"
+import { askAgent, readAgentRun } from "@/app/(app)/client-actions"
 import { evidenceRow } from "./format"
 import { ProposalCard, type DialogSample } from "./proposal-card"
 

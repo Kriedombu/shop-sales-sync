@@ -30,7 +30,7 @@ import {
   type DetailItem,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { ack, rerun } from "./actions"
+import { ack, rerun } from "@/app/(app)/client-actions"
 import type { JobView } from "./job-view"
 
 const J = COPY.screens.job

@@ -32,7 +32,7 @@ import {
 } from "@/lib/data/job"
 import { downloadChecked } from "../../../export-actions"
 import { noteText } from "../../job-view"
-import { rerun } from "../../actions"
+import { rerun } from "@/app/(app)/client-actions"
 import {
   CancelDialog,
   type CancelTarget,

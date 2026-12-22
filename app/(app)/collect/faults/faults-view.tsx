@@ -30,7 +30,7 @@ import {
   faultSupported,
 } from "@/lib/faults/catalog.mjs"
 import type { FaultOn } from "@/lib/ops/faults"
-import { clearFaults, setFault } from "./actions"
+import { clearFaults, setFault } from "@/app/(app)/client-actions"
 
 const F = COPY.screens.faults
 

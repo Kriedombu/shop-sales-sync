@@ -2448,6 +2448,7 @@ export const COPY = {
   error: {
     origin: "다른 곳에서 보낸 요청이라 처리하지 않았습니다.",
     unauthenticated: "로그인이 필요합니다.",
+    network: "서버에 닿지 못했습니다. 연결을 확인하고 다시 시도하세요.",
     forbidden: "관리자만 할 수 있습니다.",
     lastAdmin: "마지막 관리자는 바꾸거나 뺄 수 없습니다.",
     demoAccount: "체험 계정은 바꾸거나 뺄 수 없습니다.",

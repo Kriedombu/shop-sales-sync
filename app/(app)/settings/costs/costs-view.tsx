@@ -50,7 +50,7 @@ import type {
   CostTab,
   TargetLineView,
 } from "@/lib/settings/view"
-import { importCosts, setCosts, setTargets } from "./actions"
+import { importCosts, setCosts, setTargets } from "@/app/(app)/client-actions"
 import { Retry, Section, ViewerNotice } from "../parts"
 
 const C = COPY.screens.costs

@@ -28,7 +28,11 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import { addDays } from "@/lib/collect/time.mjs"
-import { checkBank, connectBankAccount, newSecret } from "../../actions"
+import {
+  checkBank,
+  connectBankAccount,
+  newSecret,
+} from "@/app/(app)/client-actions"
 
 const C = COPY.screens.connections
 const A = C.addFlow

@@ -26,7 +26,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import { TILE_IDS, type Tile, type TileId } from "@/lib/settings/rules"
-import { saveTiles } from "./actions"
+import { saveTiles } from "@/app/(app)/client-actions"
 
 const P = COPY.screens.sales.pick
 const NAME = COPY.screens.sales.tiles.names
@@ -135,7 +135,6 @@ export function TilePicker({
         try {
           const r = await saveTiles({ tiles: next })
           if (!r.ok) {
-            if (r.code === "UNAUTHENTICATED") router.push("/login?next=/")
             setError(r.message)
             throw new Error(r.message)
           }

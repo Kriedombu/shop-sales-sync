@@ -25,7 +25,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import type { NotifySettings } from "@/lib/data/notifications-query"
-import { makeInbox, saveNotify } from "./actions"
+import { makeInbox, saveNotify } from "@/app/(app)/client-actions"
 
 const N = COPY.screens.notify
 const PCT = { min: 5, max: 500 } as const
@@ -139,10 +139,6 @@ function NotifyForm({
   const [saving, startSave] = useTransition()
   const [making, startMake] = useTransition()
 
-  const login = (code: string) => {
-    if (code === "UNAUTHENTICATED")
-      router.push(`/login?next=${encodeURIComponent("/settings/notify")}`)
-  }
   const clear = (field: string) =>
     setErrs((e) => {
       if (!(field in e)) return e
@@ -167,7 +163,6 @@ function NotifyForm({
         router.refresh()
         return
       }
-      login(r.code)
       const fe = (r as { errors?: { field: string; code: string }[] }).errors
       if (fe?.length) {
         setErrs(
@@ -198,7 +193,6 @@ function NotifyForm({
         router.refresh()
         return
       }
-      login(r.code)
       setNotice({
         tone: "danger",
         title: N.to.makeError,

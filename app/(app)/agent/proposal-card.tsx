@@ -27,7 +27,11 @@ import { COPY } from "@/app/copy"
 import { NOTE_MAX } from "@/lib/agent/config.mjs"
 import type { ApproveData } from "@/lib/agent/proposals"
 import type { ProposalView } from "@/lib/agent/runs"
-import { approveProposal, recheckProposal, rejectProposal } from "./actions"
+import {
+  approveProposal,
+  recheckProposal,
+  rejectProposal,
+} from "@/app/(app)/client-actions"
 import { at, man, pctText, won } from "./format"
 
 const A = COPY.screens.agent

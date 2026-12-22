@@ -23,7 +23,7 @@ import {
   MANUAL_ROWS_LIMIT,
   type FileField,
 } from "@/lib/data/connections-query"
-import { addRows } from "../../actions"
+import { addRows } from "@/app/(app)/client-actions"
 import type { FileConn } from "../file-conn"
 import { FileGate, FileLoading } from "../file-gate"
 

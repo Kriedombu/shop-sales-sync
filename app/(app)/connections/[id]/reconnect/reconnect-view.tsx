@@ -25,7 +25,7 @@ import {
   Stepper,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { newSecret, reconnect, testConn } from "../../actions"
+import { newSecret, reconnect, testConn } from "@/app/(app)/client-actions"
 
 const C = COPY.screens.connections
 const R = C.reconnect
@@ -145,10 +145,6 @@ function ReconnectForm({
 
   const key = `${clientId.trim()}\n${secret.trim()}`
   const ready = test === "ok" && tested === key
-  const login = (code: string) => {
-    if (code === "UNAUTHENTICATED")
-      router.push(`/login?next=${encodeURIComponent(`${base}/reconnect`)}`)
-  }
 
   const check = (): Errs => {
     const e: Errs = {}
@@ -170,7 +166,6 @@ function ReconnectForm({
       if (e.clientId || e.secret) return
       const r = await testConn({ accountId: conn.id, clientId, secret })
       if (!r.ok) {
-        login(r.code)
         setTest(null)
         setFormError(r.message)
         return
@@ -193,7 +188,6 @@ function ReconnectForm({
         router.push(`${base}?done=reconnected&requeued=${r.data.requeued}`)
         return
       }
-      login(r.code)
       if ((r as { reason?: string }).reason === "auth") {
         setTest("auth")
         setTested(null)
@@ -209,7 +203,6 @@ function ReconnectForm({
       setRotating(false),
     )
     if (!r.ok) {
-      login(r.code)
       setRotateError({ title: R.rotateError, detail: r.message })
       return
     }

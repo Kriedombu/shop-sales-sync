@@ -20,6 +20,8 @@ export type ActionCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "FORBIDDEN"
+  /** 서버에 닿지 못함 — 브라우저 쪽 감싸개(lib/client/safe-action.ts)만 만든다 */
+  | "NETWORK"
 
 export type ActionResult<T> =
   | { ok: true; data: T; requestId: string }

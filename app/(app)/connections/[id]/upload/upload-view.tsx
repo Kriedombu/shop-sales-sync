@@ -25,7 +25,7 @@ import {
 } from "@/lib/data/connections-query"
 import type { FilePreview } from "@/lib/ops/files"
 import { download } from "../../../export-actions"
-import { previewFile, uploadFile } from "../../actions"
+import { previewFile, uploadFile } from "@/app/(app)/client-actions"
 import type { FileConn } from "../file-conn"
 import { FileGate, FileLoading } from "../file-gate"
 

@@ -28,7 +28,7 @@ import type {
   RunState,
 } from "@/lib/data/runs"
 import { runSearch } from "@/lib/data/runs"
-import { collectNow } from "./actions"
+import { collectNow } from "@/app/(app)/client-actions"
 import { ChecksBlock } from "./checks-block"
 import {
   CancelDialog,
@@ -150,7 +150,6 @@ export function CollectView(p: CollectViewProps) {
     start(async () => {
       const r = await collectNow()
       if (!r.ok) {
-        if (r.code === "UNAUTHENTICATED") router.push("/login?next=/collect")
         setNotice({ tone: "danger", title: r.message })
         return
       }

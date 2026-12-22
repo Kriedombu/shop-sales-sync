@@ -30,7 +30,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import type { SourceKind } from "@/lib/data/connections-query"
-import { addFile } from "../actions"
+import { addFile } from "@/app/(app)/client-actions"
 import type { ConnView } from "../conn-view"
 import { CONN_STATE_FIT, ConnBadge } from "../connections-view"
 
@@ -317,8 +317,6 @@ function FileStep({
         router.push(`/connections/${r.data.accountId}?done=added`)
         return
       }
-      if (r.code === "UNAUTHENTICATED")
-        router.push("/login?next=/connections/new")
       const errors = (r as { errors?: { field: string; code: string }[] })
         .errors
       if (r.code === "INVALID" && errors?.length) {

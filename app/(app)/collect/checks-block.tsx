@@ -23,7 +23,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import type { CheckRow, ChecksPage } from "@/lib/data/checks"
-import { ack } from "./actions"
+import { ack } from "@/app/(app)/client-actions"
 
 const C = COPY.screens.collect.checks
 

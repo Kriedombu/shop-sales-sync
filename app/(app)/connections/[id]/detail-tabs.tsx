@@ -35,8 +35,7 @@ import {
   HISTORY_TRIGGERS,
   type HistoryFilter,
 } from "@/lib/data/connections-query"
-import { resync } from "../../collect/actions"
-import { saveThreshold } from "../actions"
+import { resync, saveThreshold } from "@/app/(app)/client-actions"
 import type { DetailView, HistoryView } from "../conn-view"
 import type { Notice } from "./detail-view"
 
@@ -229,7 +228,6 @@ export function SettingsTab({
   viewer: boolean
   onDone: (n: Notice) => void
 }) {
-  const router = useRouter()
   const base = `/connections/${conn.id}`
   const [threshold, setThreshold] = useState(conn.threshold)
   const [saving, startSave] = useTransition()
@@ -263,8 +261,6 @@ export function SettingsTab({
       if (bad) return
       const r = await saveThreshold({ accountId: conn.id, threshold })
       if (!r.ok) {
-        if (r.code === "UNAUTHENTICATED")
-          router.push(`/login?next=${encodeURIComponent(base)}`)
         setSaveError(r.message)
         return
       }

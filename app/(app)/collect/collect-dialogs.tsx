@@ -19,7 +19,7 @@ import {
 import { COPY } from "@/app/copy"
 import { runSearch, type RunFilter } from "@/lib/data/runs"
 import { downloadChecked } from "../export-actions"
-import { cancelRun, recollect, resync } from "./actions"
+import { cancelRun, recollect, resync } from "@/app/(app)/client-actions"
 
 const C = COPY.screens.collect
 
