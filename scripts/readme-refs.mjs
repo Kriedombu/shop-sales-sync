@@ -39,10 +39,13 @@ export function checkRef(f, a, b, store) {
       hits.push(i + 1)
   if (hits.length === 0)
     return { ok: false, why: "글이 바뀜(README를 고친 뒤 --write)" }
-  const moved = hits.reduce((x, y) =>
-    Math.abs(y - a) < Math.abs(x - a) ? y : x,
-  )
-  return { ok: false, why: `줄이 밀림 → ${moved}`, moved }
+  // 같은 글이 여러 곳(「: null」 같은 짧은 줄)이면 가까운 곳을 고르지 않음 — 다른 함수의 줄로 옮겨 붙인 일(재현 R-305)
+  if (hits.length > 1)
+    return {
+      ok: false,
+      why: `글이 여러 곳(${hits.join(" · ")}) — 고르지 않음(README의 참조를 뜻이 맞는 줄로 고친 뒤 --write)`,
+    }
+  return { ok: false, why: `줄이 밀림 → ${hits[0]}`, moved: hits[0] }
 }
 
 /** @returns {Record<string, string[]>} */

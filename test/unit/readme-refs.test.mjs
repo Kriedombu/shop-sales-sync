@@ -9,7 +9,7 @@ describe("README 줄 참조", () => {
   it("모든 참조가 적어 둔 글을 가리킴", () => {
     expect(problems()).toEqual([])
   })
-  it("견본: 밀린 줄은 가까운 자리를 찾고 · 바뀐 글 · 적지 않은 참조 · 범위 밖은 다름", () => {
+  it("견본: 밀린 줄은 한 곳뿐일 때만 옮기고 · 여러 곳 · 바뀐 글 · 적지 않은 참조 · 범위 밖은 다름", () => {
     const f = "scripts/readme-refs.mjs"
     const lines = readFileSync(
       join(import.meta.dirname, "../..", f),
@@ -26,6 +26,17 @@ describe("README 줄 참조", () => {
       ok: false,
       why: expect.stringContaining("글이 바뀜"),
     })
+    // 같은 글이 여러 곳이면 옮기지 않음(R-305 — 「: null」을 다른 함수의 줄로 옮겨 붙임)
+    const twice = lines.findIndex(
+      (l, i) => l.trim() !== "" && lines.indexOf(l) !== i,
+    )
+    expect(twice).toBeGreaterThan(0)
+    const many = checkRef(f, 1, 1, { [`${f}:1-1`]: [lines[twice]] })
+    expect(many).toMatchObject({
+      ok: false,
+      why: expect.stringContaining("글이 여러 곳"),
+    })
+    expect(many).not.toHaveProperty("moved")
     expect(checkRef(f, 1, 1, {})).toMatchObject({ ok: false })
     expect(checkRef(f, 1, 99999, {})).toMatchObject({
       ok: false,
