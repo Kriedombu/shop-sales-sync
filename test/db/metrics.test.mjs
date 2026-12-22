@@ -173,7 +173,7 @@ describe("운영 지표 = 따로 센 값(T-100)", () => {
       lastAt: null,
     })
     expect(failRate(by["mall-c"])).toBeNull()
-    // 마지막 상태 = 그 곳의 가장 최근 작업(넣은 차례 마지막 = 기다림)
+    // 마지막 상태 = 그 곳의 가장 최근 작업(한 계정뿐 — 넣은 차례 마지막 = 기다림)
     expect(by["mall-p"].last).toBe("running")
     expect(by["mall-p"].lastAt).toBe(at.toISOString())
     expect(by["ad-m"].last).toBe("failed")
@@ -189,6 +189,78 @@ describe("운영 지표 = 따로 센 값(T-100)", () => {
     ])
     for (const d of got.days)
       expect(d.jobs, d.day).toBe(d.day === "2026-12-20" ? 5 : 0)
+  })
+})
+
+describe("곳의 마지막 상태 = SC-2 채널 · 매체 표와 같은 규칙", () => {
+  it("계정마다 가장 최근 작업 → 곳은 가장 나쁜 것 · 지난 실패는 남지 않음 · 취소는 정상 · 기간과 상관없음", async () => {
+    const c1 = await accountId(URL_A, "b1", "mall-c")
+    const c2 = await accountId(URL_A, "b2", "mall-c")
+    const o1 = await accountId(URL_A, "b1", "mall-o")
+    const l1 = await accountId(URL_A, "b1", "mall-l")
+    const early = kst("2026-12-01 06:00:00")
+    const later = kst("2026-12-02 06:00:00")
+    // C: b1은 실패 뒤 성공 · b2는 마지막이 끝내 실패 → 끝내 실패(가장 나쁜 계정)
+    await job(URL_A, {
+      trigger: await run(URL_A, early),
+      account: c1,
+      status: "failed_final",
+      sec: 1,
+      at: early,
+    })
+    await job(URL_A, {
+      trigger: await run(URL_A, later),
+      account: c1,
+      status: "done",
+      sec: 1,
+      at: later,
+    })
+    await job(URL_A, {
+      trigger: await run(URL_A, early),
+      account: c2,
+      status: "failed_final",
+      sec: 1,
+      at: early,
+    })
+    // O: 실패 뒤 성공 → 정상(지난 실패는 남지 않음)
+    await job(URL_A, {
+      trigger: await run(URL_A, early),
+      account: o1,
+      status: "failed_final",
+      sec: 1,
+      at: early,
+    })
+    await job(URL_A, {
+      trigger: await run(URL_A, later),
+      account: o1,
+      status: "done",
+      sec: 1,
+      at: later,
+    })
+    // L: 마지막이 사람 취소 → 정상
+    await job(URL_A, {
+      trigger: await run(URL_A, early),
+      account: l1,
+      status: "cancelled",
+      sec: 1,
+      at: early,
+    })
+    const got = await readMetrics(s, RANGE) // 12-16 – 12-22 — 위 작업은 모두 기간 밖
+    const by = Object.fromEntries(got.sources.map((x) => [x.code, x]))
+    expect(by["mall-c"]).toMatchObject({
+      last: "failed",
+      lastAt: later.toISOString(),
+      jobs: 0,
+    })
+    expect(by["mall-o"]).toMatchObject({
+      last: "ok",
+      lastAt: later.toISOString(),
+    })
+    expect(by["mall-l"]).toMatchObject({
+      last: "ok",
+      lastAt: early.toISOString(),
+    })
+    expect(got.total.jobs).toBe(0)
   })
 })
 

@@ -78,14 +78,15 @@ export type MetricsCell = {
   p95: number | null
 }
 
-export type SourceState = "running" | "retry" | "failed" | "ok" | "cancelled"
+/** 곳의 지금 상태 — SC-2 채널 · 매체 표와 같은 규칙(lib/sales/read.ts statusOf: 계정마다 가장 최근 작업 → 끝내 실패 > 재시도 대기 > 수집 중 > 정상 · 취소는 정상) */
+export type SourceState = "ok" | "running" | "retry" | "failed"
 
 export type MetricsSource = MetricsCell & {
   code: string
   name: string
-  /** 그 곳 계정들의 가장 최근 작업 상태(기간과 상관없음) · 작업이 없으면 null */
+  /** 그 곳의 지금 상태(SC-2와 같은 규칙 · 기간과 상관없음) · 작업이 한 번도 없으면 null */
   last: SourceState | null
-  /** 그 작업을 넣은 실행을 받은 시각(ISO) */
+  /** 그 곳 계정들의 가장 최근 작업 가운데 가장 늦은 것을 넣은 실행을 받은 시각(ISO) */
   lastAt: string | null
 }
 
@@ -132,14 +133,13 @@ const cellOf = (r: CellRaw | undefined): MetricsCell => ({
   p95: r?.p95 ?? null,
 })
 
-const STATE: Record<string, SourceState> = {
-  queued: "running",
-  running: "running",
-  retry_wait: "retry",
-  failed_final: "failed",
-  done: "ok",
-  cancelled: "cancelled",
-}
+/** SC-2 statusOf와 같은 차례(lib/sales/read.ts) */
+const stateOf = (r: {
+  failed: boolean
+  retry: boolean
+  running: boolean
+}): SourceState =>
+  r.failed ? "failed" : r.retry ? "retry" : r.running ? "running" : "ok"
 
 /** 기간의 지표 — 합계 · 날별 · 곳별 · 끝나지 않은 작업 수 */
 export async function readMetrics(
@@ -165,15 +165,28 @@ export async function readMetrics(
       `SELECT source_code, ${CELL} FROM (${SCOPE}) x GROUP BY source_code`,
       ...args,
     ),
-    // 곳마다 가장 최근 작업(만든 시각 — SC-2 곳 상태와 같은 기준 · 기간과 상관없음)
-    s.db.$queryRawUnsafe<{ source_code: string; status: string; at: Date }[]>(
-      `SELECT DISTINCT ON (a.source_code) a.source_code, j.status::text AS status,
-         coalesce(t.received_at, j.created_at) AS at
-       FROM collect_job j
-       JOIN source_account a ON a.id = j.account_id
+    // 곳의 지금 상태 — 계정마다 가장 최근 작업(만든 시각 · SC-2 latestJob과 같음 · 기간과 상관없음) → 곳마다 가장 나쁜 것
+    s.db.$queryRawUnsafe<
+      {
+        source_code: string
+        failed: boolean
+        retry: boolean
+        running: boolean
+        at: Date
+      }[]
+    >(
+      `SELECT a.source_code,
+         bool_or(j.status = 'failed_final') AS failed,
+         bool_or(j.status = 'retry_wait') AS retry,
+         bool_or(j.status IN ('queued', 'running')) AS running,
+         max(coalesce(t.received_at, j.created_at)) AS at
+       FROM source_account a
+       JOIN LATERAL (
+         SELECT status, trigger_id, created_at FROM collect_job
+         WHERE account_id = a.id ORDER BY created_at DESC, id DESC LIMIT 1
+       ) j ON TRUE
        LEFT JOIN trigger_log t ON t.id = j.trigger_id
-       WHERE j.kind <> 'file'
-       ORDER BY a.source_code, j.created_at DESC, j.id DESC`,
+       GROUP BY a.source_code`,
     ),
   ])
   const cells = new Map(bySource.map((r) => [r.source_code, r]))
@@ -189,7 +202,7 @@ export async function readMetrics(
         code: src.code,
         name: src.name,
         ...cellOf(cells.get(src.code)),
-        last: l ? (STATE[l.status] ?? null) : null,
+        last: l ? stateOf(l) : null,
         lastAt: l ? l.at.toISOString() : null,
       }
     }),

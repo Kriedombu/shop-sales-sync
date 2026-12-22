@@ -4,6 +4,7 @@
 // 더보기(⋯): ID 복사 · 링크 복사(REQ-41) · 실행 취소(돌고 있는 실행 · 관리자 — SC-3.3 · 오른쪽 끝)
 import { usePathname, useRouter } from "next/navigation"
 import {
+  Alert,
   ButtonLink,
   DataTable,
   EmptyState,
@@ -18,10 +19,13 @@ import {
   SkeletonGroup,
   Stack,
   StatusBadge,
+  TextLink,
+  dateRangeText,
   type Column,
   type StatusTone,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { faultSourceOf } from "@/lib/faults/catalog.mjs"
 import {
   RUN_STATES,
   RUN_TRIGGERS,
@@ -187,8 +191,27 @@ export function RunsBlock({
     },
   ]
 
+  // 운영 지표(SC-12)의 실패 링크가 건 거르기(곳 · 끝내 실패 · 기간) — 거르기 줄에 고르는 칸이 없어 띠로 보이고 풀게 한다
+  const linked = [
+    filter.source ? (faultSourceOf(filter.source)?.name ?? filter.source) : "",
+    filter.failed ? T.linked.failed : "",
+    filter.from && filter.to
+      ? dateRangeText(filter.from, filter.to, { style: "short" })
+      : "",
+  ].filter(Boolean)
+  const unlink = `${path}${runSearch({
+    ...filter,
+    page: 1,
+    source: "",
+    failed: false,
+    from: "",
+    to: "",
+  })}`
   const filtered =
-    filter.trigger !== "all" || filter.status !== "all" || filter.q !== ""
+    filter.trigger !== "all" ||
+    filter.status !== "all" ||
+    filter.q !== "" ||
+    linked.length > 0
 
   return (
     <Stack gap="item">
@@ -231,6 +254,13 @@ export function RunsBlock({
           ]}
         />
       </FilterBar>
+      {linked.length > 0 ? (
+        <Alert
+          tone="info"
+          title={T.linked.band(linked)}
+          description={<TextLink href={unlink}>{T.clear}</TextLink>}
+        />
+      ) : null}
       {"error" in runs ? (
         <ErrorState
           variant="block"

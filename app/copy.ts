@@ -564,6 +564,12 @@ export const COPY = {
         none: "고른 조건에 맞는 실행이 없습니다",
         noneHelp: "거르기를 풀면 모든 실행을 봅니다.",
         clear: "거르기 풀기",
+        // 운영 지표(SC-12)의 실패 링크가 건 거르기 띠 — 「매체 M · 끝내 실패만 · 12.16 - 12.22」(screens.md SC-3)
+        linked: {
+          label: "걸린 거르기",
+          failed: "끝내 실패만",
+          band: (parts: readonly string[]) => parts.join(" · "),
+        },
         error: "실행 목록을 불러오지 못했습니다",
         loading: "실행 목록을 불러오는 중",
         cols: {
@@ -1828,6 +1834,78 @@ export const COPY = {
         done: "이어 붙였습니다 — 다시 셈했습니다",
         unlinked: "뗐습니다 — 다시 셈했습니다",
         max: (n: number) => `정산서는 ${n}건까지 고를 수 있습니다`,
+      },
+    },
+    // SC-12 운영 지표(뒤 순서 14 · 시안 W14 · 명세 screens.md SC-12 · 예외 E59 · E60)
+    metrics: {
+      title: "운영 지표",
+      description: (range: string) =>
+        `수집 실패율 · 걸린 시간 — 곳별 · 날별 · ${range}`,
+      loading: "운영 지표를 불러오는 중",
+      period: "기간",
+      filters: "기간 고르기",
+      presets: { today: "오늘", "7d": "최근 7일", "30d": "최근 30일" },
+      withRange: (name: string, range: string) => `${name}(${range})`,
+      rangeTooLong: "기간은 90일까지 고를 수 있습니다",
+      rangeReset:
+        "고른 기간을 쓸 수 없어 최근 7일로 되돌렸습니다. 직접 고를 때는 시작이 끝보다 앞서고 오늘까지인 기간을 고르세요.",
+      loadError: "지표를 불러오지 못했습니다",
+      loadErrorHelp: "잠시 뒤 다시 시도하세요. 고른 기간은 그대로입니다.",
+      unfinished: (n: number) =>
+        `끝나지 않은 작업 ${n.toLocaleString("ko-KR")}개는 셈에 넣지 않았습니다`,
+      unfinishedHelp: "끝나면 다음에 열 때 셈에 들어갑니다.",
+      unfinishedLink: "수집 로그 보기",
+      none: "이 기간에 수집 실행이 없습니다",
+      dash: "–",
+      seconds: (s: number) => `${s.toLocaleString("ko-KR")}초`,
+      minutes: (m: number, s: number) => `${m}분 ${s}초`,
+      hours: (h: number, m: number) => `${h}시간 ${m}분`,
+      rate: (pct: string) => `${pct}%`,
+      tiles: {
+        label: "이 기간 지표",
+        rate: "실패율",
+        rateHint: (n: number, total: number) =>
+          `실패 ${n.toLocaleString("ko-KR")} / 전체 ${total.toLocaleString("ko-KR")}`,
+        failLink: (n: number) => `실패 ${n.toLocaleString("ko-KR")}건 보기 ›`,
+        noJobs: "끝난 작업 없음",
+        fetched: "처리 건수",
+        fetchedHint: "받은 건수 합",
+        p50: "걸린 시간 · 중앙값",
+        p95: "걸린 시간 · 95번째 백분위",
+        tookHint: "작업 시작 → 끝",
+      },
+      footnote:
+        "실패 = 끝내 실패한 작업 · 걸린 시간 = 작업 시작부터 끝까지 · 사람 취소는 셈에서 뺌 · 95번째 백분위 = 100개 가운데 95번째로 오래 걸린 작업",
+      jobsChart: {
+        title: "날별 작업 수",
+        summary: (total: number, n: number) =>
+          `끝난 작업 ${total.toLocaleString("ko-KR")}개 가운데 끝내 실패 ${n.toLocaleString("ko-KR")}개`,
+        jobs: "작업 수",
+        failed: "끝내 실패",
+      },
+      tookChart: {
+        title: "날별 걸린 시간",
+        summary: (p50: string, p95: string) =>
+          `기간 전체 중앙값 ${p50} · 95번째 백분위 ${p95}`,
+        p50: "중앙값",
+        p95: "95번째 백분위",
+      },
+      sources: {
+        title: "곳별",
+        label: "곳별 운영 지표",
+        cols: {
+          name: "곳",
+          last: "마지막 상태",
+          jobs: "작업 수",
+          rate: "실패율",
+          p50: "걸린 시간 · 중앙값",
+          p95: "95번째 백분위",
+          fetched: "처리 건수",
+          lastAt: "마지막 실행",
+        },
+        rateCell: (pct: string, n: number, total: number) =>
+          `${pct}% (실패 ${n.toLocaleString("ko-KR")} / 작업 ${total.toLocaleString("ko-KR")})`,
+        never: "아직 없음",
       },
     },
     connections: {

@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest"
 import { isDay } from "../../lib/collect/time.mjs"
 import { daysIn, metricsRangeOf } from "../../lib/data/metrics"
 import { RUN_FILTER_ALL, runFilterOf, runSearch } from "../../lib/data/runs"
+import {
+  failHref,
+  pctOf,
+  rangeText,
+  tookText,
+} from "../../app/(app)/collect/metrics/format"
 
 const TODAY = "2026-12-22"
 
@@ -102,5 +108,45 @@ describe("공용 날짜 검사 isDay — 없는 날을 넘겨 읽지 않음", ()
       null,
     ])
       expect(isDay(bad), String(bad)).toBe(false)
+  })
+})
+
+describe("운영 지표 글 꼴 — 걸린 시간 · 실패율 · 기간 · 실패 링크(screens.md SC-12)", () => {
+  it("걸린 시간: 1분 아래 초(소수 첫째) · 넘으면 분 초 · 한 시간 넘으면 시간 분 · 값 없음 「–」", () => {
+    expect(tookText(null)).toBe("–")
+    expect(tookText(27.5)).toBe("27.5초")
+    expect(tookText(59.96)).toBe("1분 0초") // 반올림해 60이 되면 「60초」가 아니라 분
+    expect(tookText(118)).toBe("1분 58초")
+    expect(tookText(3725)).toBe("1시간 2분")
+  })
+  it("실패율은 소수 첫째 자리 · 끝난 작업이 없으면 없음", () => {
+    expect(pctOf({ jobs: 5, failed: 2 })).toBe("40.0")
+    expect(pctOf({ jobs: 3, failed: 1 })).toBe("33.3")
+    expect(pctOf({ jobs: 0, failed: 0 })).toBeNull()
+  })
+  it("기간 글: 정한 기간은 이름 + 날짜 · 직접 고른 기간은 날짜만", () => {
+    const seven = metricsRangeOf({}, TODAY)
+    expect(rangeText(seven, TODAY)).toMatch(/^최근 7일\(.+\)$/)
+    const custom = metricsRangeOf(
+      { from: "2026-12-01", to: "2026-12-10" },
+      TODAY,
+    )
+    expect(rangeText(custom, TODAY)).not.toMatch(/최근/)
+  })
+  it("실패 링크는 실행 목록이 같은 기간 · 곳 · 끝내 실패로 다시 읽는 주소(왕복)", () => {
+    const r = metricsRangeOf({ range: "30d" }, TODAY)
+    const href = failHref(r, "ad-m")
+    expect(href.startsWith("/collect?")).toBe(true)
+    const sp = Object.fromEntries(
+      new URLSearchParams(href.slice("/collect?".length)),
+    )
+    expect(runFilterOf(sp, TODAY)).toEqual({
+      ...RUN_FILTER_ALL,
+      source: "ad-m",
+      failed: true,
+      from: r.from,
+      to: r.to,
+    })
+    expect(failHref(r)).not.toMatch(/source=/)
   })
 })

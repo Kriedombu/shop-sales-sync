@@ -19,12 +19,7 @@ const NOT_ADMIN = "관리자만 할 수 있습니다"
  * 칸을 STATE_MAP에 넣고 여기서 뺀다(뒤 순서 12-E). 화면 없이 명세만 먼저 쓰는 차례(12-A)의 칸이 대조에서 새지 않게
  * @type {Record<string, { until: string, why: string }>}
  */
-export const STATE_PLANNED = {
-  "SC-12": {
-    until: "app/(app)/collect/metrics/page.tsx",
-    why: "뒤 순서 14-D에서 운영 지표 화면을 만들고 칸을 STATE_MAP에 넣음(명세는 14-A)",
-  },
-}
+export const STATE_PLANNED = {}
 
 /** @type {Record<string, Cell>} */
 export const STATE_MAP = {
@@ -1372,6 +1367,96 @@ export const STATE_MAP = {
       {
         url: "/connections/new/bank?state=accounts-many",
         texts: ["브랜드 A2 수납 통장 6"],
+      },
+    ],
+  },
+
+  // ── SC-12 운영 지표(뒤 순서 14-D — 견본 app/layout-preview/collect/metrics/samples.ts)
+  "SC-12 기본": {
+    previews: [
+      {
+        url: "/collect/metrics",
+        texts: [
+          "최근 7일",
+          "실패율",
+          "처리 건수",
+          "걸린 시간 · 중앙값",
+          "걸린 시간 · 95번째 백분위",
+          "건 보기 ›",
+          "실패 = 끝내 실패한 작업",
+          "날별 작업 수",
+          "날별 걸린 시간",
+          "곳별",
+          "끝내 실패",
+          "재시도 대기",
+        ],
+        aria: ["곳별 운영 지표", "이 기간 지표"],
+      },
+    ],
+  },
+  "SC-12 로딩": {
+    previews: [
+      {
+        url: "/collect/metrics?state=loading",
+        texts: ["운영 지표"],
+        busy: true,
+      },
+    ],
+  },
+  "SC-12 빈": {
+    previews: [
+      {
+        url: "/collect/metrics?state=empty",
+        texts: ["이 기간에 수집 실행이 없습니다", "끝난 작업 없음"],
+      },
+    ],
+  },
+  "SC-12 오류": {
+    previews: [
+      {
+        url: "/collect/metrics?state=error",
+        texts: ["지표를 불러오지 못했습니다", "다시 시도"],
+      },
+    ],
+  },
+  "SC-12 거절": {
+    previews: [
+      {
+        url: "/collect/metrics?state=rejected",
+        texts: ["기간은 90일까지 고를 수 있습니다", "최근 7일로 되돌렸습니다"],
+      },
+    ],
+  },
+  "SC-12 성공 + 경고": {
+    previews: [
+      {
+        url: "/collect/metrics",
+        texts: [
+          "끝나지 않은 작업 3개는 셈에 넣지 않았습니다",
+          "수집 로그 보기",
+        ],
+      },
+    ],
+  },
+  "SC-12 권한 없음": {
+    previews: [
+      { url: "/collect/metrics?state=forbidden", texts: ["실패율", "곳별"] },
+    ],
+  },
+  "SC-12 많음": {
+    previews: [
+      {
+        url: "/collect/metrics?state=many",
+        texts: ["모의은행 K", "정산서 L"],
+        aria: ["곳별 운영 지표"],
+      },
+    ],
+  },
+  "SC-12 긴 문자열": {
+    previews: [
+      {
+        url: "/collect/metrics?state=long",
+        texts: ["해외 직구 전용관 제외 · 온라인 단독 판매 계정"],
       },
     ],
   },

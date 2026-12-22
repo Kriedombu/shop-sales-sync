@@ -1,6 +1,6 @@
 "use client"
 
-// 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 알림 · 에이전트 기록(W12 SC-10) · 입금 대조(W13 SC-11) · 수집(수집 로그 · 연결 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
+// 어드민 셸(3-C에서 고른 배치 L2 A — 768에서 옆 메뉴 펼침이 기본). 메뉴: 통합 매출 · 알림 · 에이전트 기록(W12 SC-10) · 입금 대조(W13 SC-11) · 수집(수집 로그 · 운영 지표(W14 SC-12) · 연결 · 사고 스위치) · 설정(비용 · 목표 · 멤버 · 역할)
 // 켜진 사고 스위치가 있으면 본문 위 띠(SC-5) · 조회자는 사고 스위치 항목을 흐리게 + 보조 글 「관리자만」(SideNav isDisabled · description)
 // 알림함은 맨 위 「알림 N」(안 읽은 수 · 9 넘으면 9+) — kui AdminFrame에 머리말 종 · 메뉴 수 자리가 없어 옆 메뉴 항목으로 근사(W8-1 1안 · 협업 K-5)
 // 설정에 「알림 · 보고」(조회자는 같은 꼴로 흐리게 「관리자만」)
@@ -12,6 +12,7 @@ import {
   Bell,
   Bot,
   Cable,
+  Gauge,
   Inbox,
   Landmark,
   ListChecks,
@@ -53,6 +54,8 @@ export function navOf(isViewer: boolean, unread: number = 0): SideNavGroup[] {
       title: COPY.frame.navCollect,
       items: [
         { href: "/collect", label: S.collect.title, icon: <ListChecks /> },
+        // 뒤 순서 14 — 운영 지표(SC-12 · 시안 W14)
+        { href: "/collect/metrics", label: S.metrics.title, icon: <Gauge /> },
         { href: "/connections", label: S.connections.title, icon: <Cable /> },
         {
           href: "/collect/faults",
@@ -88,6 +91,8 @@ export function crumbsOf(pathname: string): Crumb[] {
   if (pathname.startsWith("/settings/members"))
     return [{ label: S.members.title }]
   if (pathname.startsWith("/collect/faults")) return [{ label: S.faults.title }]
+  if (pathname.startsWith("/collect/metrics"))
+    return [{ label: S.metrics.title }]
   if (pathname.startsWith("/connections/")) {
     // 연결 › 연결 추가 · 연결 › 연결 상세 › 다시 연결 · 파일 올리기 · 손 입력(와이어프레임 W8 머리)
     const [id, sub] = pathname.slice("/connections/".length).split("/")

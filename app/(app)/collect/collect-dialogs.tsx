@@ -292,7 +292,12 @@ export function DownloadDialog({
   filter: RunFilter
 }) {
   const R = C.download
-  const [range, setRange] = useState<Range>({ from: back(today, 6), to: today })
+  // 운영 지표에서 걸어 온 기간 거르기가 있으면 그 기간이 기본(목록과 같은 줄을 내려받음 — screens.md SC-3)
+  const [range, setRange] = useState<Range>(
+    filter.from && filter.to
+      ? { from: filter.from, to: filter.to }
+      : { from: back(today, 6), to: today },
+  )
   const [format, setFormat] = useState<"csv" | "xlsx">("csv")
   const [perJob, setPerJob] = useState(false)
   const [error, setError] = useState<Err>(null)

@@ -388,6 +388,9 @@ export function CollectView(p: CollectViewProps) {
         sources={alerts.sources}
       />
       <DownloadDialog
+        key={
+          `${p.filter.from}-${p.filter.to}` /* 걸린 기간이 바뀌면 기본 기간도 새로 */
+        }
         isOpen={open === "download"}
         onClose={() => setOpen(null)}
         onDone={done}
