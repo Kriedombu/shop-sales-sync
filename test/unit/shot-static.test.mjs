@@ -31,12 +31,14 @@ function callBodies(/** @type {string} */ src, /** @type {string} */ name) {
   return out
 }
 
-/** 스크립트 하나의 위반 — screenshot( 본문에 fullPage가 있거나 captureBeyondViewport: false가 없음 */
+/** 스크립트 하나의 위반 — screenshot( 본문에 fullPage가 있거나 captureBeyondViewport: false가 없음.
+ *  Playwright를 쓰는 스크립트(브라우저 점검 — 엔진 셋)는 CDP 옵션이 없어 fullPage만 본다 */
 export function shotViolations(/** @type {string} */ src) {
+  const playwright = /["']playwright["']/.test(src)
   return callBodies(strip(src), ".screenshot").filter(
     (body) =>
       /\bfullPage\b/.test(body) ||
-      !/captureBeyondViewport\s*:\s*false/.test(body),
+      (!playwright && !/captureBeyondViewport\s*:\s*false/.test(body)),
   )
 }
 
@@ -51,6 +53,15 @@ describe("화면 캡처 스크립트", () => {
     it(`${f} — fullPage를 직접 쓰지 않는다`, () => {
       expect(shotViolations(readFileSync(join(DIR, f), "utf8"))).toEqual([])
     })
+  it("Playwright 스크립트도 fullPage는 빨강 · 창 크기 캡처는 됨", () => {
+    const pw = 'import { chromium } from "playwright"\n'
+    expect(shotViolations(`${pw}await page.screenshot({ path: f })`)).toEqual(
+      [],
+    )
+    expect(
+      shotViolations(`${pw}await page.screenshot({ path: f, fullPage: true })`),
+    ).toHaveLength(1)
+  })
   it("옛 꼴은 빨강", () => {
     expect(
       shotViolations("await page.screenshot({ path: f, fullPage: true })"),

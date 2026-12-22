@@ -2,6 +2,8 @@
 # 사람이 터미널에서 돌리는 게이트 실행기 — pnpm verify(전체) · verify:fast · verify:db · verify:e2e [시험 파일…]
 #   · verify:repeat <횟수> <시험 파일…> — 새 시험 · 고친 시험을 그 횟수만큼 되풀이(전역 규칙 「새 시험은 10번」 · 먼저 순서 9-H).
 #     db · e2e는 같은 시험 DB를 쓰므로 차례로 되풀이(동시에 돌리지 않음) · e2e가 있으면 먼저 한 번 빌드
+#   · verify:browser — 브라우저 점검(scripts/browser-check/run.mjs · 엔진 셋 · 점검 표는 .test-tmp/browser-check/summary.md).
+#     점검용 DB(sss_bc_*) · 포트(3975 · 3976)는 게이트와 따로 — 그래도 같은 기계 부하라 게이트와 겹쳐 돌리지 않는다
 # Claude 세션이 게이트를 직접 돌리면 출력이 대화에 쌓여 토큰을 많이 쓴다(사용자 2026-12-20) → 사람이 돌리고 짧은 요약 파일만 Claude가 읽는다.
 #   요약 .test-tmp/verify-<꼴>.txt — 단계마다 종료 코드 · 걸린 시간 · 시험 수 · 실패한 시험 이름만(초록이면 몇 줄)
 #   전체 기록 .test-tmp/verify-<꼴>.log — 실패를 자세히 볼 때만
@@ -12,8 +14,8 @@ set -uo pipefail
 main() {
 MODE="${1:-all}"
 shift || true
-case "$MODE" in all | fast | db | e2e | repeat) ;; *)
-  echo "꼴은 all · fast · db · e2e · repeat 가운데 하나"
+case "$MODE" in all | fast | db | e2e | repeat | browser) ;; *)
+  echo "꼴은 all · fast · db · e2e · repeat · browser 가운데 하나"
   exit 2
   ;;
 esac
@@ -75,7 +77,7 @@ say "shop-sales-sync verify:$MODE · $(date '+%Y-%m-%d %H:%M:%S %Z') · $(git re
 T0=$(date +%s)
 
 # 시작 전 짧은 확인 — 시험 DB가 필요한 꼴은 Docker부터(몇 초). 닿지 않으면 긴 단계로 들어가지 않음
-if [ "$MODE" = all ] || [ "$MODE" = db ] || [ "$MODE" = e2e ]; then
+if [ "$MODE" = all ] || [ "$MODE" = db ] || [ "$MODE" = e2e ] || [ "$MODE" = browser ]; then
   if ! docker info > /dev/null 2>&1; then
     FAILED=1
     STOP="시작 전 확인"
@@ -145,7 +147,17 @@ if [ "$MODE" = repeat ]; then
   fi
 fi
 
-if [ "$MODE" != fast ] && [ "$MODE" != repeat ]; then
+if [ "$MODE" = browser ]; then
+  step "로컬 DB(Docker)" docker compose -p shop-sales-sync up -d --wait || BLOCKED=1
+  [ "$BLOCKED" = 0 ] && { step build pnpm build || BLOCKED=2; }
+  if [ "$BLOCKED" = 0 ]; then
+    step "브라우저 점검(${ENGINES:-chromium firefox webkit})" env BC_OUT="$OUT_DIR/browser-check" node scripts/browser-check/run.mjs
+    BC="$OUT_DIR/browser-check/summary.md"
+    [ -f "$BC" ] && { echo "  점검 표: $BC"; sed -n '3,40p' "$BC" | grep -E '^\| ' | sed 's/^/  /'; } | tee -a "$OUT"
+  fi
+fi
+
+if [ "$MODE" != fast ] && [ "$MODE" != repeat ] && [ "$MODE" != browser ]; then
   step "로컬 DB(Docker)" docker compose -p shop-sales-sync up -d --wait || {
     [ "$STOP" = 0 ] && say "  Docker Desktop을 켠 뒤 다시 돌리세요 — db · e2e 건너뜀"
     BLOCKED=1
