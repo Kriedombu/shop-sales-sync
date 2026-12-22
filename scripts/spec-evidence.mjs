@@ -24,10 +24,7 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   // 뒤 순서 12(승인형 에이전트 · AI 질문) — T-51 · T-80 – T-86 · T-88 · T-89는 test/db/agent · agent-approve · unit/agent ·
   // e2e/agent(12-E · 12-F). T-87(실제 모드)은 test/live/agent-live — 사람이 키를 넣고 pnpm agent:live(2026-12-22 b61436b 3/3 통과)
   // 뒤 순서 13(입금 대조) — T-90 – T-96 · T-99는 test/unit/recon-rules · test/db/recon(13-D) · T-97 · T-98은 e2e/recon-screen(13-F)
-  // 뒤 순서 14(운영 지표 · 성능 기록) — 14-C – 14-F에서 시험을 만들면 그 줄을 지움(unit/spec-evidence가 남은 줄을 잡음)
-  "T-102": "뒤 순서 14-F 사고 → 실패율 · 실행 목록",
-  "T-103": "뒤 순서 14-F 빈 · 조회자 · 오류",
-  "T-107": "뒤 순서 14-F 화면 3폭 · 상태 견본",
+  // 뒤 순서 14(운영 지표 · 성능 기록) — T-100 – T-107은 test/db/metrics · perf · unit/metrics-range · perf-* · e2e/metrics-screen · metrics-previews
 })
 
 /** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
