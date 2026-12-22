@@ -1,8 +1,11 @@
 // 브라우저 점검(scripts/browser-check)의 판정 · 표 — 브라우저 없이. 엔진 셋 점검 자체는 pnpm verify:browser
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   classify,
   exitCode,
+  KNOWN_LIMITS as REAL_LIMITS,
   table,
 } from "../../scripts/browser-check/limits.mjs"
 
@@ -60,5 +63,73 @@ describe("브라우저 점검 판정", () => {
       ["chromium", "firefox", "webkit"],
     )
     expect(t).toContain("| 1 뒤로 | **결함** 1 · 통과 1 | — | 통과 |")
+  })
+})
+
+// 점검이 고르는 요소는 보이는 것 가운데서만(R-314) — 같은 목록의 숨은 사본(좁은 폭 카드 · 0×0)을 고르면
+// WebKit에서 누르기를 기다리다 시간이 다 되어 앱 결함처럼 보였다(연결 목록 맨 아래 줄 C10 · 대조 줄 링크)
+const BC_DIR = join(import.meta.dirname, "../../scripts/browser-check")
+/** 위반: .first() · .last() · .nth( 바로 앞이 filter({ visible: true })가 아님(공백 · 줄바꿈 무시) */
+export function hiddenPickViolations(/** @type {string} */ src) {
+  const flat = src.replace(/\s+/g, "")
+  /** @type {string[]} */
+  const bad = []
+  for (const m of flat.matchAll(/\.(first|last)\(\)|\.nth\(/g)) {
+    const i = m.index ?? 0
+    if (!flat.slice(0, i).endsWith(".filter({visible:true})"))
+      bad.push(flat.slice(Math.max(0, i - 50), i + 8))
+  }
+  return bad
+}
+
+describe("점검은 보이는 요소만 고름", () => {
+  for (const f of readdirSync(BC_DIR).filter((f) => f.endsWith(".mjs")))
+    it(f, () => {
+      expect(
+        hiddenPickViolations(readFileSync(join(BC_DIR, f), "utf8")),
+      ).toEqual([])
+    })
+  it("검사가 위반을 잡음(견본)", () => {
+    expect(hiddenPickViolations("page.locator(s).last().click()")).toHaveLength(
+      1,
+    )
+    expect(
+      hiddenPickViolations("page.getByRole('row')\n  .nth(2)"),
+    ).toHaveLength(1)
+    expect(
+      hiddenPickViolations(
+        "page.locator(s)\n  .filter({ visible: true })\n  .first()",
+      ),
+    ).toEqual([])
+  })
+})
+
+describe("실제 한계 목록(kui 몫)은 꼴이 같을 때만 한계", () => {
+  const ok =
+    "확인 창 「처음부터 다시 받기」: 연 것 단추 · 링크(Enter 직전 초점 button) · 열면 초점이 창 안 true · Tab이 창 안 true · Esc로 닫힘 false · 닫힌 뒤 초점이 연 단추 true"
+  const opts = { known: REAL_LIMITS, useLimits: true }
+  it("확인 창 Esc만 안 됨 → 한계 · 가둠이나 되돌림까지 틀리면 결함", () => {
+    expect(classify("7 키보드 — 창", "webkit", "결함", ok, opts).verdict).toBe(
+      "한계",
+    )
+    for (const bad of [
+      ok.replace("Tab이 창 안 true", "Tab이 창 안 false → Tab 1번째에 body"),
+      ok.replace("연 단추 true", "연 단추 false → 초점이 간 곳 body"),
+      ok.replace("확인 창", "입력 창"),
+    ])
+      expect(
+        classify("7 키보드 — 창", "webkit", "결함", bad, opts).verdict,
+      ).toBe("결함")
+  })
+  it("열자마자 Tab — 그 꼴만 한계", () => {
+    expect(
+      classify(
+        "7 키보드 — 열자마자 Tab",
+        "chromium",
+        "결함",
+        "서랍 「질문하기」: 창이 보인 뒤 초점이 들어가기 전 Tab이 창 밖 button「기간」로",
+        opts,
+      ).verdict,
+    ).toBe("한계")
   })
 })

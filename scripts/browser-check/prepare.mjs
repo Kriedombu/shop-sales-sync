@@ -36,6 +36,12 @@ export async function prepareData({ url, browser, base, login }) {
     url,
     "SELECT id::text FROM source_account WHERE brand_id IS NOT NULL ORDER BY id LIMIT 1",
   )
+  // 에이전트 기록 줄(점검 7 · 줄 링크로 여는 실행 서랍) — e2e T-88과 같은 꼴
+  await q(
+    url,
+    `INSERT INTO agent_run (conversation_id, operator_id, mode, question, request_id, started_at, status, finished_at)
+     VALUES (gen_random_uuid(), 'demo-a', 'mock', '점검 질문', 'bc-run', clock_timestamp(), 'done', clock_timestamp())`,
+  )
 
   const ctx = await browser.newContext({
     baseURL: base,
@@ -56,7 +62,11 @@ export async function prepareData({ url, browser, base, login }) {
     )[1]
     // 수집 작업 — 사건 줄 화면에 쓸 ID
     await page.goto("/collect")
-    await page.getByRole("button", { name: "지금 수집" }).first().click()
+    await page
+      .getByRole("button", { name: "지금 수집" })
+      .filter({ visible: true })
+      .first()
+      .click()
     const jobRow = /** @type {{ id: string }} */ (
       await untilDb(
         async () => {

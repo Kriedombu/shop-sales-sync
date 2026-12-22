@@ -24,7 +24,11 @@ async function settle(page, want, max = 13000) {
     async () => {
       if (await busy(page)) return false
       const t = squash(await h1(page).innerText({ timeout: 300 }))
-      return t && (!want || t.includes(want))
+      if (!t || (want && !t.includes(want))) return false
+      // 수화가 끝남(React가 제목 요소에 붙음) — 수화 전 누름은 점검 14가 따로 잰다. WebKit은 수화가 늦어 앞서 섞였다(R-314)
+      return h1(page).evaluate((e) =>
+        Object.keys(e).some((k) => k.startsWith("__reactFiber$")),
+      )
     },
     { timeout: max },
   )
@@ -170,11 +174,48 @@ async function action(page, name) {
     .first()
   if (await more.count()) {
     await more.click()
-    const m = page.getByRole("menuitem", { name }).first()
+    const m = page
+      .getByRole("menuitem", { name })
+      .filter({ visible: true })
+      .first()
     await m.waitFor({ timeout: 3000 })
     return m
   }
   throw new Error(`단추 없음: ${name}`)
+}
+
+/** 줄 메뉴(⋯)를 하나씩 열어 이름이 맞는 항목을 찾는다 — 항목과 돌아올 곳(그 줄의 메뉴 단추)
+ * @param {import("playwright").Page} page @param {RegExp} name */
+async function rowMenuItem(page, name) {
+  const triggers = page
+    .locator(
+      'main button[aria-haspopup]:not([data-slot="page-more"]):not([disabled]):not([aria-disabled="true"])',
+    )
+    .filter({ visible: true })
+  const n = await triggers.count()
+  for (let i = 0; i < n; i++) {
+    const back = triggers.filter({ visible: true }).nth(i)
+    if (
+      !(await back.click({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      continue
+    const item = page
+      .getByRole("menuitem", { name })
+      .filter({ visible: true })
+      .first()
+    if (
+      await item.waitFor({ timeout: 1500 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return { item, back }
+    await page.keyboard.press("Escape")
+  }
+  throw new Error(`줄 메뉴 항목 없음: ${name}`)
 }
 
 /** @type {{ id: string, engines?: string[], run: (t: T) => Promise<void> }[]} */
@@ -191,12 +232,22 @@ export const CHECKS = [
         {
           label: "통합 매출 → 수집 로그(옆 메뉴)",
           from: "/",
-          go: (p) => p.locator('nav a[href="/collect"]').first().click(),
+          go: (p) =>
+            p
+              .locator('nav a[href="/collect"]')
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
         {
           label: "수집 로그 → 연결(옆 메뉴)",
           from: "/collect",
-          go: (p) => p.locator('nav a[href="/connections"]').first().click(),
+          go: (p) =>
+            p
+              .locator('nav a[href="/connections"]')
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
         {
           label: "연결 → 연결 상세(행 링크)",
@@ -204,24 +255,39 @@ export const CHECKS = [
           go: (p) =>
             p
               .locator("main table tbody a[href^='/connections/']")
+              .filter({ visible: true })
               .first()
               .click(),
         },
         {
           label: "연결 상세 → 기록 탭",
           from: `/connections/${t.data.conn}`,
-          go: (p) => p.getByRole("tab", { name: /기록/ }).first().click(),
+          go: (p) =>
+            p
+              .getByRole("tab", { name: /기록/ })
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
         {
           label: "알림 → 입금 대조(옆 메뉴)",
           from: "/notifications",
-          go: (p) => p.locator('nav a[href="/recon"]').first().click(),
+          go: (p) =>
+            p
+              .locator('nav a[href="/recon"]')
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
         {
           label: "비용 → 멤버(옆 메뉴)",
           from: "/settings/costs",
           go: (p) =>
-            p.locator('nav a[href="/settings/members"]').first().click(),
+            p
+              .locator('nav a[href="/settings/members"]')
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
       ]
       for (const leg of legs) {
@@ -319,7 +385,7 @@ export const CHECKS = [
           await page.goto(s.from)
           await settle(page, s.want)
           // 마지막 줄을 그 자리에서 찾아 굴림(그린 뒤 다시 그려지면 붙잡은 요소가 떨어진다 — 1차 실행 「not attached」)
-          const last = page.locator(s.link).last()
+          const last = page.locator(s.link).filter({ visible: true }).last()
           if (!(await last.count())) throw new Error(`링크 없음(${s.link})`)
           await page.evaluate((sel) => {
             const all = document.querySelectorAll(sel)
@@ -398,7 +464,7 @@ export const CHECKS = [
         try {
           await page.goto(s.from)
           await settle(page)
-          const target = page.locator(s.link).first()
+          const target = page.locator(s.link).filter({ visible: true }).first()
           if (!(await target.count())) throw new Error(`링크 없음(${s.link})`)
           const opened = ctx
             .waitForEvent("page", { timeout: 5000 })
@@ -436,7 +502,11 @@ export const CHECKS = [
       await page.goto("/collect")
       await settle(page, "수집 로그")
       const n0 = await triggers(t.url, "manual")
-      await page.getByRole("button", { name: "지금 수집" }).first().dblclick()
+      await page
+        .getByRole("button", { name: "지금 수집" })
+        .filter({ visible: true })
+        .first()
+        .dblclick()
       await until(async () => (await triggers(t.url, "manual")) > n0, {
         timeout: 10000,
       })
@@ -561,47 +631,161 @@ export const CHECKS = [
         )
       }
       // 확인 창(alertdialog) — 열면 초점이 창 안 · Tab이 창 안 · Esc · 닫힌 뒤 초점이 연 단추로
-      /** @param {string} label @param {() => Promise<import("playwright").Locator>} open @param {string} role @param {string} close */
+      /** @param {string} label @param {() => Promise<import("playwright").Locator | { item: import("playwright").Locator, back: import("playwright").Locator }>} open @param {string} role @param {string} close */
       const dialogCheck = async (label, open, role, close) => {
-        const opener = await open()
-        await opener.focus()
+        const got = await open()
+        // 연 것이 메뉴 항목이면(「더보기」로 접힌 보조 동작 · 줄 메뉴) 항목은 메뉴와 함께 사라진다 —
+        // 돌아올 곳은 메뉴를 연 단추(WAI-ARIA APG: 연 요소가 없으면 논리상 가까운 곳). 역할은 열기 전에 읽는다
+        const opener0 = "item" in got ? got.item : got
+        const viaMenu = (await opener0.getAttribute("role")) === "menuitem"
+        const opener =
+          "back" in got
+            ? got.back
+            : viaMenu
+              ? page
+                  .getByRole("button", { name: "더보기" })
+                  .filter({ visible: true })
+                  .first()
+              : opener0
+        await opener0.focus()
+        // Enter 직전 실제 초점 — WebKit은 표 줄 링크에 초점을 주면 kui 표(react-aria 격자)가 초점을 줄(tr)로 옮긴다.
+        // 메뉴가 아니면 연 위치는 이 요소(링크 · 그 줄)
+        const focused = await page.evaluateHandle(() => document.activeElement)
+        const focusedTag = await focused.evaluate((f) =>
+          f
+            ? `${f.tagName.toLowerCase()}${f.getAttribute("role") ? `[role=${f.getAttribute("role")}]` : ""}`
+            : "없음",
+        )
         await page.keyboard.press("Enter")
         const dlg = page
           .getByRole(/** @type {any} */ (role))
           .filter({ visible: true })
           .first()
-        await dlg.waitFor({ timeout: 5000 })
+        const shown = await dlg
+          .waitFor({ timeout: 5000 })
+          .then(() => true)
+          .catch(() => false)
+        if (!shown) {
+          t.rec(
+            "7 키보드 — 창",
+            "확인 못 함",
+            `${label}: Enter 뒤 5초 안에 창이 안 열림(주소 ${pathOf(page)})`,
+          )
+          return
+        }
         const inside0 = await until(
           () => dlg.evaluate((d) => d.contains(document.activeElement)),
           { timeout: 2000 },
         )
+        // 열림 움직임이 끝난 뒤 — 가둠 · 되돌림은 여기서 잰다
+        await until(
+          () =>
+            dlg.evaluate((d) =>
+              d
+                .getAnimations({ subtree: true })
+                .every((x) => x.playState !== "running"),
+            ),
+          { timeout: 3000 },
+        )
         let trapped = true
+        let escaped = ""
         for (let i = 0; i < 10; i++) {
           await page.keyboard.press("Tab")
-          if (!(await dlg.evaluate((d) => d.contains(document.activeElement))))
-            trapped = false
+          const out = await dlg.evaluate((d) => {
+            const a = document.activeElement
+            if (d.contains(a)) return ""
+            if (!a || a === document.body) return "body"
+            const name = (a.getAttribute("aria-label") || a.textContent || "")
+              .replace(/\s+/g, " ")
+              .slice(0, 24)
+            return `${a.tagName.toLowerCase()}${a.getAttribute("role") ? `[role=${a.getAttribute("role")}]` : ""}「${name}」${a.closest("[role=dialog],[role=alertdialog]") ? "(다른 창 안)" : ""}`
+          })
+          if (out && trapped) escaped = ` → Tab ${i + 1}번째에 ${out}`
+          if (out) trapped = false
         }
         await page.keyboard.press("Escape")
         const escClosed = !!(await until(async () => !(await dlg.isVisible()), {
           timeout: 2000,
         }))
         if (!escClosed)
-          await dlg.getByRole("button", { name: close }).first().click()
+          await dlg
+            .getByRole("button", { name: close })
+            .filter({ visible: true })
+            .first()
+            .click()
         await until(async () => !(await dlg.isVisible()), { timeout: 3000 })
         const back = await until(
-          () =>
-            opener.evaluate(
+          async () =>
+            (await opener.evaluate(
               (o) =>
                 o === document.activeElement ||
                 o.contains(document.activeElement),
-            ),
+            )) ||
+            (!viaMenu &&
+              !("back" in got) &&
+              (await focused.evaluate(
+                (f) =>
+                  !!f && f !== document.body && f === document.activeElement,
+              ))),
           { timeout: 2000 },
         )
+        const landed = back
+          ? ""
+          : ` → 초점이 간 곳 ${await page.evaluate(() => {
+              const a = document.activeElement
+              if (!a || a === document.body) return "body"
+              const name = (
+                a.getAttribute("aria-label") ||
+                (a instanceof HTMLElement ? a.innerText : "") ||
+                ""
+              )
+                .replace(/\s+/g, " ")
+                .slice(0, 30)
+              return `${a.tagName.toLowerCase()}${a.getAttribute("role") ? `[role=${a.getAttribute("role")}]` : ""}「${name}」`
+            })}`
         t.rec(
           "7 키보드 — 창",
           inside0 && trapped && escClosed && back ? "통과" : "결함",
-          `${label}: 열면 초점이 창 안 ${!!inside0} · Tab이 창 안 ${trapped} · Esc로 닫힘 ${escClosed} · 닫힌 뒤 초점이 연 단추 ${!!back}`,
+          `${label}: 연 것 ${viaMenu ? "메뉴 항목" : "단추 · 링크"}(Enter 직전 초점 ${focusedTag}) · 열면 초점이 창 안 ${!!inside0} · Tab이 창 안 ${trapped}${escaped} · Esc로 닫힘 ${escClosed} · 닫힌 뒤 초점이 연 단추 ${!!back}${landed}`,
         )
+        // 열자마자 Tab — 따로 한 번 더 연다(같은 열기에서 재면 Tab이 옮긴 초점을 react-aria가 돌아올 곳으로 잡아 되돌림 결과까지 바뀐다 · R-313)
+        // 창은 보이는데 초점이 아직 창 밖인 틈(약 0.03 – 0.14초)에 누른 Tab이 어디로 가는가 — kui 몫(협업 요청 K-20)
+        const again = await open()
+        const item = "item" in again ? again.item : again
+        await item.focus()
+        await page.keyboard.press("Enter")
+        if (
+          await dlg.waitFor({ timeout: 5000 }).then(
+            () => true,
+            () => false,
+          )
+        ) {
+          await page.keyboard.press("Tab")
+          const early = await dlg.evaluate((d) => {
+            const a = document.activeElement
+            return d.contains(a)
+              ? ""
+              : `${a?.tagName.toLowerCase() ?? "body"}「${(a?.getAttribute("aria-label") || a?.textContent || "").replace(/\s+/g, " ").slice(0, 20)}」`
+          })
+          t.rec(
+            "7 키보드 — 열자마자 Tab",
+            early ? "결함" : "통과",
+            `${label}: ${early ? `창이 보인 뒤 초점이 들어가기 전 Tab이 창 밖 ${early}로` : "창 안"}`,
+          )
+          await page.waitForTimeout(600)
+          await page.keyboard.press("Escape")
+          if (
+            !(await until(async () => !(await dlg.isVisible()), {
+              timeout: 1500,
+            }))
+          )
+            await dlg
+              .getByRole("button", { name: close })
+              .filter({ visible: true })
+              .first()
+              .click()
+          await until(async () => !(await dlg.isVisible()), { timeout: 3000 })
+        }
       }
       await page.goto("/collect")
       await settle(page, "수집 로그")
@@ -615,7 +799,11 @@ export const CHECKS = [
       await settle(page, "멤버")
       await dialogCheck(
         "입력 창 「멤버 초대」",
-        async () => page.getByRole("button", { name: /^초대/ }).first(),
+        async () =>
+          page
+            .getByRole("button", { name: /^초대/ })
+            .filter({ visible: true })
+            .first(),
         "dialog",
         "취소",
       )
@@ -626,6 +814,64 @@ export const CHECKS = [
         () => action(page, /질문하기/),
         "dialog",
         "닫기",
+      )
+      // 줄 링크로 여는 서랍(주소 ?case= · ?run=) — 닫으면 그 줄 링크로(수집 로그 ?job=은 줄 메뉴 — 아래 「작업 상세」)
+      for (const [from, title, key] of [
+        ["/recon", "입금 대조", "case"],
+        ["/agent", "에이전트 기록", "run"],
+      ]) {
+        await page.goto(from)
+        await settle(page, title)
+        const row = page
+          .locator(`main a[href*="${key}="]`)
+          .filter({ visible: true })
+          .first()
+        if (!(await row.count())) {
+          t.rec(
+            "7 키보드 — 창",
+            "확인 못 함",
+            `서랍 ${from}?${key}=: 여는 줄 링크 없음`,
+          )
+          continue
+        }
+        await dialogCheck(
+          `서랍 ${from}?${key}= (줄 링크)`,
+          async () => row,
+          "dialog",
+          "닫기",
+        )
+      }
+      // 메뉴 항목으로 여는 창 · 서랍 — 넓은 폭 「더보기」 · 줄 메뉴(재현 R-313 · 앱 전체 10곳의 꼴마다 하나)
+      await page.goto("/collect")
+      await settle(page, "수집 로그")
+      await dialogCheck(
+        "입력 창 「내려받기」(더보기)",
+        () => action(page, /^내려받기/),
+        "dialog",
+        "취소",
+      )
+      await dialogCheck(
+        "서랍 「작업 상세」(줄 메뉴)",
+        () => rowMenuItem(page, /작업 상세/),
+        "dialog",
+        "닫기",
+      )
+      await page.goto("/settings/members")
+      await settle(page, "멤버")
+      await dialogCheck(
+        "확인 창 「초대 거두기」(줄 메뉴)",
+        () => rowMenuItem(page, /초대 거두기/),
+        "alertdialog",
+        "취소",
+      )
+      await page.setViewportSize({ width: 390, height: 800 })
+      await page.goto("/collect")
+      await settle(page, "수집 로그")
+      await dialogCheck(
+        "확인 창 「처음부터 다시 받기」(좁은 폭 더보기)",
+        () => action(page, /처음부터 다시 받기/),
+        "alertdialog",
+        "취소",
       )
       await ctx.close()
     },
@@ -640,7 +886,11 @@ export const CHECKS = [
           label: "수집 로그 「지금 수집」",
           from: "/collect",
           act: (/** @type {import("playwright").Page} */ p) =>
-            p.getByRole("button", { name: "지금 수집" }).first().click(),
+            p
+              .getByRole("button", { name: "지금 수집" })
+              .filter({ visible: true })
+              .first()
+              .click(),
         },
         {
           label: "알림 설정 「저장」",
@@ -655,10 +905,17 @@ export const CHECKS = [
           label: "멤버 「초대」 → 「링크 만들기」",
           from: "/settings/members",
           act: async (/** @type {import("playwright").Page} */ p) => {
-            await p.getByRole("button", { name: /^초대/ }).first().click()
+            await p
+              .getByRole("button", { name: /^초대/ })
+              .filter({ visible: true })
+              .first()
+              .click()
             const d = p.getByRole("dialog").filter({ visible: true }).first()
             await d.waitFor({ timeout: 5000 })
-            const name = d.getByRole("textbox").first()
+            const name = d
+              .getByRole("textbox")
+              .filter({ visible: true })
+              .first()
             if (await name.count()) await name.fill("세션 점검")
             await d.getByRole("button", { name: /링크 만들기/ }).click()
           },
@@ -749,6 +1006,7 @@ export const CHECKS = [
       await ctx.setOffline(true)
       await page
         .locator('nav a[href="/collect"]')
+        .filter({ visible: true })
         .first()
         .click()
         .catch(() => {})
@@ -854,7 +1112,11 @@ export const CHECKS = [
           how,
           "/collect",
           async (p) => {
-            await p.getByRole("button", { name: "지금 수집" }).first().click()
+            await p
+              .getByRole("button", { name: "지금 수집" })
+              .filter({ visible: true })
+              .first()
+              .click()
           },
           () => triggers(t.url, "manual"),
         )
@@ -912,7 +1174,11 @@ export const CHECKS = [
       const all = Date.now() - t0
       let saw = false
       const t1 = Date.now()
-      await page.locator('nav a[href="/collect"]').first().click()
+      await page
+        .locator('nav a[href="/collect"]')
+        .filter({ visible: true })
+        .first()
+        .click()
       const nav = await until(
         async () => {
           if (await busy(page)) saw = true
@@ -1114,6 +1380,7 @@ export const CHECKS = [
       await page.goto("/connections")
       await page
         .locator("main table tbody a[href^='/connections/']")
+        .filter({ visible: true })
         .first()
         .click()
         .catch(() => {})
@@ -1167,6 +1434,7 @@ export const CHECKS = [
           const box = p
             .getByRole("searchbox")
             .or(p.locator('main input[type="search"], main input[type="text"]'))
+            .filter({ visible: true })
             .first()
           await box.waitFor({ timeout: 5000 })
           await box.fill("모의").catch(() => box.type("모의"))
@@ -1189,7 +1457,10 @@ export const CHECKS = [
         "/collect",
         async (p) => {
           const n0 = await triggers(t.url, "manual")
-          const btn = p.getByRole("button", { name: "지금 수집" }).first()
+          const btn = p
+            .getByRole("button", { name: "지금 수집" })
+            .filter({ visible: true })
+            .first()
           await btn.waitFor({ timeout: 5000 })
           await btn.click({ timeout: 2000 }).catch(() => {})
           await p.waitForLoadState("networkidle").catch(() => {})
@@ -1325,7 +1596,11 @@ export const CHECKS = [
       await b.getByRole("menuitem", { name: "로그아웃" }).click()
       await b.waitForURL(/\/login/, { timeout: 10000 })
       await a.bringToFront()
-      await a.getByRole("button", { name: "지금 수집" }).first().click()
+      await a
+        .getByRole("button", { name: "지금 수집" })
+        .filter({ visible: true })
+        .first()
+        .click()
       const said = await until(
         async () => {
           if (new URL(a.url()).pathname === "/login")
@@ -1426,7 +1701,11 @@ export const CHECKS = [
         }
         return route.continue()
       })
-      await page.locator('nav a[href="/settings/costs"]').first().click()
+      await page
+        .locator('nav a[href="/settings/costs"]')
+        .filter({ visible: true })
+        .first()
+        .click()
       const ok = await settle(page, "비용", 15000)
       const body = squash(
         await page

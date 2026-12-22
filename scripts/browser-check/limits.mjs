@@ -9,7 +9,19 @@
  * 알려진 한계 — id(점검 이름 앞부분) · 엔진(없으면 모두) · 결함 줄이 맞아야 할 꼴 · 근거
  * @type {{ id: string, engine?: string, match: RegExp, why: string }[]}
  */
-export const KNOWN_LIMITS = []
+export const KNOWN_LIMITS = [
+  {
+    id: "7 키보드 — 열자마자 Tab",
+    match: /창이 보인 뒤 초점이 들어가기 전 Tab이 창 밖/,
+    why: "kui 입력 창 · 서랍은 보인 뒤 0.03 – 0.14초 지나 초점을 창 안으로 옮긴다 — 그 틈의 Tab · 협업 요청 K-20",
+  },
+  {
+    id: "7 키보드 — 창",
+    match:
+      /^확인 창 「[^」]+」[^:]*: 연 것 .* · 열면 초점이 창 안 true · Tab이 창 안 true · Esc로 닫힘 false · 닫힌 뒤 초점이 연 단추 true$/,
+    why: "kui ConfirmDialog는 Esc로 닫히지 않음(isKeyboardDismissDisabled) · 협업 요청 K-21",
+  },
+]
 
 /**
  * @param {string} id @param {string} engine @param {Verdict} verdict @param {string} detail
