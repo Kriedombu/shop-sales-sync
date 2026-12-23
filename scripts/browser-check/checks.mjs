@@ -3,7 +3,7 @@
 // 판정: 통과 · 결함 · 관찰(사람 눈 · 엔진 흉내의 한계 — 종료 코드에 들지 않음) · 확인 못 함(점검이 돌지 못함 — 종료 코드 1).
 // 기준(시간 · 폭)은 앞 회차 점검(백엔드 잎 docs/브라우저-점검-W7.md)과 같게 — 뒤로 · 앞으로 1.5초 · 스크롤 80px · 가로 넘침 1px
 import { q } from "../../test/collect-kit.mjs"
-import { fmt, pathOf, short, squash, until } from "./kit.mjs"
+import { fmt, pathOf, rawGoto, short, squash, until } from "./kit.mjs"
 
 /** @typedef {ReturnType<import("./kit.mjs").kit> & { engine: string, base: string, out: string, rec: (id: string, v: import("./limits.mjs").Verdict, d: string) => void, devices: Record<string, any>, url: string, data: { conn: string, file: string, job: string, invite: string, inbox: string } }} T */
 
@@ -164,15 +164,27 @@ const triggers = async (url, kind) =>
     )[0].n,
   )
 
+/** 보일 때까지 기다린 뒤 있는가 — count()를 한 번 읽으면 제목보다 늦게 흘러 들어오는 목록을 「없음」으로 봤다(Firefox 대조 줄 링크 · R-323)
+ * @param {import("playwright").Locator} loc @param {number} [timeout] */
+async function present(loc, timeout = 5000) {
+  return loc
+    .waitFor({ state: "visible", timeout })
+    .then(() => true)
+    .catch(() => false)
+}
+
 /** 이름으로 단추 — 머리 동작이 「더보기」로 접혔으면 펼쳐서 메뉴 항목 @param {import("playwright").Page} page @param {RegExp} name */
 async function action(page, name) {
   const b = page.getByRole("button", { name }).filter({ visible: true }).first()
-  if (await b.count()) return b
   const more = page
     .getByRole("button", { name: "더보기" })
     .filter({ visible: true })
     .first()
-  if (await more.count()) {
+  // 둘 중 하나가 보일 때까지 기다린 뒤 고름
+  await present(b.or(more).filter({ visible: true }).first())
+  const [hasB, hasMore] = [await b.count(), await more.count()] // 바로 위에서 기다림
+  if (hasB) return b
+  if (hasMore) {
     await more.click()
     const m = page
       .getByRole("menuitem", { name })
@@ -395,7 +407,7 @@ export const CHECKS = [
           await settle(page, s.want)
           // 마지막 줄을 그 자리에서 찾아 굴림(그린 뒤 다시 그려지면 붙잡은 요소가 떨어진다 — 1차 실행 「not attached」)
           const last = page.locator(s.link).filter({ visible: true }).last()
-          if (!(await last.count())) throw new Error(`링크 없음(${s.link})`)
+          if (!(await present(last))) throw new Error(`링크 없음(${s.link})`)
           await page.evaluate((sel) => {
             const all = document.querySelectorAll(sel)
             all[all.length - 1]?.scrollIntoView({ block: "center" })
@@ -563,7 +575,7 @@ export const CHECKS = [
           await page.goto(s.from)
           await settle(page)
           const target = page.locator(s.link).filter({ visible: true }).first()
-          if (!(await target.count())) throw new Error(`링크 없음(${s.link})`)
+          if (!(await present(target))) throw new Error(`링크 없음(${s.link})`)
           const opened = ctx
             .waitForEvent("page", { timeout: 5000 })
             .catch(() => null)
@@ -816,11 +828,44 @@ export const CHECKS = [
           if (out && trapped) escaped = ` → Tab ${i + 1}번째에 ${out}`
           if (out) trapped = false
         }
+        // Esc 직전 상태 — 초점이 창 안 풍선 · 펼친 것에 있으면 Esc는 그것부터 닫는다(APG)
+        const preEsc = await page
+          .evaluate(() => {
+            const a = document.activeElement
+            const vis = (/** @type {Element} */ e) =>
+              e.getClientRects().length > 0
+            const tips = [
+              ...document.querySelectorAll(
+                '[role="tooltip"], [role="listbox"], [role="menu"], [data-slot*="popover"]',
+              ),
+            ].filter(vis).length
+            const name = (a?.getAttribute("aria-label") || a?.textContent || "")
+              .replace(/\s+/g, " ")
+              .slice(0, 20)
+            return {
+              tips,
+              text: `Esc 직전 초점 ${a ? a.tagName.toLowerCase() : "-"}「${name}」 · 떠 있는 풍선 · 펼침 ${tips}`,
+            }
+          })
+          .catch(() => ({ tips: 0, text: "" }))
+        // 풍선 · 펼친 것이 떠 있으면 Esc 한 번은 그것을 닫는다(APG — 가장 안쪽부터) — 먼저 닫고 창의 Esc를 잰다
+        if (preEsc.tips) await page.keyboard.press("Escape")
         await page.keyboard.press("Escape")
         const escClosed = !!(await until(async () => !(await dlg.isVisible()), {
           timeout: 2000,
         }))
-        if (!escClosed)
+        // 닫힌 뒤 받는 중인 이동이 끝나도 닫혀 있나 — 여는 이동이 늦게 끝나 서랍이 다시 뜨던 것(R-320)
+        let reopened = false
+        if (escClosed) {
+          await page.waitForLoadState("networkidle").catch(() => {})
+          reopened = !!(await until(
+            async () => (await dlg.isVisible()) || null,
+            {
+              timeout: 1000,
+            },
+          ))
+        }
+        if (!escClosed || reopened)
           await dlg
             .getByRole("button", { name: close })
             .filter({ visible: true })
@@ -858,8 +903,10 @@ export const CHECKS = [
             })}`
         t.rec(
           "7 키보드 — 창",
-          inside0 && trapped && escClosed && back ? "통과" : "결함",
-          `${label}: 연 것 ${viaMenu ? "메뉴 항목" : "단추 · 링크"}(Enter 직전 초점 ${focusedTag}) · 열면 초점이 창 안 ${!!inside0} · Tab이 창 안 ${trapped}${escaped} · Esc로 닫힘 ${escClosed} · 닫힌 뒤 초점이 연 단추 ${!!back}${landed}`,
+          inside0 && trapped && escClosed && !reopened && back
+            ? "통과"
+            : "결함",
+          `${label}: 연 것 ${viaMenu ? "메뉴 항목" : "단추 · 링크"}(Enter 직전 초점 ${focusedTag}) · 열면 초점이 창 안 ${!!inside0} · Tab이 창 안 ${trapped}${escaped} · Esc로 닫힘 ${escClosed}${escClosed || !preEsc.text ? "" : ` 〔${preEsc.text}〕`}${reopened ? " · 닫힌 뒤 다시 뜸" : ""} · 닫힌 뒤 초점이 연 단추 ${!!back}${landed}`,
         )
         // 열자마자 Tab — 따로 한 번 더 연다(같은 열기에서 재면 Tab이 옮긴 초점을 react-aria가 돌아올 곳으로 잡아 되돌림 결과까지 바뀐다 · R-313)
         // 창은 보이는데 초점이 아직 창 밖인 틈(약 0.03 – 0.14초)에 누른 Tab이 어디로 가는가 — kui 몫(협업 요청 K-20)
@@ -930,7 +977,8 @@ export const CHECKS = [
       )
       // 줄 링크로 여는 서랍(주소 ?case= · ?run=) — 닫으면 그 줄 링크로(수집 로그 ?job=은 줄 메뉴 — 아래 「작업 상세」)
       for (const [from, title, key] of [
-        ["/recon", "입금 대조", "case"],
+        // 전체 탭 — 앞 점검의 「지금 수집」이 입금을 받아 대조가 다시 계산되면 기본 탭(확인 필요)이 빌 수 있다(Firefox 전체 실행 · R-321)
+        ["/recon?tab=all&period=d90", "입금 대조", "case"],
         ["/agent", "에이전트 기록", "run"],
       ]) {
         await page.goto(from)
@@ -939,16 +987,33 @@ export const CHECKS = [
           .locator(`main a[href*="${key}="]`)
           .filter({ visible: true })
           .first()
-        if (!(await row.count())) {
+        if (!(await present(row))) {
           t.rec(
             "7 키보드 — 창",
             "확인 못 함",
-            `서랍 ${from}?${key}=: 여는 줄 링크 없음`,
+            `서랍 ${from}${from.includes("?") ? "&" : "?"}${key}=: 여는 줄 링크 없음 — ${await page
+              .evaluate(() => {
+                const vis = (/** @type {Element} */ e) =>
+                  e.getClientRects().length > 0
+                const links = [...document.querySelectorAll("main a[href]")]
+                  .filter(vis)
+                  .map((a) => a.getAttribute("href"))
+                const rows = [
+                  ...document.querySelectorAll(
+                    "main tbody tr, main [role=row]",
+                  ),
+                ].filter(vis).length
+                const h = [...document.querySelectorAll("main h1")].filter(
+                  vis,
+                )[0]
+                return `주소 ${location.pathname}${location.search} · 제목 「${h?.textContent ?? ""}」 · 보이는 줄 ${rows} · 링크 ${links.length}(${links.slice(0, 4).join(" ")})`
+              })
+              .catch((e) => short(e))}`,
           )
           continue
         }
         await dialogCheck(
-          `서랍 ${from}?${key}= (줄 링크)`,
+          `서랍 ${from}${from.includes("?") ? "&" : "?"}${key}= (줄 링크)`,
           async () => row,
           "dialog",
           "닫기",
@@ -1029,7 +1094,7 @@ export const CHECKS = [
               .getByRole("textbox")
               .filter({ visible: true })
               .first()
-            if (await name.count()) await name.fill("세션 점검")
+            if (await name.count()) await name.fill("세션 점검") // count-ok: 창이 열린 뒤 — 이름 칸은 있을 수도 없을 수도
             await d.getByRole("button", { name: /링크 만들기/ }).click()
           },
         },
@@ -1310,6 +1375,68 @@ export const CHECKS = [
       await ctx.close()
     },
   },
+
+  // 화면 이동(RSC)이 아직 오는 중에 사람이 주소창으로 다른 곳에 감 — 간 곳에 닿아야 한다(R-322).
+  // Firefox · WebKit은 문서 이동을 시작할 때 진행 중인 요청을 끊고, Next는 그 실패를 「앞 주소로 문서 이동」으로 받아
+  // 사람의 이동을 덮는다 · 본문 도중이면 오류 경계까지 간다 — app/leave-guard.tsx가 막는다(끄기 주입 no-leave)
+  ...[
+    { label: "응답 전", body: false },
+    { label: "본문 도중", body: true },
+  ].map((v) => ({
+    id: `11 느린 연결 — 이동 중 주소창 이동(${v.label})`,
+    /** @param {T} t */
+    async run(t) {
+      const id = `11 느린 연결 — 이동 중 주소창 이동(${v.label})`
+      const ctx = await t.newCtx()
+      await t.login(ctx)
+      const errs = /** @type {string[]} */ ([])
+      const page = await t.newPage(ctx, errs) // 이 사례의 콘솔 오류는 따로 셈 — 판정에 넣음
+      await page.goto("/")
+      await settle(page, "통합 매출")
+      // 수집 로그로 가는 화면 받기(미리 받기 뺌)를 4초 붙잡음 — 응답 전(route에서) · 본문 도중(중계가 첫 조각 뒤)
+      let held = false
+      await ctx.route(
+        (u) => u.pathname === "/collect",
+        async (route) => {
+          const h = route.request().headers()
+          if (!h["rsc"] || h["next-router-prefetch"])
+            return route.continue().catch(() => {})
+          held = true
+          if (v.body)
+            return route
+              .continue({ headers: { ...h, "x-bc-slow-body": "4000" } })
+              .catch(() => {})
+          await new Promise((r) => setTimeout(r, 4000))
+          await route.continue().catch(() => {})
+        },
+      )
+      await page
+        .locator('nav a[href="/collect"]')
+        .filter({ visible: true })
+        .first()
+        .click()
+      await until(async () => held, { timeout: 5000, every: 50 })
+      if (!held) {
+        t.rec(id, "확인 못 함", "수집 로그로 가는 화면 받기(RSC)가 보이지 않음")
+        await ctx.close()
+        return
+      }
+      if (v.body) await page.waitForTimeout(500) // 첫 조각이 닿을 틈
+      const go = await rawGoto(page, "/agent").then(
+        () => "",
+        (e) => short(e).slice(0, 80),
+      )
+      await page.waitForTimeout(5000) // 붙잡은 응답이 풀린 뒤까지
+      const end = pathOf(page)
+      const ok = end === "/agent" && !go && !errs.length
+      t.rec(
+        id,
+        ok ? "통과" : "결함",
+        `수집 로그로 가는 중 주소창 /agent → 끝난 곳 ${end}${go ? ` · 이동 오류 ${go}` : ""}${errs.length ? ` · 콘솔 오류 ${errs.length}: ${errs.slice(0, 2).join(" | ").slice(0, 200)}` : ""}`,
+      )
+      await ctx.close()
+    },
+  })),
 
   // ── 12 좁은 폭 · 확대 · 글자만 크게 ──
   ...[

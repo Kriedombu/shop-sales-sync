@@ -36,6 +36,16 @@ export function pathOf(page) {
   }
 }
 
+/** 감싸기 전 page.goto — 이동 중 주소창 이동을 일부러 재는 점검(11)만 쓴다 @type {WeakMap<import("playwright").Page, import("playwright").Page["goto"]>} */
+const RAW_GOTO = new WeakMap()
+/** 앞 이동의 화면 받기(RSC)를 기다리지 않고 바로 문서 이동
+ * @param {import("playwright").Page} page @param {string} url @param {Parameters<import("playwright").Page["goto"]>[1]} [opts] */
+export function rawGoto(page, url, opts) {
+  const raw = RAW_GOTO.get(page)
+  if (!raw) throw new Error("rawGoto: kit newPage로 만든 페이지가 아님")
+  return raw(url, opts)
+}
+
 /**
  * 점검 한 엔진의 맥락
  * @param {{ browser: import("playwright").Browser, base: string, engine: string, errors: string[] }} env
@@ -74,6 +84,21 @@ export function kit({ browser, base, engine, errors }) {
       await ctx.addInitScript(() => {
         ;/** @type {any} */ (window).__sssEarly = "off"
       })
+    // slow-drawer: 주소로 여는 서랍(?job= · ?run= · ?case=)의 화면 받기(RSC)를 6초 늦춤 — 열기 이동이 끝나기 전 Esc(R-320)
+    if (inject.includes("slow-drawer"))
+      await ctx.route(
+        (u) => /[?&](job|run|case)=/.test(u.search),
+        async (route) => {
+          if (route.request().headers()["rsc"])
+            await new Promise((r) => setTimeout(r, 6000))
+          await route.continue().catch(() => {})
+        },
+      )
+    // no-leave: 떠나는 중 끊긴 화면 받기 장치(app/leave-guard.tsx)를 끔 — 점검 11 「이동 중 주소창 이동」이 빨강을 내는지(R-322)
+    if (inject.includes("no-leave"))
+      await ctx.addInitScript(() => {
+        ;/** @type {any} */ (window).__sssLeave = () => false
+      })
     // no-ring: 초점 고리를 모두 지움 — 점검 7 「초점 표시」가 빨강을 내는지(분할 단추처럼 감싼 요소에 그리는 고리 포함)
     if (inject.includes("no-ring"))
       await ctx.addInitScript(() =>
@@ -91,13 +116,67 @@ export function kit({ browser, base, engine, errors }) {
    * @param {import("playwright").BrowserContext} ctx @param {string[]} [sink] */
   async function newPage(ctx, sink = errors) {
     const page = await ctx.newPage()
-    page.on("console", (m) => {
-      if (m.type() === "error")
-        sink.push(`${pathOf(page)} — ${squash(m.text()).slice(0, 220)}`)
+    page.on("console", async (m) => {
+      if (m.type() !== "error") return
+      const at = pathOf(page)
+      let text = m.text()
+      // 객체를 넘긴 console.error는 글이 「JSHandle@object」뿐 — 인자 값을 풀어 남김
+      if (/JSHandle@/.test(text))
+        text = (
+          await Promise.all(
+            m.args().map((a) =>
+              a
+                .evaluate((v) => {
+                  if (v instanceof Error) return `${v.name}: ${v.message}`
+                  try {
+                    return JSON.stringify(v) ?? String(v)
+                  } catch {
+                    return String(v)
+                  }
+                })
+                .catch(() => "?"),
+            ),
+          )
+        ).join(" ")
+      // 부른 자리(조각 이름:줄) — 앱 코드인지 프레임워크인지 가름
+      const loc = m.location()
+      const where = loc?.url
+        ? ` @${loc.url.split("/").pop()?.split("?")[0]}:${loc.lineNumber}`
+        : ""
+      sink.push(`${at} — ${squash(text).slice(0, 220)}${where}`)
+    })
+    // 화면 받기(RSC)가 실패하면 그 사유를 표준 출력에 — 끊은 쪽(브라우저 취소 · 서버 · 중계)을 가름(R-322 조사)
+    page.on("requestfailed", (r) => {
+      if (r.headers()["rsc"])
+        console.log(
+          `RSCFAIL ${engine} ${new Date().toISOString().slice(11, 23)} ${pathOf(page)} → ${r
+            .url()
+            .replace(/^https?:\/\/[^/]+/, "")
+            .slice(0, 90)} · ${r.failure()?.errorText}`,
+        )
     })
     page.on("pageerror", (e) =>
       sink.push(`${pathOf(page)} — 페이지 오류 ${short(e)}`),
     )
+    // goto는 앞 이동의 화면 받기(RSC · 미리 받기 뺌)가 끝난 뒤에 — Firefox는 문서 이동을 시작할 때 진행 중인 요청을 끊고,
+    // Next는 그 실패를 받아 앞 주소로 문서째 이동해 이 goto를 덮는다(R-322). 그 결함은 점검 11이 rawGoto로 따로 잰다
+    /** @type {Set<import("playwright").Request>} */
+    const inflight = new Set()
+    page.on("request", (r) => {
+      const h = r.headers()
+      if (h["rsc"] && !h["next-router-prefetch"]) inflight.add(r)
+    })
+    page.on("requestfinished", (r) => inflight.delete(r))
+    page.on("requestfailed", (r) => inflight.delete(r))
+    const raw = page.goto.bind(page)
+    RAW_GOTO.set(page, raw)
+    page.goto = async (url, opts) => {
+      await until(async () => inflight.size === 0, {
+        timeout: 15000,
+        every: 50,
+      })
+      return raw(url, opts)
+    }
     return page
   }
 

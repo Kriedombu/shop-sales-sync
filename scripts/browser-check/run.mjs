@@ -3,7 +3,7 @@
 // 점검만 한다(고치지 않는다). 결과: <BC_OUT>/summary.md(점검 × 엔진 표 · 줄마다 판정) · results.json · 캡처 그림.
 // 차례: 점검용 DB 둘(sss_bc_a · sss_bc_b — 게이트의 시험 DB와 따로) 새로 → 빌드한 앱 next start(http) → HTTPS 중계(tls-proxy.mjs) → 엔진마다 점검.
 // 빌드는 하지 않는다 — pnpm verify:browser(scripts/verify-run.sh browser)가 먼저 빌드한다.
-// 환경 변수: ENGINES(기본 「chromium firefox webkit」) · ONLY(점검 이름 앞부분 · 쉼표) · LIMITS=0(한계 안 씀) · BC_INJECT(위반 주입) · BC_OUT
+// 환경 변수: ENGINES(기본 「chromium firefox webkit」) · ONLY(점검 이름 앞부분 · 쉼표 · 「콘솔」을 넣으면 콘솔 오류 줄도) · LIMITS=0(한계 안 씀) · BC_INJECT(위반 주입) · BC_OUT
 // 종료 코드: 결함 · 확인 못 함이 하나라도 있으면 1
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -107,7 +107,8 @@ async function main() {
       }
       const uniq = [...new Set(errors)]
       consoleErrors[engine] = uniq
-      if (!ONLY.length)
+      // ONLY에 「콘솔」을 넣으면 고른 점검이 낸 콘솔 오류도 적는다(주입 시험용)
+      if (!ONLY.length || ONLY.some((x) => "콘솔 오류".startsWith(x)))
         rec(
           "콘솔 오류",
           uniq.length ? "결함" : "통과",

@@ -132,7 +132,8 @@ export function CollectView(p: CollectViewProps) {
   }
   const closeJob = () => {
     setPicked(null)
-    if (overlayInUrl(path, "job"))
+    // 여는 이동이 아직 끝나지 않았으면(주소가 아직 바뀌기 전) 닫기 이동으로 덮어씀 — 안 그러면 늦게 끝난 열기가 서랍을 다시 띄움(R-320)
+    if (opening || overlayInUrl(path, "job"))
       startOpen(() => router.push(jobHref(null), { scroll: false }))
   }
   const drawerJob = picked === null && opening ? null : p.job

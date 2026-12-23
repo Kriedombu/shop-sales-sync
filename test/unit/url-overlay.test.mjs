@@ -84,6 +84,33 @@ describe("주소로 여는 창 · 서랍의 닫기", () => {
   })
 })
 
+describe("열기 이동이 끝나기 전 닫기(R-320)", () => {
+  /** 열기 transition(opening)이 있는 파일의 닫기가 opening ||을 담지 않음 @param {{ file: string, src: string }[]} fs */
+  const bad = (fs) =>
+    fs
+      .filter((f) => /const \[opening, startOpen\]/.test(f.src))
+      .flatMap((f) =>
+        [...f.src.matchAll(/const (close\w*) = \(\) =>/g)]
+          .filter((m) => {
+            const body = block(f.src, (m.index ?? 0) + m[0].length)
+            return /router\.push\(/.test(body) && !/opening \|\|/.test(body)
+          })
+          .map((m) => `${f.file} ${m[1]}`),
+      )
+  it("주소로 여는 서랍의 닫기는 여는 중에도 닫기 이동을 함", () => {
+    expect(bad(files)).toEqual([])
+  })
+  it("검사가 옛 꼴을 잡음(위반 주입)", () => {
+    const src = files.find((f) => f.file.endsWith("collect/collect-view.tsx"))
+    expect(src).toBeTruthy()
+    const old = {
+      file: "x.tsx",
+      src: String(src?.src).replace("opening || overlayInUrl", "overlayInUrl"),
+    }
+    expect(bad([old])).toHaveLength(1)
+  })
+})
+
 describe("알림 줄 누름 뒤 router.refresh 없음(R-318)", () => {
   const src = readFileSync(
     join(ROOT, "app/(app)/notifications/notes-view.tsx"),

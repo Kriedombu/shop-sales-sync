@@ -112,6 +112,18 @@ describe("실제 한계 목록(kui 몫)은 꼴이 같을 때만 한계", () => {
     expect(classify("7 키보드 — 창", "webkit", "결함", ok, opts).verdict).toBe(
       "한계",
     )
+    expect(
+      classify(
+        "7 키보드 — 창",
+        "webkit",
+        "결함",
+        ok.replace(
+          "Esc로 닫힘 false",
+          "Esc로 닫힘 false 〔Esc 직전 초점 button「취소」 · 떠 있는 풍선 · 펼침 0〕",
+        ),
+        opts,
+      ).verdict,
+    ).toBe("한계")
     for (const bad of [
       ok.replace("Tab이 창 안 true", "Tab이 창 안 false → Tab 1번째에 body"),
       ok.replace("연 단추 true", "연 단추 false → 초점이 간 곳 body"),
@@ -159,5 +171,39 @@ describe("실제 한계 목록(kui 몫)은 꼴이 같을 때만 한계", () => {
       expect(
         classify("16 아이폰 입력 칸", "webkit", "결함", bad, opts).verdict,
       ).toBe("결함")
+  })
+})
+
+/** 위반: 기다리지 않고 count()를 한 번 읽어 있음 · 없음을 정함(까닭 주석 count-ok: 없이) @param {string} src */
+export function onceCountViolations(src) {
+  return src
+    .split("\n")
+    .map((l, i) => ({ l, i: i + 1 }))
+    .filter(
+      ({ l }) =>
+        /if \(!?\(?await [\w.]+\.count\(\)\)/.test(l) && !/count-ok:/.test(l),
+    )
+    .map(({ l, i }) => `${i}: ${l.trim()}`)
+}
+
+describe("점검은 목록을 기다린 뒤 있음 · 없음을 정함(R-323)", () => {
+  it("점검 파일에 한 번 읽는 count 판단이 없음", () => {
+    for (const f of readdirSync(BC_DIR).filter((x) => x.endsWith(".mjs")))
+      expect(
+        onceCountViolations(readFileSync(join(BC_DIR, f), "utf8")),
+      ).toEqual([])
+  })
+  it("검사가 옛 꼴을 잡음(위반 주입)", () => {
+    expect(
+      onceCountViolations("        if (!(await row.count())) {"),
+    ).toHaveLength(1)
+    expect(onceCountViolations("  if (await b.count()) return b")).toHaveLength(
+      1,
+    )
+    expect(
+      onceCountViolations(
+        "  if (await b.count()) return b // count-ok: 위에서 기다림",
+      ),
+    ).toEqual([])
   })
 })

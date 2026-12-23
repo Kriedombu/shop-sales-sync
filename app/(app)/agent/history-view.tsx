@@ -111,7 +111,8 @@ export function HistoryView({
   }
   const closeRun = () => {
     setPicked(null)
-    if (overlayInUrl(path, "run"))
+    // 여는 이동이 아직 끝나지 않았으면(주소가 아직 바뀌기 전) 닫기 이동으로 덮어씀 — 안 그러면 늦게 끝난 열기가 서랍을 다시 띄움(R-320)
+    if (opening || overlayInUrl(path, "run"))
       startOpen(() => router.push(runHref(null), { scroll: false }))
   }
   const drawerRun = picked === null && opening ? null : run

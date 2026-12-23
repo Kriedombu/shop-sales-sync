@@ -60,6 +60,10 @@ export async function startTlsProxy({ port, target }) {
   /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set()
   const server = createServer({ key, cert }, (req, res) => {
+    const slow = req.headers["rsc"]
+      ? Number(req.headers["x-bc-slow-body"] ?? 0)
+      : 0
+    delete req.headers["x-bc-slow-body"] // 앱에는 넘기지 않음
     const up = httpRequest(
       {
         hostname: t.hostname,
@@ -74,6 +78,29 @@ export async function startTlsProxy({ port, target }) {
       },
       (upRes) => {
         res.writeHead(upRes.statusCode ?? 502, upRes.headers)
+        // 점검이 고른 화면 받기(RSC)만 본문 도중에 붙잡음 — x-bc-slow-body: ms(점검 11이 route로 그 요청에만 붙임).
+        // 첫 조각만 바로 · 나머지는 ms 뒤 — 본문을 받던 중 사람이 문서 이동을 하는 경우를 매번 만든다(R-322)
+        if (slow > 0) {
+          res.on("error", () => {}) // 브라우저가 끊은 뒤의 쓰기
+          /** @type {Buffer[]} */
+          const rest = []
+          let first = true
+          let ended = false
+          upRes.on("data", (c) => {
+            if (first) {
+              first = false
+              res.write(c)
+            } else rest.push(c)
+          })
+          upRes.on("end", () => (ended = true))
+          setTimeout(() => {
+            if (res.destroyed) return
+            for (const c of rest) res.write(c)
+            if (ended) res.end()
+            else upRes.pipe(res)
+          }, slow)
+          return
+        }
         upRes.pipe(res)
       },
     )

@@ -11,6 +11,7 @@ import {
 } from "kriedombu-ui"
 import { NextRouter, RouteAnnouncer } from "kriedombu-ui/next"
 import { EarlyPress } from "./early-press"
+import { RscLeaveGuard } from "./leave-guard"
 
 // 상수 이름이 글꼴 이름이 된다 — 렌더 검사가 pretendard를 찾는다
 const pretendard = localFont({
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <ThemeScript config={THEME} />
         <EarlyPress />
+        <RscLeaveGuard />
       </head>
       <body>
         <NextRouter>

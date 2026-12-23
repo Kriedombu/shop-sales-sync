@@ -18,7 +18,7 @@ export const KNOWN_LIMITS = [
   {
     id: "7 키보드 — 창",
     match:
-      /^확인 창 「[^」]+」[^:]*: 연 것 .* · 열면 초점이 창 안 true · Tab이 창 안 true · Esc로 닫힘 false · 닫힌 뒤 초점이 연 단추 true$/,
+      /^확인 창 「[^」]+」[^:]*: 연 것 .* · 열면 초점이 창 안 true · Tab이 창 안 true · Esc로 닫힘 false(?: 〔[^〕]*〕)? · 닫힌 뒤 초점이 연 단추 true$/,
     why: "kui ConfirmDialog는 Esc로 닫히지 않음(isKeyboardDismissDisabled) · 협업 요청 K-21",
   },
   {
