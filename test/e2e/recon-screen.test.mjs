@@ -272,6 +272,34 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
   )
 
   it(
+    "T-96 이어 붙이기 창의 「← 한 건으로 돌아가기」 → 서랍은 열린 채 그 건으로(서랍 안 링크가 서랍째 닫지 않음 — R-328)",
+    LONG,
+    async () => {
+      const miss = await caseOf(PA(2))
+      const { page } = await loggedIn("demo-a")
+      await page.goto(`${srv.base}/recon?case=${miss.id}&step=link`, {
+        waitUntil: "networkidle0",
+      })
+      await page
+        .locator('::-p-aria([name="← 한 건으로 돌아가기"][role="link"])')
+        .click()
+      await page.waitForFunction(
+        () => !new URL(location.href).searchParams.has("step"),
+        { timeout: 15000 },
+      )
+      await new Promise((r) => setTimeout(r, 1500))
+      const u = new URL(page.url())
+      expect([u.pathname, u.searchParams.get("case")]).toEqual([
+        "/recon",
+        miss.id,
+      ])
+      await waitText(page, "이어진 입금이 없습니다")
+      expect(await page.$('[role="dialog"]')).not.toBeNull()
+      await page.browserContext().close()
+    },
+  )
+
+  it(
     "입금 없음 → 이어 붙이기(첫 후보 = 표기를 바꾼 입금) → 맞음(사람) · 기록 → 떼기 → 다시 입금 없음",
     LONG,
     async () => {

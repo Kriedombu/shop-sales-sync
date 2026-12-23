@@ -405,6 +405,8 @@ export function RunDrawer({
       isOpen={run !== null || loading}
       onOpenChange={(o) => (o ? undefined : onClose())}
       closeLabel={A.close}
+      // 주소가 열림의 기준 — kui 기본(안의 링크를 누르면 닫힘)이 onClose의 주소 이동으로 링크 이동을 덮지 않게(R-328)
+      closeOnLink={false}
     >
       {loading || run === null ? (
         <SkeletonGroup label={R.loading}>

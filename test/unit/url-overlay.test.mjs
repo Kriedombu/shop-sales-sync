@@ -131,3 +131,51 @@ describe("알림 줄 누름 뒤 router.refresh 없음(R-318)", () => {
     expect(rowClick(old)).toMatch(/router\.refresh\(/)
   })
 })
+
+describe("주소로 여는 서랍 안 링크(R-328)", () => {
+  // kui Sheet(Drawer · BottomSheet)는 기본값 closeOnLink: 안의 링크를 누르거나 폼을 보내면 0ms 뒤 스스로 닫는다.
+  // 주소로 여는 서랍은 그 닫기가 부르는 쪽 onClose → 주소를 바꾸는 이동(아직 ?job= 등이 남아 있으므로)이라
+  // 링크 이동을 덮어쓰고(「사건 줄 전체 보기」 → 수집 로그) href="#" 동작 링크(「← 한 건으로 돌아가기」)가 서랍째 닫는다.
+  // 주소가 열림의 기준이므로 closeOnLink={false} — 다른 화면으로 가면 화면째 내려가고, 같은 화면의 다른 주소면 열쇠로 닫힌다
+  /** 여는 태그 하나(중괄호 안의 > 는 건너뜀) @param {string} src @param {number} at */
+  const tag = (src, at) => {
+    let depth = 0
+    for (let i = at; i < src.length; i++) {
+      const c = src[i]
+      if (c === "{") depth++
+      else if (c === "}") depth--
+      else if (c === ">" && depth === 0) return src.slice(at, i + 1)
+    }
+    return src.slice(at)
+  }
+  /** @param {{ file: string, src: string }[]} fs */
+  const bad = (fs) =>
+    fs.flatMap((f) =>
+      [...f.src.matchAll(/<(Drawer|BottomSheet)\b/g)]
+        .map((m) => tag(f.src, m.index ?? 0))
+        .filter(
+          (t) =>
+            /onOpenChange=\{[^]*onClose\(/.test(t) &&
+            !/closeOnLink=\{false\}/.test(t),
+        )
+        .map(() => f.file),
+    )
+  it("부르는 쪽 onClose로 닫는 서랍은 closeOnLink={false}", () => {
+    expect(bad(files)).toEqual([])
+  })
+  it("검사가 옛 꼴을 잡음(위반 주입) · 실제 서랍 셋(작업 · 실행 기록 · 대조 건)", () => {
+    const urlDrawers = files.filter((f) =>
+      /<Drawer\b[^]*?closeOnLink=\{false\}/.test(f.src),
+    )
+    expect(urlDrawers.map((f) => f.file).sort()).toEqual([
+      "app/(app)/agent/run-drawer.tsx",
+      "app/(app)/collect/job-drawer.tsx",
+      "app/(app)/recon/case-drawer.tsx",
+    ])
+    const old = urlDrawers.map((f) => ({
+      file: f.file,
+      src: f.src.replace(/\s*closeOnLink=\{false\}/, ""),
+    }))
+    expect(bad(old)).toHaveLength(3)
+  })
+})

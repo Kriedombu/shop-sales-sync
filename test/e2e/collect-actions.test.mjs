@@ -302,6 +302,36 @@ describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
   )
 
   it(
+    "T-73 서랍 안 링크 「사건 줄 전체 보기」 → 그 작업의 사건 줄 화면에 머묾(서랍 닫기가 링크 이동을 덮지 않음 — R-328)",
+    LONG,
+    async () => {
+      const page = await pageFor("demo-a")
+      await page.goto(`${srv.base}/collect?job=${run.failed}`, {
+        waitUntil: "networkidle0",
+      })
+      await page
+        .locator('::-p-aria([name="사건 줄 전체 보기"][role="link"])')
+        .click()
+      const at = `/collect/jobs/${run.failed}`
+      await page.waitForFunction(
+        (p) => location.pathname === p,
+        {
+          timeout: 15000,
+        },
+        at,
+      )
+      // 늦게 끝난 닫기 이동이 수집 로그로 되돌리지 않는지 — 사건 줄 제목이 보이고 주소가 그대로
+      await page.waitForFunction(
+        () => document.querySelector("main h1")?.textContent === "사건 줄",
+        { timeout: 15000 },
+      )
+      await new Promise((r) => setTimeout(r, 1500))
+      expect(new URL(page.url()).pathname).toBe(at)
+      await page.browserContext().close()
+    },
+  )
+
+  it(
     "T-42 · L1 서랍 「다시 돌리기」 → 그 작업이 재시도 0으로 다시 돌아 정상 · 「깨웠다」 rerun · 기록 → 실행은 「정상」",
     LONG,
     async () => {
