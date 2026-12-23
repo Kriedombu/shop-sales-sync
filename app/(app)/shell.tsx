@@ -216,6 +216,14 @@ export default function AppShell({
         }}
         crumbs={crumbsOf(pathname)}
       >
+        {/* JS가 꺼지면 흘려 보낸 내용(loading.tsx 뒤)이 드러나지 않는다 — 까닭을 알림(C6 · 협업 요청 H-24 판정 전 기본안) */}
+        <noscript>
+          <Banner
+            variant="strip"
+            aria-label={COPY.error.noScriptLabel}
+            text={COPY.error.noScript}
+          />
+        </noscript>
         {now && faultsOn.length > 0 ? (
           <FaultBand until={faultsOn} now={now} pathname={pathname} />
         ) : null}

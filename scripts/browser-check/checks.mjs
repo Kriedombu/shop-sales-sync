@@ -1503,10 +1503,19 @@ export const CHECKS = [
           null,
         { timeout: 10000 },
       ))
+      // 셸의 <noscript> 안내(C6 · H-24 판정 전 기본안)가 보이나
+      await page.goto("/")
+      // getByText는 <noscript> 안 글을 건너뛴다(script · style과 같은 취급) — CSS로 찾아 글을 견줌
+      const told = await page
+        .locator("noscript [data-slot='banner']")
+        .filter({ visible: true, hasText: "자바스크립트가 꺼져 있어" })
+        .count()
+        .then((n) => n > 0)
+        .catch(() => false)
       t.rec(
         "14 자바스크립트 꺼짐",
         loggedIn && !bad.length && linkOk ? "통과" : "결함",
-        `로그인(HTML 폼) ${loggedIn ? "됨" : "안 됨"} · ${bad.length ? `내용이 안 보임 ${bad.length}곳: ${bad.join(" / ")}` : `화면 ${screens(t.data).length}곳 내용 보임`} · 연결 행 링크 이동 ${linkOk ? "됨" : "안 됨"}`,
+        `로그인(HTML 폼) ${loggedIn ? "됨" : "안 됨"} · ${bad.length ? `내용이 안 보임 ${bad.length}곳: ${bad.join(" / ")}` : `화면 ${screens(t.data).length}곳 내용 보임`} · 연결 행 링크 이동 ${linkOk ? "됨" : "안 됨"} · JS 필요 안내 보임 ${told}`,
       )
       await ctx.close()
     },
@@ -1625,6 +1634,33 @@ export const CHECKS = [
             { timeout: 8000 },
           )
           return `결함 아무 일 없음 · ${state} · 다시 누르면 ${second ? "처리됨" : "그래도 안 됨"}`
+        },
+      )
+      await one(
+        "멤버 「초대」 수화 전 누름(창을 여는 단추)",
+        "/settings/members",
+        async (p, release) => {
+          const btn = p
+            .getByRole("button", { name: "초대", exact: true })
+            .filter({ visible: true })
+            .first()
+          await btn.waitFor({ timeout: 10000 })
+          const at = await reactAt(btn)
+          if (!at || at.listening)
+            return `확인 못 함 누르기 전에 React가 이미 들음(${JSON.stringify(at)})`
+          const clicked = await btn
+            .click({ timeout: 2000 })
+            .then(() => "됨")
+            .catch((e) => `안 됨(${String(e.message).split("\n")[0]})`)
+          release()
+          const opened = await p
+            .getByRole("dialog")
+            .filter({ visible: true })
+            .first()
+            .waitFor({ timeout: 10000 })
+            .then(() => true)
+            .catch(() => false)
+          return `${opened ? "통과 붙은 뒤 창이 열림" : "결함 붙은 뒤에도 창이 안 열림"} · React가 실리기 전 누름 ${clicked}`
         },
       )
     },

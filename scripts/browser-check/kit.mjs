@@ -69,6 +69,11 @@ export function kit({ browser, base, engine, errors }) {
             ? route.abort()
             : route.continue(),
       )
+    // no-early: 수화 전 누름 재생(app/early-press.tsx)을 끔 — 점검 14 「늦게 붙음」이 빨강을 내는지
+    if (inject.includes("no-early"))
+      await ctx.addInitScript(() => {
+        ;/** @type {any} */ (window).__sssEarly = "off"
+      })
     // no-ring: 초점 고리를 모두 지움 — 점검 7 「초점 표시」가 빨강을 내는지(분할 단추처럼 감싼 요소에 그리는 고리 포함)
     if (inject.includes("no-ring"))
       await ctx.addInitScript(() =>

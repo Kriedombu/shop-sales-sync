@@ -2449,6 +2449,9 @@ export const COPY = {
     origin: "다른 곳에서 보낸 요청이라 처리하지 않았습니다.",
     unauthenticated: "로그인이 필요합니다.",
     network: "서버에 닿지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    noScript:
+      "자바스크립트가 꺼져 있어 화면 내용을 불러올 수 없습니다. 브라우저에서 자바스크립트를 켜고 새로고침하세요.",
+    noScriptLabel: "자바스크립트 꺼짐",
     forbidden: "관리자만 할 수 있습니다.",
     lastAdmin: "마지막 관리자는 바꾸거나 뺄 수 없습니다.",
     demoAccount: "체험 계정은 바꾸거나 뺄 수 없습니다.",

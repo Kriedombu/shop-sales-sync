@@ -132,6 +132,20 @@ describe("실제 한계 목록(kui 몫)은 꼴이 같을 때만 한계", () => {
       ).verdict,
     ).toBe("한계")
   })
+  it("JS 꺼짐 — 까닭 안내가 보일 때만 한계", () => {
+    const line =
+      "로그인(HTML 폼) 됨 · 내용이 안 보임 19곳: /(제목 「통합 매출」 · 불러오는 중에 멈춤) · 연결 행 링크 이동 안 됨 · JS 필요 안내 보임 true"
+    expect(
+      classify("14 자바스크립트 꺼짐", "webkit", "결함", line, opts).verdict,
+    ).toBe("한계")
+    for (const bad of [
+      line.replace("안내 보임 true", "안내 보임 false"),
+      line.replace("로그인(HTML 폼) 됨", "로그인(HTML 폼) 안 됨"),
+    ])
+      expect(
+        classify("14 자바스크립트 꺼짐", "webkit", "결함", bad, opts).verdict,
+      ).toBe("결함")
+  })
   it("아이폰 입력 칸 — kui 토큰 14px 한 가지일 때만 한계", () => {
     const line =
       "보이는 칸 27 가운데 16px 미만 27(14px) — 누르면 확대됨: / 「검색」 14px"

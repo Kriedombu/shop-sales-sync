@@ -22,6 +22,13 @@ export const KNOWN_LIMITS = [
     why: "kui ConfirmDialog는 Esc로 닫히지 않음(isKeyboardDismissDisabled) · 협업 요청 K-21",
   },
   {
+    // 내용이 안 보여도 까닭 안내가 보일 때만 — 안내가 없으면 결함
+    id: "14 자바스크립트 꺼짐",
+    match:
+      /^로그인\(HTML 폼\) 됨 · 내용이 안 보임 \d+곳: .* · JS 필요 안내 보임 true$/,
+    why: "로그인한 화면은 JS가 필요한 화면으로 두고 셸에 <noscript> 안내 — 협업 요청 H-24 판정 전 기본안(C6)",
+  },
+  {
     // 크기가 14px 한 가지일 때만 — 앱이 다른 크기(12px 등)를 넣으면 결함으로 남는다
     id: "16 아이폰 입력 칸",
     engine: "webkit",
