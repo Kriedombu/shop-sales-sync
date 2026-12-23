@@ -2,7 +2,8 @@
 // 요구사항-검증 추적표(docs/spec/README.md)의 「증거」 칸을 만든다 — 손으로 적지 않는다(먼저 순서 11 · 계획 11-D).
 //   시험: 그 요구의 시험 ID(T-nn)를 시험 이름(it · describe)이나 파일 머리 주석에 적은 시험 파일(test/ 아래 · 「.test.mjs」 뺌). 시험 ID를 적지 않고
 //         같은 것을 지키는 시험은 아래 BY_HAND에 파일을 적는다(test/unit/spec-evidence.test.mjs가 그 파일이 있는지 봄)
-//   운영: 2026-12-21 – 12-22 배포 뒤 공개 주소에서 확인한 항목(재현 기록 R-201 – R-204 · scripts/deploy/check.mjs · incidents.mjs · agent-check.mjs)
+//   재현: 원문이 정한 네 사고(재현 기록 R-101 – R-104 · scripts/repro/incidents.mjs — 옛 꼴에서 사고가 나고 지금 코드에서 막힘)가 지키는 요구
+//   운영: 2026-12-21 – 12-22 배포 뒤 공개 주소에서 확인한 항목(재현 기록 R-201 – R-206 · scripts/deploy/check.mjs · incidents.mjs · agent-check.mjs)
 // 쓰는 법: node scripts/spec-evidence.mjs [--write] — 없으면 다른 줄 수만 찍고 종료 1(다르면) · --write는 문서를 고침
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -27,7 +28,18 @@ export const BY_HAND = /** @type {Record<string, string[] | string>} */ ({
   // 뒤 순서 14(운영 지표 · 성능 기록) — T-100 – T-107은 test/db/metrics · perf · unit/metrics-range · perf-* · e2e/metrics-screen · metrics-previews
 })
 
-/** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-204) */
+/** 요구마다 그것을 지키는 재현 사고(재현 기록 R-101 – R-104 · 사고와 요구 글을 맞대 고름 — 2026-12-23 협업 G-6) */
+export const IN_REPRO = /** @type {Record<string, string[]>} */ ({
+  "REQ-04": ["R-104"], // 사고에도 규칙대로 기다리거나 다시 함 — 인증 실패는 다시 하지 않고 멈춤
+  "REQ-05": ["R-102"], // 커서에서 이어 받기 · 겹쳐 받기 — 경계 밀림 · 일부 구간만 응답
+  "REQ-06": ["R-101"], // 같은 기간을 몇 번 받아도 한 번
+  "REQ-07": ["R-103"], // 늦은 정산 · 옛 판 · 같은 판 다른 내용
+  "REQ-15": ["R-101"], // 겹친 실행 · 늦은 작업자에도 한 번 — 임대 번호 갈래(duplicate-lease)
+  "REQ-33": ["R-104"], // 인증 끝내 실패 알림 · 저절로 멈춤
+  "REQ-37": ["R-104"], // 인증 실패를 다시 해 보지 않음
+})
+
+/** 요구마다 운영에서 확인한 것(2026-12-21 – 12-22 · 재현 기록 R-201 – R-206) */
 export const IN_PROD = /** @type {Record<string, string>} */ ({
   "REQ-01": "P5 06시 예약 · 작업 12/12 끝",
   "REQ-06": "같은 원본 두 번 0 · 집계 = 지금 판",
@@ -145,6 +157,7 @@ export function evidenceOf(req, tests, by) {
   const parts = []
   if (files.size) parts.push(`시험 ${[...files].sort().join(" · ")}`)
   if (later.length) parts.push(later.join(" · "))
+  if (IN_REPRO[req]) parts.push(`재현 ${IN_REPRO[req].join(" · ")}`)
   if (IN_PROD[req]) parts.push(`운영 ${IN_PROD[req]}`)
   return parts.join(" / ") || "없음"
 }

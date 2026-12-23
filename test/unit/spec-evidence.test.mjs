@@ -6,6 +6,7 @@ import {
   BY_HAND,
   DOC,
   IN_PROD,
+  IN_REPRO,
   idsOfTest,
   testsById,
   traceRows,
@@ -43,6 +44,18 @@ describe("요구사항-검증 추적표 증거 칸", () => {
           ).toBe(true)
     const reqs = new Set(traceRows(doc).map((r) => r.req))
     for (const r of Object.keys(IN_PROD)) expect(reqs.has(r), r).toBe(true)
+  })
+  it("재현 칸: 요구가 추적표에 있고 · 사고 ID가 재현 기록의 네 사고(scripts/repro/incidents.mjs) 가운데 하나", async () => {
+    const { INCIDENTS } = await import("../../scripts/repro/incidents.mjs")
+    const ids = new Set(Object.values(INCIDENTS).map((i) => i.id))
+    expect(ids.size).toBe(4)
+    const reqs = new Set(traceRows(doc).map((r) => r.req))
+    for (const [r, list] of Object.entries(IN_REPRO)) {
+      expect(reqs.has(r), r).toBe(true)
+      for (const id of list) expect(ids.has(id), `${r} ${id}`).toBe(true)
+    }
+    // 네 사고가 모두 어느 요구의 증거에 듦
+    expect(new Set(Object.values(IN_REPRO).flat())).toEqual(ids)
   })
   it("시험 이름 · 머리 주석의 ID만 셈 — 본문 견본 표 · 지나가는 주석은 세지 않음", () => {
     const src = [
