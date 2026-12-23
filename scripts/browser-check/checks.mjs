@@ -380,6 +380,15 @@ export const CHECKS = [
           want: "알림",
           link: "main [data-note]",
         },
+        {
+          // 옮겨 간 화면이 다시 받으면(수집 중 3초 폴링 · 서버 동작 뒤 refresh) 라우터 캐시가 비어 돌아갈 화면을 서버에서 받는다 —
+          // 그동안 WebKit은 짧은 화면에 되살림을 먼저 적용해 0px였다(C5 · R-318). 폴링 시점에 기대지 않게 한 번 부름
+          label: "연결 목록 맨 아래 줄 → 상세 → 다시 받기 → 뒤로",
+          from: "/connections",
+          want: "연결",
+          link: "main table tbody a[href^='/connections/']",
+          refresh: true,
+        },
       ]) {
         try {
           await page.goto(s.from)
@@ -401,11 +410,68 @@ export const CHECKS = [
           if (!y0 || y0 < 100)
             throw new Error(`스크롤할 만큼 길지 않음(${y0 ?? 0}px)`)
           const before = page.url()
+          // 누른 줄이 읽지 않은 알림이었나 — 읽음 처리 뒤 router.refresh()가 라우터 캐시를 비워 WebKit 스크롤이 0이 됐다(R-318)
+          const unread = await last
+            .evaluate((e) =>
+              e.closest("[data-unread]")?.getAttribute("data-unread"),
+            )
+            .catch(() => null)
+          const noteId = await last
+            .evaluate((e) =>
+              e.closest("[data-note]")?.getAttribute("data-note"),
+            )
+            .catch(() => null)
+          /** 옆 메뉴 「알림 N」의 N(없으면 0) */
+          const navCount = () =>
+            page
+              .locator('nav a[href="/notifications"]')
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: 2000 })
+              // 「9+」처럼 상한을 넘은 수는 줄어도 글이 같다 — 그때는 재지 않음(null)
+              .then((x) =>
+                /\d\+/.test(x) ? null : Number(x.match(/\d+/)?.[0] ?? 0),
+              )
+              .catch(() => null)
+          const n0 = await navCount()
           await last.click()
           await page.waitForURL((u) => u.href !== before, { timeout: 15000 })
           await settle(page)
+          // 읽음 처리는 옮겨 간 뒤 끝난다 — 옆 메뉴 수가 줄 때까지 다시 봄
+          const n1 =
+            unread === "1" && n0
+              ? ((await until(
+                  async () => {
+                    const n = await navCount()
+                    return n !== null && n < n0 ? n : null
+                  },
+                  { timeout: 5000 },
+                )) ?? (await navCount()))
+              : n0
+          if (s.refresh) {
+            await page.evaluate(() =>
+              /** @type {any} */ (window).next?.router?.refresh(),
+            )
+            await page.waitForLoadState("networkidle").catch(() => {})
+            await settle(page)
+          }
+          const countBad =
+            unread === "1" && n0 && !(n1 !== null && n1 < n0)
+              ? ` · 옆 메뉴 알림 수가 그대로(${n0} → ${n1})`
+              : ""
           await page.goBack()
           const ms = await settle(page, s.want)
+          const why =
+            ms == null
+              ? await page
+                  .evaluate((sel) => {
+                    const h = [...document.querySelectorAll("main h1")].filter(
+                      (e) => e.getClientRects().length,
+                    )[0]
+                    return `불러오는 중 ${[...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).length} · 제목 「${h ? h.textContent : ""}」 · React 붙음 ${h ? Object.keys(h).some((k) => k.startsWith("__reactFiber$")) : "?"} · 주소 ${location.pathname}${location.search}`
+                  }, BUSY)
+                  .catch((e) => short(e))
+              : ""
           // 되살림은 그린 뒤에 일어날 수 있다 — 자리 잡을 때까지 다시 봄(고정 기다림 없음)
           const y1 =
             (await until(
@@ -415,10 +481,42 @@ export const CHECKS = [
               },
               { timeout: 3000 },
             )) ?? (await page.evaluate(() => Math.round(scrollY)))
+          // 읽지 않은 알림을 눌렀다면 돌아온 뒤(캐시 화면 → 그 자리 다시 받기 · kui BackForwardRefresh) 그 줄이 읽음인가(R-318)
+          let readBack = ""
+          if (unread === "1" && noteId) {
+            await until(
+              () =>
+                page.evaluate(
+                  () =>
+                    !document.documentElement.hasAttribute(
+                      "data-kui-back-refresh",
+                    ),
+                ),
+              { timeout: 5000 },
+            )
+            const now = await until(
+              () =>
+                page.evaluate(
+                  (id) =>
+                    document
+                      .querySelector(`[data-note="${id}"]`)
+                      ?.closest("[data-unread]")
+                      ?.getAttribute("data-unread") === "0" || null,
+                  noteId,
+                ),
+              { timeout: 5000 },
+            )
+            readBack = now ? "" : " · 돌아온 뒤 누른 줄이 아직 읽지 않음"
+          }
+          // 뒤로 간 곳이 떠나온 화면인가 — 아니면 스크롤 수치는 엉뚱한 화면의 것(C5 · R-317: 서랍 닫기가 수집 로그로 다시 push)
+          const back = await page.evaluate(() => location.pathname)
+          const home = new URL(s.from, page.url()).pathname
           t.rec(
             "3 스크롤 위치",
-            Math.abs(y1 - y0) < 80 ? "통과" : "결함",
-            `${s.label}: ${y0}px에서 이동 → 뒤로 ${y1}px(자리 잡기 ${fmt(ms)})`,
+            back === home && Math.abs(y1 - y0) < 80 && !readBack && !countBad
+              ? "통과"
+              : "결함",
+            `${s.label}: ${y0}px에서 이동 → 뒤로 ${y1}px(자리 잡기 ${fmt(ms)}${why ? ` — ${why}` : ""})${back === home ? "" : ` · 뒤로 간 곳이 ${back}(떠나온 화면 ${home} 아님)`}${unread == null ? "" : ` · 누른 줄 읽지 않음 ${unread === "1"}`}${readBack}${countBad}`,
           )
         } catch (e) {
           t.rec("3 스크롤 위치", "확인 못 함", `${s.label}: ${short(e)}`)

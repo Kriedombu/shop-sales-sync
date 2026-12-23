@@ -27,6 +27,7 @@ import {
   Stepper,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { overlayInUrl } from "@/lib/client/url-overlay"
 import { addDays } from "@/lib/collect/time.mjs"
 import {
   checkBank,
@@ -207,7 +208,10 @@ export function BankView({
         <AuthDialog
           accountId={id}
           {...(sample?.auth ? { sample: sample.auth } : {})}
-          onClose={() => router.replace(path, { scroll: false })}
+          onClose={() =>
+            overlayInUrl(path, "step", "auth") &&
+            router.replace(path, { scroll: false })
+          }
           onPassed={(c, items) => {
             setLost(false)
             setCred(c)

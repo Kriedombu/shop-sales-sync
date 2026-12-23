@@ -26,6 +26,7 @@ import {
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { overlayInUrl } from "@/lib/client/url-overlay"
 import {
   OPEN_KINDS,
   RECON_PAGE_SIZE,
@@ -98,7 +99,8 @@ export function ReconView({
   }
   const closeCase = () => {
     setPicked(null)
-    startOpen(() => router.push(caseHref(null), { scroll: false }))
+    if (overlayInUrl(path, "case"))
+      startOpen(() => router.push(caseHref(null), { scroll: false }))
   }
   const drawerCase = picked === null && opening ? null : drawer
   const drawerLoading =

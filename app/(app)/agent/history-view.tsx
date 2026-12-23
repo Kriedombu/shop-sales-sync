@@ -21,6 +21,7 @@ import {
   type Column,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
+import { overlayInUrl } from "@/lib/client/url-overlay"
 import { HISTORY_PAGE } from "@/lib/agent/config.mjs"
 import type { History, HistoryQuery, HistoryRow } from "@/lib/agent/history"
 import { at, man } from "./format"
@@ -110,7 +111,8 @@ export function HistoryView({
   }
   const closeRun = () => {
     setPicked(null)
-    startOpen(() => router.push(runHref(null), { scroll: false }))
+    if (overlayInUrl(path, "run"))
+      startOpen(() => router.push(runHref(null), { scroll: false }))
   }
   const drawerRun = picked === null && opening ? null : run
   const drawerLoading =

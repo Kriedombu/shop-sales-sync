@@ -59,6 +59,16 @@ export function kit({ browser, base, engine, errors }) {
           setTimeout(() => window.scrollTo(0, 0), 300),
         ),
       )
+    // no-markread: 알림 화면에서 부르는 서버 동작(읽음)을 끊음 — 읽은 뒤 다시 읽기가 뒤로 가기 스크롤을 흔드는지 가름(C5)
+    if (inject.includes("no-markread"))
+      await ctx.route(
+        (u) => u.pathname === "/notifications",
+        (route) =>
+          route.request().method() === "POST" &&
+          route.request().headers()["next-action"]
+            ? route.abort()
+            : route.continue(),
+      )
     // no-ring: 초점 고리를 모두 지움 — 점검 7 「초점 표시」가 빨강을 내는지(분할 단추처럼 감싼 요소에 그리는 고리 포함)
     if (inject.includes("no-ring"))
       await ctx.addInitScript(() =>

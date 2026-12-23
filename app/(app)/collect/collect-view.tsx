@@ -29,6 +29,7 @@ import type {
 } from "@/lib/data/runs"
 import { runSearch } from "@/lib/data/runs"
 import { collectNow } from "@/app/(app)/client-actions"
+import { overlayInUrl } from "@/lib/client/url-overlay"
 import { ChecksBlock } from "./checks-block"
 import {
   CancelDialog,
@@ -131,7 +132,8 @@ export function CollectView(p: CollectViewProps) {
   }
   const closeJob = () => {
     setPicked(null)
-    startOpen(() => router.push(jobHref(null), { scroll: false }))
+    if (overlayInUrl(path, "job"))
+      startOpen(() => router.push(jobHref(null), { scroll: false }))
   }
   const drawerJob = picked === null && opening ? null : p.job
   const drawerLoading =

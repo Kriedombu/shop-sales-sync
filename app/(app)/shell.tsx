@@ -28,6 +28,8 @@ import {
   type SideNavGroup,
 } from "kriedombu-ui"
 import { NextNavLocation } from "kriedombu-ui/next"
+import { useUnread } from "@/lib/client/notes-read"
+import { BackScroll } from "@/lib/client/back-scroll"
 import { COPY } from "@/app/copy"
 import { useSessionEnded } from "@/lib/client/safe-action"
 import { unreadText } from "@/lib/data/notifications-query"
@@ -193,11 +195,13 @@ export default function AppShell({
   const pathname = usePathname()
   const logout = useRef<HTMLFormElement>(null)
   useSessionEnded()
+  const shown = useUnread(unread)
   return (
     <NextNavLocation>
+      <BackScroll />
       <AdminFrame
         brand={{ name: COPY.appName }}
-        nav={navOf(isViewer, unread)}
+        nav={navOf(isViewer, shown)}
         user={{
           name: operatorName,
           description: tenantLabel,
