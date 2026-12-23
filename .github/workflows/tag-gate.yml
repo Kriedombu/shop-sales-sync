@@ -1,0 +1,24 @@
+# 태그 push 문턱의 CI 짝 — 로컬 pre-push(scripts/tag-gate.mjs)를 건너뛴 태그도 빨강으로 보이게(이월 장부 C-036 · 결정 D-057)
+# 태그가 가리키는 커밋 안 docs/검증-기록.md에 「판정: 통과」 줄이 있어야 초록. 가드와 같이 checkout을 쓰지 않고 해시로 받는다
+name: tag-gate
+on:
+  push:
+    tags: ["**"]
+permissions:
+  contents: read
+
+jobs:
+  tag-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.13.1
+      - name: 커밋 해시로 받기
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --no-tags origin "${GITHUB_SHA}"
+          git checkout -q --detach "${GITHUB_SHA}"
+      - name: 검증 기록 판정
+        run: printf '%s %s %s %s\n' "${GITHUB_REF}" "${GITHUB_SHA}" "${GITHUB_REF}" 0 | node scripts/tag-gate.mjs

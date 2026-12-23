@@ -1,8 +1,12 @@
 #!/bin/sh
-# 공개 레포 가드: 이번 push의 커밋 전부 · 브랜치 이름(표준 입력으로 받음)
-node scripts/guard.mjs pre-push "$1" || exit 1
+# push 목록(표준 입력)을 두 검사가 함께 본다 — 한 번 읽어 둘에 나눠 준다
+INPUT=$(cat)
+# 태그 push는 독립 검증 기록(docs/검증-기록.md 「판정: 통과」 줄) 없이는 거절 — 이월 장부 C-036 · 결정 D-057
+printf '%s\n' "$INPUT" | node scripts/tag-gate.mjs || exit 1
+# 공개 레포 가드: 이번 push의 커밋 전부 · 브랜치 이름
+printf '%s\n' "$INPUT" | node scripts/guard.mjs pre-push "$1" || exit 1
 # 단위 시험(17초 안팎) — 스크립트만 더한 커밋에서 빠른 확인을 건너뛰어 CI가 처음 빨강이 된 일(935bc81 · 재현 R-327)
-#   vitest가 없는 곳(pnpm install 전 · 가드 시험의 임시 레포)은 알리고 건너뜀 — CI가 다시 본다
+#   vitest가 없는 곳(pnpm install 전 · 가드 · 태그 문턱 시험의 임시 레포)은 알리고 건너뜀 — CI가 다시 본다
 if [ ! -x node_modules/.bin/vitest ]; then
   echo "vitest 없음(pnpm install 전) — push 전 단위 시험을 건너뜀"
   exit 0
