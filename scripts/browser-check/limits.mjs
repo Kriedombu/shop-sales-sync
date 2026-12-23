@@ -21,6 +21,13 @@ export const KNOWN_LIMITS = [
       /^확인 창 「[^」]+」[^:]*: 연 것 .* · 열면 초점이 창 안 true · Tab이 창 안 true · Esc로 닫힘 false · 닫힌 뒤 초점이 연 단추 true$/,
     why: "kui ConfirmDialog는 Esc로 닫히지 않음(isKeyboardDismissDisabled) · 협업 요청 K-21",
   },
+  {
+    // 크기가 14px 한 가지일 때만 — 앱이 다른 크기(12px 등)를 넣으면 결함으로 남는다
+    id: "16 아이폰 입력 칸",
+    engine: "webkit",
+    match: /^보이는 칸 \d+ 가운데 16px 미만 \d+\(14px\) — /,
+    why: "kui compact 밀도 입력 글자 토큰 --kui-i-fs 14px — 터치 화면 예외 없음 · 협업 요청 K-22",
+  },
 ]
 
 /**

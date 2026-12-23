@@ -1416,44 +1416,71 @@ export const CHECKS = [
   {
     id: "14 늦게 붙음",
     async run(t) {
-      /** @param {string} label @param {string} from @param {(p: import("playwright").Page) => Promise<string>} act */
+      /**
+       * JS 조각을 붙잡아 두고(act가 release를 부를 때까지 · 늦어도 15초) 그 사이에 act가 누르거나 적는다.
+       * 고정 3초 늦춤은 엔진마다 누르는 시점이 달라 Firefox · WebKit은 React가 이미 듣는 뒤에 눌렀다(C7)
+       * @param {string} label @param {string} from
+       * @param {(p: import("playwright").Page, release: () => void) => Promise<string>} act
+       */
       const one = async (label, from, act) => {
         const ctx = await t.newCtx({ viewport: { width: 360, height: 800 } })
         await t.login(ctx)
-        let pending = 0
-        // JS 조각을 3초 늦춘다 — 로컬은 /_next/static/chunks/, Vercel은 /_next/static/immutable/chunks/(앞 회차 R14)
+        /** @type {() => void} */
+        let release = () => {}
+        const gate = new Promise((r) => {
+          release = () => r(undefined)
+          setTimeout(r, 15000)
+        })
+        // 로컬은 /_next/static/chunks/, Vercel은 /_next/static/immutable/chunks/(앞 회차 R14) · JS만 —
+        // 같은 폴더의 CSS를 붙잡으면 그리기가 막혀 요소가 보이지 않는다
         await ctx.route(
-          /\/_next\/static\/(immutable\/)?chunks\//,
+          /\/_next\/static\/(immutable\/)?chunks\/.*\.js(\?|$)/,
           async (route) => {
-            pending++
-            await new Promise((r) => setTimeout(r, 3000))
+            await gate
             await route.continue().catch(() => {})
-            pending--
           },
         )
         const page = await t.newPage(ctx)
-        await page.goto(from, { waitUntil: "domcontentloaded" })
-        const res = await act(page)
+        // 조각을 붙잡으면 엔진에 따라 DOMContentLoaded가 오지 않는다 — 응답이 시작되면 넘어가고 요소를 기다림
+        await page.goto(from, { waitUntil: "commit" })
+        const res = await act(page, release)
+        release()
         t.rec(
           "14 늦게 붙음",
-          res.startsWith("결함") ? "결함" : "통과",
-          `${label}: ${res.replace(/^(결함|통과) /, "")}`,
+          res.startsWith("결함")
+            ? "결함"
+            : res.startsWith("확인 못 함")
+              ? "확인 못 함"
+              : "통과",
+          `${label}: ${res.replace(/^(결함|통과|확인 못 함) /, "")}`,
         )
-        void pending
         await ctx.close()
       }
+      /** React가 문서에 이벤트를 걸었나 · 요소가 수화됐나 @param {import("playwright").Locator} el */
+      const reactAt = (el) =>
+        el
+          .evaluate((e) => ({
+            listening: Object.keys(document).some((k) =>
+              k.startsWith("_reactListening"),
+            ),
+            hydrated: Object.keys(e).some((k) => k.startsWith("__react")),
+          }))
+          .catch(() => null)
       await one(
         "연결 목록 검색 칸에 수화 전 입력",
         "/connections",
-        async (p) => {
+        async (p, release) => {
           const box = p
             .getByRole("searchbox")
             .or(p.locator('main input[type="search"], main input[type="text"]'))
             .filter({ visible: true })
             .first()
-          await box.waitFor({ timeout: 5000 })
+          await box.waitFor({ timeout: 10000 })
+          const at = await reactAt(box)
+          if (!at || at.listening)
+            return `확인 못 함 적기 전에 React가 이미 들음(${JSON.stringify(at)})`
           await box.fill("모의").catch(() => box.type("모의"))
-          // 수화가 끝날 때까지(늦춘 조각이 모두 온 뒤 React가 붙음) — 값이 남는지
+          release()
           // 수화가 끝날 때까지(늦춘 조각이 모두 온 뒤 React가 칸에 붙음 — 칸에 __react 속성이 생김) — 값이 남는지
           const hydrated = await until(
             () =>
@@ -1470,26 +1497,36 @@ export const CHECKS = [
       await one(
         "수집 로그 「지금 수집」 수화 전 누름",
         "/collect",
-        async (p) => {
+        async (p, release) => {
           const n0 = await triggers(t.url, "manual")
           const btn = p
             .getByRole("button", { name: "지금 수집" })
             .filter({ visible: true })
             .first()
-          await btn.waitFor({ timeout: 5000 })
-          await btn.click({ timeout: 2000 }).catch(() => {})
+          await btn.waitFor({ timeout: 10000 })
+          const at = await reactAt(btn)
+          if (!at || at.listening)
+            return `확인 못 함 누르기 전에 React가 이미 들음(${JSON.stringify(at)})`
+          // 누름이 되었는지도 남긴다 — 누름 자체가 안 된 것(점검 몫)과 누름이 버려진 것(앱 몫)을 가름
+          const clicked = await btn
+            .click({ timeout: 2000 })
+            .then(() => "됨")
+            .catch((e) => `안 됨(${String(e.message).split("\n")[0]})`)
+          const state = `React가 실리기 전 누름 ${clicked}`
+          release()
           await p.waitForLoadState("networkidle").catch(() => {})
           const got = await until(
             async () => (await triggers(t.url, "manual")) > n0 || null,
             { timeout: 8000 },
           )
-          if (got) return "통과 붙은 뒤 처리됨(수동 수집 기록 늘어남)"
+          if (got)
+            return `통과 붙은 뒤 처리됨(수동 수집 기록 늘어남) · ${state}`
           await btn.click().catch(() => {})
           const second = await until(
             async () => (await triggers(t.url, "manual")) > n0 || null,
             { timeout: 8000 },
           )
-          return `결함 아무 일 없음 · 다시 누르면 ${second ? "처리됨" : "그래도 안 됨"}`
+          return `결함 아무 일 없음 · ${state} · 다시 누르면 ${second ? "처리됨" : "그래도 안 됨"}`
         },
       )
     },

@@ -132,4 +132,18 @@ describe("실제 한계 목록(kui 몫)은 꼴이 같을 때만 한계", () => {
       ).verdict,
     ).toBe("한계")
   })
+  it("아이폰 입력 칸 — kui 토큰 14px 한 가지일 때만 한계", () => {
+    const line =
+      "보이는 칸 27 가운데 16px 미만 27(14px) — 누르면 확대됨: / 「검색」 14px"
+    expect(
+      classify("16 아이폰 입력 칸", "webkit", "결함", line, opts).verdict,
+    ).toBe("한계")
+    for (const bad of [
+      line.replace("(14px)", "(12px · 14px)"),
+      line.replace("(14px)", "(15px)"),
+    ])
+      expect(
+        classify("16 아이폰 입력 칸", "webkit", "결함", bad, opts).verdict,
+      ).toBe("결함")
+  })
 })
