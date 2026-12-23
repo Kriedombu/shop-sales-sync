@@ -425,29 +425,29 @@ export async function brands(
 
 /**
  * 「○○까지 반영됨」(REQ-30 · data-model.md): 계정 watermark의 마지막으로 다 받은 기간 끝(한국 날짜).
- * 곳마다 기간 끝의 꼴이 다르다 — P · O · M 날짜(끝 포함) · C UTC 시각(끝 뺌) · G UTC 날짜 · L 마지막 반영 수정 시각.
- * 그날이 오늘 이후(아직 진행 중)면 어제. 받은 적 없으면 null
+ * 곳 이름이 아니라 watermark의 꼴로 읽는다(곳 이름 목록이면 새 곳이 빠짐 — 정산서 L이 「아직 받지 않음」으로 보인 R-324):
+ * - 날짜 `last_window_to`(끝 포함 — P · O · G · M · 정산서 P · O · 은행 K)
+ * - 시각 `last_window_to`([since, until) 끝 뺌 — C · 정산서 C) → 그 시각 바로 앞의 한국 날짜
+ * - 기간 끝 없이 수정 시각으로 받는 곳(L · 정산서 L)은 마지막 성공 시각의 한국 날짜까지
+ * 그날이 오늘 이후(아직 진행 중)면 어제. 받은 적 없으면 null. 모든 어댑터의 watermark가 날짜를 내는지 test/unit/sales-query.test.mjs가 본다
  */
 export function reflectedThrough(
-  source: string,
   watermark: Record<string, unknown>,
   today: string,
 ): string | null {
   const w = watermark ?? {}
+  const end = w.last_window_to
+  const kst = (t: number) =>
+    new Date(t + 9 * 3600_000).toISOString().slice(0, 10)
   let day: string | null = null
-  if (source === "mall-c") {
-    const t = Date.parse(String(w.last_window_to ?? ""))
-    if (!Number.isNaN(t))
-      day = new Date(t - 1 + 9 * 3600_000).toISOString().slice(0, 10)
-  } else if (source === "mall-l") {
-    const t = Date.parse(String(w.last_success_at ?? ""))
-    if (!Number.isNaN(t))
-      day = new Date(t + 9 * 3600_000).toISOString().slice(0, 10)
-  } else if (
-    typeof w.last_window_to === "string" &&
-    /^\d{4}-\d{2}-\d{2}/.test(w.last_window_to)
-  )
-    day = w.last_window_to.slice(0, 10)
+  if (typeof end === "string" && /^\d{4}-\d{2}-\d{2}$/.test(end)) day = end
+  else if (typeof end === "string") {
+    const t = Date.parse(end)
+    if (!Number.isNaN(t)) day = kst(t - 1)
+  } else if (end == null && typeof w.last_success_at === "string") {
+    const t = Date.parse(w.last_success_at)
+    if (!Number.isNaN(t)) day = kst(t)
+  }
   if (!day) return null
   const yesterday = addDays(today, -1)
   return day >= today ? yesterday : day
@@ -496,9 +496,7 @@ function bySource(states: AccountState[], today: string) {
       .filter((x): x is string => x !== null)
       .sort()
       .at(-1)
-    const reflected = mine.map((s) =>
-      reflectedThrough(code, s.watermark, today),
-    )
+    const reflected = mine.map((s) => reflectedThrough(s.watermark, today))
     out.set(code, {
       status: statusOf(sum),
       lastSuccessAt: last ?? null,

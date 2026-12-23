@@ -223,6 +223,72 @@ describe("void를 돌려주는 함수는 $executeRaw로 (R-080)", () => {
   })
 })
 
+/**
+ * 사건 줄(job_event · recon_event)을 넣는 곳은 시각 칸을 clock_timestamp()로 직접 적는다(R-325 — 기본값 now()는
+ * 트랜잭션 시작 시각이라 같은 트랜잭션에서 clock_timestamp()로 찍은 복구 시각이 끝 사건보다 늦게 보였다).
+ * 칸을 빼거나(기본값에 맡김) Prisma create로 넣으면 위반
+ * @param {{ file: string, src: string }[]} files
+ */
+export function eventTimeDefaults(files) {
+  /** @type {Record<string, string>} */
+  const col = { job_event: "occurred_at", recon_event: "at" }
+  /** @type {string[]} */
+  const bad = []
+  for (const { file, src } of files) {
+    for (const m of src.matchAll(
+      /INSERT\s+INTO\s+(job_event|recon_event)\s*\(([^)]*)\)/gi,
+    )) {
+      const table = m[1].toLowerCase()
+      const cols = m[2].split(",").map((c) => c.trim().toLowerCase())
+      if (!cols.includes(col[table]))
+        bad.push(`${file}: ${table} 시각을 기본값 now()에 맡김`)
+    }
+    for (const m of src.matchAll(/\.(jobEvent|reconEvent)\.create(?:Many)?\(/g))
+      bad.push(`${file}: ${m[1]}를 Prisma create로 넣음`)
+  }
+  return bad
+}
+
+describe("사건 줄의 시각은 clock_timestamp()로 직접 (R-325)", () => {
+  it("lib · app · scripts에 위반 없음", () => {
+    const root = join(DIR, "../..")
+    const files = ["lib", "app", "scripts"].flatMap((d) =>
+      sourcesUnder(join(root, d)),
+    )
+    expect(files.length).toBeGreaterThan(50)
+    expect(
+      files.filter((f) =>
+        /INSERT\s+INTO\s+(job_event|recon_event)/i.test(f.src),
+      ).length,
+    ).toBeGreaterThanOrEqual(4)
+    expect(eventTimeDefaults(files)).toEqual([])
+  })
+
+  it("검사가 위반을 잡음(견본)", () => {
+    expect(
+      eventTimeDefaults([
+        {
+          file: "a.mjs",
+          src: "await q.$executeRaw`INSERT INTO job_event (request_id, tenant, type) VALUES (${a}, ${b}, ${c})`",
+        },
+        {
+          file: "b.mjs",
+          src: "await q.$executeRaw`INSERT INTO job_event (occurred_at, request_id) VALUES (clock_timestamp(), ${a})`",
+        },
+        {
+          file: "c.ts",
+          src: "await tx.$executeRaw`INSERT INTO recon_event (case_key, kind, detail) VALUES (${k}, ${x}, ${d})`",
+        },
+        { file: "d.ts", src: "await db.jobEvent.create({ data })" },
+      ]),
+    ).toEqual([
+      "a.mjs: job_event 시각을 기본값 now()에 맡김",
+      "c.ts: recon_event 시각을 기본값 now()에 맡김",
+      "d.ts: jobEvent를 Prisma create로 넣음",
+    ])
+  })
+})
+
 describe("시험 파일이 큐를 남기지 않음", () => {
   it("resetQueue를 쓰는 시험 파일은 afterAll에서도 큐를 비움(파일 순서는 지난 실행 기록으로 정해져 CI와 다를 수 있음)", () => {
     const root = join(import.meta.dirname, "..")

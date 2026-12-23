@@ -71,7 +71,7 @@ function stateOf(r: Raw, reflected: string | null, today: string): ConnState {
 function rowOf(r: Raw, now: number): ConnectionRow {
   const today = kstDay(now)
   const w = r.watermark ?? {}
-  const reflected = reflectedThrough(r.source_code, w, today)
+  const reflected = reflectedThrough(w, today)
   const state = stateOf(r, reflected, today)
   const nextAt =
     r.transport === "file" || state === "paused"

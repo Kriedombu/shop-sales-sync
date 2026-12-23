@@ -106,7 +106,7 @@ const job = async (/** @type {string} */ id) =>
 const events = (/** @type {string} */ id) =>
   q(
     URL_A,
-    "SELECT type::text AS type, error_type, detail FROM job_event WHERE job_id = $1 ORDER BY occurred_at, id",
+    "SELECT type::text AS type, error_type, detail, occurred_at, recovered_at FROM job_event WHERE job_id = $1 ORDER BY occurred_at, id",
     [id],
   )
 const account = async (/** @type {string} */ id) =>
@@ -221,6 +221,13 @@ describe("R-104 인증 만료 뒤 멈춤 → 다시 연결 → 멈춘 곳부터 
       const firstPage = afterRerun.find((e) => e.type === "page_done")
       expect(firstPage?.detail.before).toEqual(saved)
       expect(afterRerun.map((e) => e.type)).toContain("done")
+      // 복구: 앞 끝내 실패 사건에 복구 시각(실패 뒤 · 끝 전) · recovered 사건 하나(명세 data-model 272행 · G-2)
+      const final = evs.find((e) => e.type === "failed_final")
+      const doneAt = evs.findLast((e) => e.type === "done")?.occurred_at
+      expect(final?.recovered_at).not.toBeNull()
+      expect(+final?.recovered_at).toBeGreaterThanOrEqual(+final?.occurred_at)
+      expect(+final?.recovered_at).toBeLessThanOrEqual(+doneAt)
+      expect(evs.filter((e) => e.type === "recovered")).toHaveLength(1)
 
       // 빠진 것 없음: 같은 기간을 다시 받아도 새로 들어간 건 0
       const again = await jobFor("ad-m", "recollect")

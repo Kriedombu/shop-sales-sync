@@ -13,7 +13,7 @@ import {
   inject,
   it,
 } from "vitest"
-import { RETRY_DELAYS_MIN } from "../../lib/collect/config.mjs"
+import { JOBS_PER_RUN, RETRY_DELAYS_MIN } from "../../lib/collect/config.mjs"
 import { enqueue } from "../../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../../lib/collect/run.mjs"
 import { ADAPTERS, loadAccount } from "../../lib/collect/sources.mjs"
@@ -89,7 +89,8 @@ async function fault(
 
 /**
  * 한 실행(고객사 A). pages를 주면 그 쪽 수만 처리하고 예산이 끝난 것으로 함(pageStartAt을 n+1번째 읽을 때부터 지난 값으로)
- * @param {{ pages?: number, timeoutMs?: number, baseUrl?: string, dbx?: import("@prisma/client").PrismaClient }} [o]
+ * onSleep: 기다림마다 부름(실행 도중 일을 끼워 넣음 — J-37)
+ * @param {{ pages?: number, timeoutMs?: number, baseUrl?: string, dbx?: import("@prisma/client").PrismaClient, onSleep?: (ms: number) => Promise<void> }} [o]
  */
 async function run(o = {}) {
   const c = runContext(o.dbx ?? db, "a", `run-${++runNo}`, {
@@ -97,6 +98,7 @@ async function run(o = {}) {
     timeoutMs: o.timeoutMs,
     sleep: async (ms) => {
       slept.push(ms)
+      await o.onSleep?.(ms)
     },
   })
   if (o.pages !== undefined) {
@@ -131,7 +133,7 @@ const job = async (/** @type {string} */ id) =>
 const events = async (/** @type {string} */ id) =>
   q(
     URL_A,
-    "SELECT type::text AS type, error_type, attempts, detail FROM job_event WHERE job_id = $1 ORDER BY occurred_at, id",
+    "SELECT type::text AS type, error_type, attempts, detail, request_id, occurred_at, recovered_at FROM job_event WHERE job_id = $1 ORDER BY occurred_at, id",
     [id],
   )
 const notesOf = async (/** @type {string} */ id) =>
@@ -376,6 +378,12 @@ describe("C18 페이지 중간 5xx (T-31)", () => {
     ).toMatchObject([
       { error_type: "http_5xx", detail: { notes: ["http_5xx"] } },
     ])
+    // 복구 시각은 실패 사건에만 — 오류 유형이 붙은 page_done(넘어간 요청)은 비어 있고 recovered 사건도 없음(SC-4.1 옛 결함 · G-2)
+    const evs = await events(id)
+    expect(
+      evs.filter((e) => e.recovered_at !== null).map((e) => e.type),
+    ).toEqual([])
+    expect(evs.map((e) => e.type)).not.toContain("recovered")
   })
 
   it("계속(세 번): 1초 · 3초 뒤 다시 → 재시도 대기 1분 · 커서는 실패한 페이지 · 다음 실행이 이어 감", async () => {
@@ -399,7 +407,53 @@ describe("C18 페이지 중간 5xx (T-31)", () => {
     await nowRun(id)
     j = await runDone(id)
     expect(j.attempts).toBe(1)
+    // 재시도 대기였다 끝나면 그 실패 사건에 복구 시각 · 끝내 실패가 아니었으므로 recovered 사건은 없음(명세 data-model · G-2)
+    const evs = await events(id)
+    const retried = evs.filter((e) => e.type === "retry_scheduled")
+    expect(retried).toHaveLength(1)
+    const doneAt = evs.find((e) => e.type === "done")?.occurred_at
+    expect(retried[0].recovered_at).not.toBeNull()
+    expect(+retried[0].recovered_at).toBeGreaterThanOrEqual(
+      +retried[0].occurred_at,
+    )
+    expect(+retried[0].recovered_at).toBeLessThanOrEqual(+doneAt)
+    expect(evs.map((e) => e.type)).not.toContain("recovered")
     expect(await catchUp("mall-p")).toBe(0)
+  })
+})
+
+describe("J-37 한 실행 안에서 재시도 시각이 지남(판정 J-37 ① — 코드 그대로를 시험으로 고정)", () => {
+  it("재시도 대기가 된 작업의 시각이 같은 실행 도중 지나면 그 실행이 다시 가져가 끝냄 · 시도 1 · 가져간 수는 한 실행 상한 안", async () => {
+    await fault("mall-p", "fail_page", "sticky")
+    await fault("mall-c", "rate_limit")
+    const x = await jobFor("mall-p") // 먼저 넣음 — 가져가는 차례(next_run_at, id)에서 앞섬
+    const y = await jobFor("mall-c")
+    let pulled = 0
+    const r = await run({
+      // y가 호출 제한으로 기다리는 동안 x의 재시도 시각이 지남(1분 기다림을 시계 대신 당김)
+      onSleep: async () => {
+        const [{ status }] = await q(
+          URL_A,
+          "SELECT status::text AS status FROM collect_job WHERE id = $1",
+          [x],
+        )
+        if (status !== "retry_wait" || pulled) return
+        pulled++
+        await nowRun(x)
+      },
+    })
+    expect(pulled).toBe(1)
+    expect(r).toMatchObject({ done: 2, retry_wait: 1, failed_final: 0 })
+    expect(r.done + r.retry_wait + r.yielded).toBeLessThanOrEqual(JOBS_PER_RUN)
+    expect(await job(x)).toMatchObject({ status: "done", attempts: 1 })
+    expect(await job(y)).toMatchObject({ status: "done", attempts: 0 })
+    // 재시도 예약과 끝이 같은 실행(request_id)
+    const evs = await events(x)
+    const retried = evs.find((e) => e.type === "retry_scheduled")
+    const done = evs.find((e) => e.type === "done")
+    expect(retried?.request_id).toBeTruthy()
+    expect(done?.request_id).toBe(retried?.request_id)
+    expect(slept).toEqual([1000, 3000, 2000, 2000, 2000])
   })
 })
 

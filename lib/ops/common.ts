@@ -42,7 +42,7 @@ export async function logAction(
     VALUES (${who.operatorId}, clock_timestamp(), ${requestId}, ${kind}, ${JSON.stringify(detail)}::jsonb)`
 }
 
-/** 작업 사건 한 줄(사람이 일으킨 것 — 임대 번호 · 시도는 그 작업의 지금 값) */
+/** 작업 사건 한 줄(사람이 일으킨 것 — 임대 번호 · 시도는 그 작업의 지금 값 · 발생 시각은 clock_timestamp — R-325) */
 export async function jobEvent(
   tx: Tx,
   who: Pick<Who, "tenant">,
@@ -52,8 +52,8 @@ export async function jobEvent(
   detail: Record<string, unknown> = {},
 ) {
   await tx.$executeRaw`
-    INSERT INTO job_event (request_id, tenant, job_id, lease_no, type, error_type, attempts, detail)
-    VALUES (${requestId}, ${who.tenant}, ${job.id}::uuid, ${job.lease_no}, ${type}::job_event_type, NULL,
+    INSERT INTO job_event (occurred_at, request_id, tenant, job_id, lease_no, type, error_type, attempts, detail)
+    VALUES (clock_timestamp(), ${requestId}, ${who.tenant}, ${job.id}::uuid, ${job.lease_no}, ${type}::job_event_type, NULL,
       ${job.attempts}, ${JSON.stringify(detail)}::jsonb)`
 }
 
