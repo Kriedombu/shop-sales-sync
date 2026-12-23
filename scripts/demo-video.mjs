@@ -233,7 +233,7 @@ async function scenes(page) {
   // ── 1 아침 확인 ──
   await cap(
     page,
-    "① 아침 확인 — 어제 매출 · 광고비 · 광고 대비 매출 · 간이 손익을 전날과 견줍니다",
+    "① 아침 확인 — 어제 매출 · 광고비 · ROAS · 간이 손익을 전날과 비교합니다",
     6000,
   )
   await smooth(page, "매출 추이")
@@ -272,7 +272,7 @@ async function scenes(page) {
   log(`모의몰 O 수집 뒤: ${s1} · ${(await mainText(page)).slice(0, 900)}`)
   await cap(
     page,
-    "인증 거절은 다시 해도 같으므로 재시도로 미루지 않고 「끝내 실패」\n해결 안내가 「다시 연결」을 가리킵니다 · 같은 실패가 연속 3번이면 계정을 저절로 멈춥니다",
+    "인증 거절은 다시 해도 같으므로 재시도로 미루지 않고 「끝내 실패」\n해결 안내가 「다시 연결」을 가리킵니다 · 같은 실패가 연속 3번이면 계정을 자동으로 멈춥니다",
     6500,
   )
   await go(page, O + "?tab=history")
@@ -343,7 +343,7 @@ async function scenes(page) {
   await switchOn(page, "모의몰 P — F07 며칠 뒤 바뀌는 정산")
   await cap(
     page,
-    "화면 스위치는 사고를 한 번 내면 저절로 꺼집니다(안 나도 30분 뒤 꺼짐)",
+    "화면 스위치는 사고를 한 번 내면 자동으로 꺼집니다(안 나도 30분 뒤 꺼짐)",
     3500,
   )
   await go(page, P)

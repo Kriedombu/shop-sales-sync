@@ -98,7 +98,7 @@ export default function FaultsPreview() {
         <Alert
           tone="warning"
           title="사고 스위치 2개가 켜져 있습니다"
-          description="켠 스위치는 30분 뒤 저절로 꺼집니다. 남은 시간: 모의몰 P 인증 만료 24분 · 매체 G 호출 제한 7분"
+          description="켠 스위치는 30분 뒤 자동으로 꺼집니다. 남은 시간: 모의몰 P 인증 만료 24분 · 매체 G 호출 제한 7분"
         />
       }
     >

@@ -1,4 +1,10 @@
 // 화면 문구는 이 파일 하나에 모은다(합니다체 · 전달문 5-2절 10번)
+/** 주격 조사 — 끝 글자에 받침이 있으면 「이」 · 없거나 한글이 아니면 「가」(ROAS → 로아스) */
+const iGa = (w: string) => {
+  const c = w.charCodeAt(w.length - 1) - 0xac00
+  return c >= 0 && c <= 11171 && c % 28 !== 0 ? "이" : "가"
+}
+
 export const COPY = {
   appName: "매출 · 광고비 통합",
   demoBadge: "지원자 개인 데모",
@@ -10,7 +16,7 @@ export const COPY = {
       "가상 쇼핑몰 운영사 두 곳(고객사 A · B)의 판매 채널 4곳 매출과 광고 매체 2곳 광고비를 모아 한 화면에서 봅니다.",
     tryTitle: "해 볼 수 있는 것",
     tryList: [
-      "어제 매출 · 광고비 · 광고 대비 매출을 채널 · 매체 · 브랜드별로 봅니다.",
+      "어제 매출 · 광고비 · ROAS를 채널 · 매체 · 브랜드별로 봅니다.",
       "지금 수집 · 기간 다시 수집으로 모의 채널에서 데이터를 받아 옵니다.",
       "사고 스위치로 인증 만료 · 호출 제한 같은 장애를 일으키고, 멈춘 곳부터 다시 받아 복구되는 것을 봅니다.",
       "고객사 A · B는 데이터베이스가 따로라 서로의 데이터를 볼 수 없습니다.",
@@ -49,9 +55,9 @@ export const COPY = {
       nav: (unread: string | null) => (unread ? `알림 ${unread}` : "알림"),
       description: (unread: number, keep: number) =>
         `안 읽은 알림 ${unread}개 · 최근 ${keep}개까지`,
-      readAll: "모두 읽음으로 표시",
+      readAll: "모두 읽음 처리",
       readAllPending: "표시하는 중",
-      readAllDone: "모두 읽음으로 표시했습니다",
+      readAllDone: "모두 읽음 처리했습니다",
       readAllHelp: "내 알림만 바뀝니다. 다른 멤버의 읽음은 그대로입니다.",
       readAllError: "읽음으로 표시하지 못했습니다",
       viewer: {
@@ -64,17 +70,17 @@ export const COPY = {
         all: "종류 전체",
         unread: "안 읽음",
         fail: "실패 · 멈춤",
-        anomaly: "이상 감지 · 입금 안 맞음",
+        anomaly: "이상 감지 · 입금 불일치",
         report: "정기 보고",
       } as Record<string, string>,
       list: "알림",
       kinds: {
         job_failed_final: "끝내 실패",
-        source_auto_paused: "저절로 멈춤",
+        source_auto_paused: "자동 멈춤",
         anomaly: "이상 감지",
         report_daily: "일간 보고",
         report_weekly: "주간 보고",
-        recon_mismatch: "입금 안 맞음",
+        recon_mismatch: "입금 불일치",
       } as Record<string, string>,
       kindTone: {
         job_failed_final: "danger",
@@ -87,7 +93,7 @@ export const COPY = {
       unread: "안 읽음",
       empty: "새 알림이 없습니다",
       emptyHelp:
-        "끝내 실패 · 저절로 멈춤 · 이상 감지 · 입금 안 맞음 · 정기 보고가 여기에 쌓입니다.",
+        "끝내 실패 · 자동 멈춤 · 이상 감지 · 입금 불일치 · 정기 보고가 여기에 쌓입니다.",
       none: "고른 종류의 알림이 없습니다",
       more: (shown: number, total: number) =>
         `더 보기(${total}개 중 ${shown}개 보임)`,
@@ -141,14 +147,14 @@ export const COPY = {
         failed: (n: number) => `버린 알림 ${n}건(5번 보내지 못함)`,
       },
       fail: {
-        title: "끝내 실패 · 저절로 멈춤 · 입금 안 맞음",
+        title: "끝내 실패 · 자동 멈춤 · 입금 불일치",
         failure: "끝내 실패 알림",
         failureHelp: "작업이 끝내 실패하면 바로 알립니다",
-        autoPaused: "저절로 멈춤 알림",
-        autoPausedHelp: "연결이 연속 실패로 저절로 멈추면 바로 알립니다",
-        recon: "입금 안 맞음 알림",
+        autoPaused: "자동 멈춤 알림",
+        autoPausedHelp: "연결이 연속 실패로 자동으로 멈추면 바로 알립니다",
+        recon: "입금 불일치 알림",
         reconHelp:
-          "예약 수집 뒤 입금 대조에서 새로 안 맞는 건이 생기면 한 번 알립니다(같은 건은 다시 알리지 않음)",
+          "예약 수집 뒤 입금 대조에서 새로 불일치 건이 생기면 한 번 알립니다(같은 건은 다시 알리지 않음)",
       },
       report: {
         title: "정기 보고",
@@ -169,15 +175,15 @@ export const COPY = {
         metrics: {
           sales: "매출",
           ad_cost: "광고비",
-          roas: "광고 대비 매출",
+          roas: "ROAS",
         } as Record<string, string>,
-        pct: "앞 7일 평균보다 몇 % 넘게 바뀌면",
+        pct: "직전 7일 평균보다 몇 % 넘게 바뀌면",
         pctRange: (min: number, max: number) =>
           `${min}%에서 ${max}% 사이로 정하세요`,
         now: "지금 기준",
         nowValue: (metric: string, pct: number, on: boolean) =>
           on
-            ? `${metric}이 앞 7일 평균보다 ${pct}% 넘게 바뀌면 알림 · 하루 한 번(06시 수집 뒤)`
+            ? `${metric}${iGa(metric)} 직전 7일 평균보다 ${pct}% 넘게 바뀌면 알림 · 하루 한 번(06시 수집 뒤)`
             : "꺼짐 — 알리지 않습니다",
       },
     },
@@ -276,7 +282,7 @@ export const COPY = {
         brand: "브랜드",
         brandAll: "브랜드 전체",
         vat: "부가세",
-        vats: { incl: "부가세 포함", excl: "부가세 뺌" },
+        vats: { incl: "부가세 포함", excl: "부가세 제외" },
         /** 명세 REQ-25 「더 거르기」 — 캠페인 · 상품 · 주문 상태를 서랍 하나에(거르기 줄을 시안 B처럼 한 줄로) */
         more: "더 거르기",
         moreResult: "결과 보기",
@@ -292,13 +298,13 @@ export const COPY = {
         names: {
           sales: "매출",
           ad_cost: "광고비",
-          roas: "광고 대비 매출",
+          roas: "ROAS",
           simple_profit: "간이 손익",
           net_profit: "순이익",
           contribution: "공헌이익",
-          breakeven_roas: "손익분기 광고 대비 매출",
+          breakeven_roas: "손익분기 ROAS",
           target: "목표 대비",
-          reported_roas: "매체 보고 광고 대비 매출",
+          reported_roas: "매체 보고 ROAS",
         },
         times: (v: string) => `${v}배`,
         /** 증감 글이 견주는 기간 — 「▲ 8.4% 지난 7일보다」(시안 B · 셋 다 받침으로 끝나 「과」) */
@@ -311,7 +317,7 @@ export const COPY = {
         up: (pct: string, than: string) => `▲ ${pct}% ${than}보다`,
         down: (pct: string, than: string) => `▼ ${pct}% ${than}보다`,
         flat: (than: string) => `${than}과 같음`,
-        noCompare: "비교 기간: —(데이터 없음)",
+        noCompare: "비교 기간: — (데이터 없음)",
         noAd: "광고비가 없습니다",
         simpleNote:
           "원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.",
@@ -423,7 +429,7 @@ export const COPY = {
           spend: "광고비",
           imp: "노출",
           clicks: "클릭",
-          reported: "매체 보고 광고 대비 매출",
+          reported: "매체 보고 ROAS",
           last: "마지막 수집",
           reflected: "반영 기준",
           state: "상태",
@@ -455,31 +461,31 @@ export const COPY = {
           bucket: "기간",
           sales: "매출",
           spend: "광고비",
-          roas: "광고 대비 매출",
+          roas: "ROAS",
           compareSales: (name: string) => `${name} 매출`,
         },
       },
       notes: {
         title: "기준",
         items: [
-          "매출은 주문 시각(한국 날짜) 기준입니다. 모의몰 O는 주문 시각을 주지 않아 정산일 기준입니다.",
+          "매출은 주문 시각(한국 날짜) 기준입니다. 모의몰 O는 주문 시각이 없어 정산일 기준입니다.",
           "취소 · 반품은 일어난 날이 아니라 처음 주문한 날에서 뺍니다. 취소 주문은 0원으로 반영합니다.",
           "매체 G는 UTC 날짜로만 집계를 줘 한국 날짜와 9시간 어긋납니다. 오늘 값과 매체 G의 집계 중인 날은 잠정입니다.",
           "금액은 원 단위로 바꾸며 반올림했습니다(줄마다 0.5원 미만 차이).",
-          "부가세 뺌은 금액마다 ÷ 1.1을 원 단위로 반올림합니다. 비율은 바뀌지 않습니다.",
+          "부가세 제외는 금액마다 ÷ 1.1을 원 단위로 반올림합니다. 비율은 같습니다.",
         ],
         defsTitle: "지표 정의",
         defs: {
           sales: "판매 채널 4곳 매출 합(원). 취소 주문은 0원으로 반영합니다.",
           ad_cost: "광고 매체 2곳 광고비 합(원 · 부가세 포함).",
-          roas: "매출 ÷ 광고비. 소수 둘째 자리. 광고비가 0이면 「—」.",
+          roas: "광고 대비 매출(매출 ÷ 광고비). 소수 둘째 자리. 광고비가 0이면 「—」.",
           simple_profit:
             "매출 − 광고비. 원가 · 수수료 · 배송비 · 인건비는 넣지 않았습니다.",
           net_profit: "공헌이익 − 광고비. 인건비 · 고정비는 넣지 않았습니다.",
           contribution:
             "매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).",
           breakeven_roas:
-            "매출 ÷ 공헌이익. 광고 대비 매출이 이 값을 넘어야 광고비를 빼고도 남습니다.",
+            "매출 ÷ 공헌이익. ROAS가 이 값을 넘어야 광고비를 빼고도 남습니다.",
           target:
             "기간 끝이 든 달의 1일부터 기간 끝까지 실적 ÷ 그 달 목표. 목표는 비용 · 목표 화면에서 브랜드 × 달로 넣습니다.",
           reported_roas:
@@ -511,7 +517,7 @@ export const COPY = {
         recollect: "기간 다시 수집",
         rerun: "다시 돌리기",
         resync: "처음부터 다시 받기",
-        file: "파일 넣기",
+        file: "파일 올리기",
       },
       last: (trigger: string, at: string) => `마지막 실행: ${trigger} · ${at}`,
       none: "아직 수집한 적이 없습니다.",
@@ -577,7 +583,7 @@ export const COPY = {
           trigger: "계기",
           jobs: "작업",
           fetched: "가져옴",
-          inserted: "새로",
+          inserted: "신규",
           deduped: "중복",
           stale: "옛 판",
           retries: "재시도",
@@ -592,7 +598,7 @@ export const COPY = {
           manual: "지금 수집",
           recollect: "기간 다시 수집",
           resync: "처음부터 다시 받기",
-          file: "파일 넣기",
+          file: "파일 올리기",
           action: "사람 행동",
         },
         stateFilter: {
@@ -620,10 +626,10 @@ export const COPY = {
           "run.cancel": "실행 취소",
           "source.pause": "연결 멈춤",
           "source.resume": "연결 다시 켬",
-          "source.threshold": "저절로 멈춤 기준 바꿈",
+          "source.threshold": "자동 멈춤 기준 바꿈",
           "source.reconnect": "다시 연결",
           "source.connect": "연결 추가",
-          "source.auto_paused": "저절로 멈춤",
+          "source.auto_paused": "자동 멈춤",
           "source.secret": "비밀 다시 만듦",
           "file.upload": "파일 올림",
           "file.rows": "손 입력",
@@ -633,7 +639,7 @@ export const COPY = {
         faultSet: (on: boolean, fault: string) =>
           `사고 스위치 ${on ? "켬" : "끔"} · ${fault}`,
         faultClear: (n: number) => `사고 스위치 모두 끔 · ${n}개`,
-        autoPaused: (n: number) => `저절로 멈춤 · 연속 ${n}번 끝내 실패`,
+        autoPaused: (n: number) => `자동 멈춤 · 연속 ${n}번 끝내 실패`,
         fileRows: (what: string, rows: number, inserted: number) =>
           `${what} · ${rows.toLocaleString("ko-KR")}줄(새로 ${inserted.toLocaleString("ko-KR")})`,
         actionText: (who: string, what: string, target: string | null) =>
@@ -663,7 +669,8 @@ export const COPY = {
         tooLongHelp: (days: number) =>
           `고른 기간이 ${days}일입니다. 끝일을 당기거나 두 번에 나눠 넣으세요.`,
         badRange: "기간을 확인하세요",
-        badRangeHelp: "시작일은 끝일보다 앞이고 끝일은 오늘까지입니다.",
+        badRangeHelp:
+          "시작일은 끝일보다 앞이어야 하고, 끝일은 오늘까지 고를 수 있습니다.",
         done: "기간 다시 수집을 시작했습니다",
         doneHelp: (from: string, to: string, jobs: number) =>
           `${from} - ${to} · 작업 ${jobs}개를 넣었습니다.`,
@@ -786,15 +793,15 @@ export const COPY = {
       tabsLabel: "비용 · 목표 종류",
       targetsTab: "목표",
       breakeven: {
-        title: "손익분기 광고 대비 매출",
+        title: "손익분기 ROAS",
         description: (from: string, to: string) =>
-          `광고 대비 매출이 이 값보다 낮으면 광고비를 쓴 만큼 손해입니다(매출 ÷ 공헌이익 · ${from}-${to} 실적 기준).`,
+          `ROAS가 이 값보다 낮으면 광고비를 쓴 만큼 손해입니다(매출 ÷ 공헌이익 · ${from}-${to} 실적 기준).`,
         none: "원가율 · 수수료율을 넣으면 계산합니다",
         error: "손익분기를 불러오지 못했습니다",
         cols: {
           brand: "브랜드",
           margin: "공헌이익률",
-          roas: "손익분기 광고 대비 매출",
+          roas: "손익분기 ROAS",
         },
         noSales: "실적 없음",
         loss: "공헌이익이 0 이하",
@@ -859,7 +866,7 @@ export const COPY = {
       why: {
         target: {
           unknown: "대상을 찾을 수 없습니다(이름이나 코드를 확인하세요)",
-          duplicate: "같은 대상 · 적용 시작일이 앞 줄에 있습니다",
+          duplicate: "앞 줄에 같은 대상 · 적용 시작일이 있습니다",
           required: "대상을 넣으세요",
         },
         value: {
@@ -896,14 +903,14 @@ export const COPY = {
         description: "브랜드 × 달 · 진도는 지난 달과 이번 달만",
         empty: "아직 넣은 목표가 없습니다",
         emptyHelp:
-          "아래에서 브랜드 · 달마다 매출 · 광고비 · 광고 대비 매출 목표를 넣으면 통합 매출 지표 칸에 진도가 보입니다.",
+          "아래에서 브랜드 · 달마다 매출 · 광고비 · ROAS 목표를 넣으면 통합 매출 지표 칸에 진도가 보입니다.",
         error: "목표를 불러오지 못했습니다",
         cols: {
           month: "달",
           brand: "브랜드",
           sales: "매출 목표",
           ad: "광고비 목표",
-          roas: "광고 대비 매출 목표",
+          roas: "ROAS 목표",
           actual: "매출 실적",
           progress: "매출 진도",
         },
@@ -917,7 +924,7 @@ export const COPY = {
         month: "달",
         sales: "매출 목표",
         ad: "광고비 목표",
-        roas: "광고 대비 매출 목표",
+        roas: "ROAS 목표",
         roasHelp: "매출 ÷ 광고비 · 소수 둘째 자리까지",
         submit: "목표 저장",
         saved: (month: string) => `저장했습니다. ${month}부터 적용합니다.`,
@@ -1105,7 +1112,7 @@ export const COPY = {
         cols: {
           n: "페이지",
           fetched: "가져옴",
-          inserted: "새로",
+          inserted: "신규",
           deduped: "중복",
           at: "시각",
           result: "결과",
@@ -1121,15 +1128,15 @@ export const COPY = {
           link: "연결 관리로",
         },
         auth_expired: {
-          title: "토큰이 끝났습니다",
+          title: "인증 토큰이 만료되었습니다",
           help: "새 토큰을 받아 다시 시도합니다. 계속 실패하면 연결 관리에서 다시 연결하세요.",
-          wait: "새 토큰을 받아 저절로 다시 시도합니다. 따로 할 일은 없습니다.",
+          wait: "새 토큰을 받아 자동으로 다시 시도합니다. 따로 할 일은 없습니다.",
           link: "연결 관리로",
         },
         rate_limited: {
           title: "호출 제한에 걸렸습니다",
-          help: "곳이 알려 준 시각 뒤에 저절로 다시 받습니다. 따로 할 일은 없습니다.",
-          wait: "곳이 알려 준 시각 뒤에 저절로 다시 받습니다. 따로 할 일은 없습니다.",
+          help: "곳이 알려 준 시각 뒤에 자동으로 다시 받습니다. 따로 할 일은 없습니다.",
+          wait: "곳이 알려 준 시각 뒤에 자동으로 다시 받습니다. 따로 할 일은 없습니다.",
         },
         timeout: {
           title: "곳의 응답이 늦었습니다",
@@ -1142,8 +1149,8 @@ export const COPY = {
         },
         budget_exhausted: {
           title: "이번 실행 시간이 끝났습니다",
-          help: "멈춘 곳을 지켜 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
-          wait: "멈춘 곳을 지켜 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
+          help: "멈춘 곳을 저장해 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
+          wait: "멈춘 곳을 저장해 두었고 다음 실행에서 이어 받습니다. 따로 할 일은 없습니다.",
         },
         db_unavailable: {
           title: "DB에 닿지 못했습니다",
@@ -1183,7 +1190,7 @@ export const COPY = {
       >,
       /** 재시도 대기 중인 작업의 안내 — 사람이 할 일이 없음(유형에 wait가 없을 때) */
       fixWait:
-        "저절로 다시 시도합니다. 따로 할 일은 없고, 끝내 실패하면 여기에 고칠 것을 알려 드립니다.",
+        "자동으로 다시 시도합니다. 따로 할 일은 없고, 끝내 실패하면 여기에 고칠 것을 알려 드립니다.",
     },
     events: {
       title: "사건 줄",
@@ -1237,7 +1244,7 @@ export const COPY = {
         cancelled: "취소됨",
         rerun: "다시 돌리기",
         acked: "확인함",
-        auto_paused: "저절로 멈춤",
+        auto_paused: "자동 멈춤",
         file_rows: "파일 줄",
       } as Record<string, string>,
       /** 페이지 사건에 남긴 표시(notes) → 사건 문장(예외 명세 F01 · F02 · F03 · F04 · F05 · E18 화면 칸) */
@@ -1248,7 +1255,7 @@ export const COPY = {
         timeout: "응답이 늦어 다시 시도해 넘어갔습니다",
         network: "연결 오류를 다시 시도해 넘어갔습니다",
         partial_range: "일부 구간만 받아 나머지를 이어 받습니다",
-        cursor_expired: "커서가 만료되어 처음부터 받습니다",
+        cursor_expired: "커서가 만료되어 처음부터 다시 받습니다",
       } as Record<string, string>,
       typeTone: {
         failed_final: "danger",
@@ -1270,7 +1277,7 @@ export const COPY = {
     faults: {
       title: "사고 스위치",
       description:
-        "모의 서버에 일부러 문제를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 켜면 30분 뒤 저절로 꺼집니다",
+        "모의 서버에 일부러 장애를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 켜면 30분 뒤 자동으로 꺼집니다",
       table: "곳 × 사고 스위치",
       source: "곳",
       legend: "사고 번호",
@@ -1282,7 +1289,7 @@ export const COPY = {
       onCount: (n: number) => `사고 스위치 ${n}개가 켜져 있습니다`,
       onHelp: (soonest: string) =>
         `가장 빨리 꺼지는 시각 ${soonest} · 다 끄면 모든 화면 위의 띠가 사라집니다.`,
-      setOn: "켰습니다. 30분 뒤 저절로 꺼집니다.",
+      setOn: "켰습니다. 30분 뒤 자동으로 꺼집니다.",
       setOff: "껐습니다.",
       cleared: (n: number) =>
         n > 0 ? `켜진 스위치 ${n}개를 껐습니다.` : "켜진 스위치가 없습니다.",
@@ -1303,7 +1310,7 @@ export const COPY = {
       viewer: {
         title: "관리자만 볼 수 있습니다",
         description:
-          "사고 스위치는 모의 서버에 일부러 문제를 일으키는 시험 도구입니다. 관리자에게 부탁하세요.",
+          "사고 스위치는 모의 서버에 일부러 장애를 일으키는 시험 도구입니다. 관리자에게 부탁하세요.",
       },
       loading: "사고 스위치를 불러오는 중",
       band: {
@@ -1408,7 +1415,7 @@ export const COPY = {
         ratio: "배수",
         vsNow: (pct: string) => `지금보다 ${pct}`,
         window: (from: string, to: string) => `${from} – ${to} 기준`,
-        saves: (v: string) => `하루 광고비 ${v} 줄어듦`,
+        saves: (v: string) => `하루 광고비 ${v} 절감`,
         reasonLabel: "AI가 쓴 까닭",
         detail: "근거 자세히 — 기록 보기",
         rejectSend: "거절하기",
@@ -1431,7 +1438,7 @@ export const COPY = {
         history: "기록 보기",
         status: {
           pending: "대기",
-          approved: "결과 모름",
+          approved: "결과 미확인",
           executed: "실행됨",
           failed: "실패",
           rejected: "거절됨",
@@ -1462,7 +1469,7 @@ export const COPY = {
         media_error: "매체가 예산을 바꾸지 못했습니다",
         budget_changed: "제안 뒤 예산이 바뀌어 실행하지 않았습니다",
         unknown:
-          "결과를 모릅니다 — 결과 확인을 누르면 같은 요청으로 매체에 다시 묻습니다",
+          "결과를 아직 모릅니다 — 「결과 확인」을 누르면 같은 요청으로 매체에 다시 묻습니다",
         recheck: "결과 확인",
       },
       history: {
@@ -1505,7 +1512,7 @@ export const COPY = {
             all: "상태 전체",
             pending: "제안 대기",
             executed: "실행됨",
-            failed: "실패 · 결과 모름",
+            failed: "실패 · 결과 미확인",
             rejected: "거절 · 만료",
             none: "제안 없음",
           } as Record<string, string>,
@@ -1517,7 +1524,7 @@ export const COPY = {
           done: "답함",
           failed: "실패",
           pending: "제안 대기",
-          approved: "결과 모름",
+          approved: "결과 미확인",
           executed: "실행됨",
           rejected: "거절됨",
           expired: "만료",
@@ -1533,7 +1540,7 @@ export const COPY = {
         } as Record<string, string>,
         outcome: {
           executed: "실행됨",
-          approved: "결과 모름",
+          approved: "결과 미확인",
           media_error: "매체 오류",
           budget_changed: "그사이 바뀜",
         } as Record<string, string>,
@@ -1636,7 +1643,7 @@ export const COPY = {
         label: "이 기간 요약",
         expected: "정산서 지급액 합",
         matched: "맞은 입금 합",
-        open: "안 맞은 건수",
+        open: "불일치 건수",
         diff: "차액 합",
         count: (n: number) => `${n.toLocaleString("ko-KR")}건`,
         waitingApart: (n: number) => `기다림 ${n}건은 따로`,
@@ -1644,7 +1651,7 @@ export const COPY = {
       },
       tabs: {
         label: "대조 상태",
-        mismatch: "안 맞음",
+        mismatch: "불일치",
         waiting: "기다림",
         matched: "맞음",
         resolved: "처리함",
@@ -1663,7 +1670,7 @@ export const COPY = {
         range: "직접 고른 기간",
         source: "판매 곳",
         brand: "브랜드",
-        kind: "안 맞는 꼴",
+        kind: "불일치 종류",
         allSources: "판매 곳 전체",
         allBrands: "브랜드 전체",
         allKinds: "꼴 전체",
@@ -1704,11 +1711,11 @@ export const COPY = {
         other: "기타",
       },
       event: {
-        opened: "안 맞음이 됨",
+        opened: "불일치 발생",
         changed: "꼴이 바뀜",
         resolved: "처리함",
         reopened: "처리를 되돌림",
-        reopened_by_change: "처리 뒤 바뀜 — 다시 안 맞음",
+        reopened_by_change: "처리 뒤 바뀜 — 다시 불일치",
         linked: "손으로 이어 붙임",
         unlinked: "이어 붙인 것을 뗌",
         closed: "맞음이 됨",
@@ -1719,7 +1726,7 @@ export const COPY = {
       notFoundHelp: "이 대조 건이 없거나 볼 수 없습니다. 주소를 확인하세요.",
       already: "이미 처리했습니다",
       conflict: {
-        not_open: "안 맞는 건만 처리할 수 있습니다 — 그사이 맞음이 됐습니다",
+        not_open: "불일치 건만 처리할 수 있습니다 — 그사이 맞음이 됐습니다",
         not_resolved: "처리한 건이 아닙니다 — 그사이 되돌렸습니다",
         linked:
           "그사이 고른 입금이나 정산서가 다른 짝에 들었습니다. 후보를 새로 읽었습니다",
@@ -1757,13 +1764,13 @@ export const COPY = {
               ? `지급 예정일보다 ${-n}영업일 먼저 들어왔습니다`
               : "지급 예정일에 들어왔습니다",
         overdue: (n: number) => `지급 예정일에서 ${n}영업일이 지났습니다`,
-        lines: (n: number) => `정산서 줄 견줌 — 다른 줄 ${n}개`,
-        linesNone: "정산서 줄 견줌 — 다른 줄 없음",
+        lines: (n: number) => `정산서 줄 비교 — 다른 줄 ${n}개`,
+        linesNone: "정산서 줄 비교 — 다른 줄 없음",
         order: "주문 ID",
         theirs: "정산서 금액",
         ours: "우리 금액",
         oursMissing: "우리에게 없음",
-        feeCheck: "수수료 견줌",
+        feeCheck: "수수료 비교",
         feeStatement: "정산서 수수료",
         feeCalc: "넣은 수수료율로 셈",
         feeNoRate: "수수료율을 넣지 않아 셈하지 않았습니다",
@@ -1776,7 +1783,7 @@ export const COPY = {
         link: "이어 붙이기",
       },
       resolve: {
-        title: "안 맞는 건 처리",
+        title: "불일치 건 처리",
         target: "대상 지급액",
         reason: "까닭",
         reasonRequired: "까닭을 고르세요",
@@ -1790,20 +1797,20 @@ export const COPY = {
           "잠시 뒤 다시 시도하세요. 고른 까닭 · 메모는 그대로 있습니다.",
         done: "처리했습니다",
         doneHelp:
-          "이 건은 「처리함」 탭으로 옮겼습니다. 되돌리면 다시 「안 맞음」으로 돌아갑니다.",
+          "이 건은 「처리함」 탭으로 옮겼습니다. 되돌리면 다시 「불일치」로 돌아갑니다.",
       },
       undo: {
         title: "처리를 되돌릴까요?",
         action: "되돌리기",
         pending: "되돌리는 중",
         cancel: "취소",
-        note: "다시 「안 맞음」 탭으로 돌아갑니다. 처리 기록은 남습니다.",
+        note: "다시 「불일치」 탭으로 돌아갑니다. 처리 기록은 남습니다.",
         case: "건",
         reason: "처리한 까닭",
         who: "처리한 사람",
         failed: "되돌리지 못했습니다",
         reread: "창을 닫으면 건을 새로 읽습니다.",
-        done: "되돌렸습니다 — 다시 「안 맞음」에 있습니다",
+        done: "되돌렸습니다 — 다시 「불일치」에 있습니다",
       },
       link: {
         title: "이어 붙이기",
@@ -1871,11 +1878,11 @@ export const COPY = {
         fetched: "처리 건수",
         fetchedHint: "받은 건수 합",
         p50: "걸린 시간 · 중앙값",
-        p95: "걸린 시간 · 95번째 백분위",
+        p95: "걸린 시간 · p95",
         tookHint: "작업 시작 → 끝",
       },
       footnote:
-        "실패 = 끝내 실패한 작업 · 걸린 시간 = 작업 시작부터 끝까지 · 사람 취소는 셈에서 뺌 · 95번째 백분위 = 100개 가운데 95번째로 오래 걸린 작업",
+        "실패 = 끝내 실패한 작업 · 걸린 시간 = 작업 시작부터 끝까지 · 사람 취소는 셈에서 뺌 · p95(95번째 백분위) = 100개 가운데 95번째로 오래 걸린 작업",
       jobsChart: {
         title: "날별 작업 수",
         summary: (total: number, n: number) =>
@@ -1886,9 +1893,9 @@ export const COPY = {
       tookChart: {
         title: "날별 걸린 시간",
         summary: (p50: string, p95: string) =>
-          `기간 전체 중앙값 ${p50} · 95번째 백분위 ${p95}`,
+          `기간 전체 중앙값 ${p50} · p95 ${p95}`,
         p50: "중앙값",
-        p95: "95번째 백분위",
+        p95: "p95",
       },
       sources: {
         title: "곳별",
@@ -1899,7 +1906,7 @@ export const COPY = {
           jobs: "작업 수",
           rate: "실패율",
           p50: "걸린 시간 · 중앙값",
-          p95: "95번째 백분위",
+          p95: "p95",
           fetched: "처리 건수",
           lastAt: "마지막 실행",
         },
@@ -1950,7 +1957,7 @@ export const COPY = {
         ok: "정상",
         never: "아직 받지 않음",
       },
-      autoPaused: "저절로 멈춤",
+      autoPaused: "자동 멈춤",
       stateTone: {
         paused: "neutral",
         failed: "danger",
@@ -1998,7 +2005,7 @@ export const COPY = {
         steps: {
           label: "연결 추가 단계",
           pick: "곳 고르기",
-          cred: "자격 증명 · 시험",
+          cred: "인증 정보 · 연결 확인",
           info: "이름 · 브랜드",
           save: "저장",
         },
@@ -2165,7 +2172,7 @@ export const COPY = {
           "저장하면 인증 거절로 멈춘 작업이 멈춘 곳부터 이어 받습니다.",
         testFirst: "저장하기 전에 시험 연결이 맞아야 합니다",
         auth: (source: string) =>
-          `자격이 틀립니다 — ${source}이(가) 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으세요`,
+          `인증 정보가 맞지 않습니다 — ${source}이(가) 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으세요`,
         unreachable: "모의 서버에 닿지 못했습니다",
         unreachableHelp: "잠시 뒤 다시 시험하세요. 넣은 값은 그대로 있습니다.",
         save: "저장",
@@ -2245,7 +2252,7 @@ export const COPY = {
         bad: (n: number) => `틀린 줄 ${n}개 — 고친 뒤 다시 올리세요`,
         badCols: { line: "파일 줄", field: "칸", reason: "까닭" },
         badNote: (total: number, bad: number) =>
-          `전체 ${total.toLocaleString("ko-KR")}줄 · 틀린 줄 ${bad} — 틀린 줄이 있으면 넣지 않습니다(한 파일은 모두 넣거나 하나도 넣지 않음)`,
+          `전체 ${total.toLocaleString("ko-KR")}줄 · 틀린 줄 ${bad} — 틀린 줄이 하나라도 있으면 파일 전체를 넣지 않습니다`,
         sheet: {
           type: "CSV(.csv)나 엑셀(.xlsx) 파일만 올릴 수 있습니다.",
           size: "파일이 너무 큽니다(900KB까지).",
@@ -2281,7 +2288,7 @@ export const COPY = {
           "서버에 닿지 못했습니다. 파일은 그대로 있으니 다시 누르세요.",
         notFile: "API로 받는 곳은 파일을 올리지 않습니다",
         notFileHelp:
-          "이 연결은 하루 두 번 저절로 받습니다. 연결 상세에서 지금 수집을 누르세요.",
+          "이 연결은 하루 두 번 자동으로 받습니다. 연결 상세에서 지금 수집을 누르세요.",
       },
       manual: {
         title: (name: string) => `손 입력 — ${name}`,
@@ -2340,7 +2347,7 @@ export const COPY = {
         pausedBand: (at: string) =>
           `멈춘 연결입니다 — ${at}부터 예약 · 지금 수집에서 건너뜁니다`,
         pausedBandHelp: "다시 켜면 멈춘 곳부터 이어 받습니다.",
-        autoBand: (n: number) => `연속 ${n}번 끝내 실패해 저절로 멈췄습니다`,
+        autoBand: (n: number) => `연속 ${n}번 끝내 실패해 자동으로 멈췄습니다`,
         autoBandHelp: (at: string) =>
           `${at}에 멈췄습니다. 아래 해결 안내대로 고친 뒤 다시 켜면 멈춘 곳부터 이어 받습니다.`,
         notFound: "연결을 찾을 수 없습니다",
@@ -2379,7 +2386,7 @@ export const COPY = {
           failsUnit: "번",
           reflected: "반영 기준",
           next: "다음 수집",
-          auto: "저절로 멈춤",
+          auto: "자동 멈춤",
           autoValue: (n: number) => `연속 ${n}번 실패`,
           nextPaused: "멈춤 — 건너뜀",
           nextFile: "파일 올릴 때",
@@ -2402,7 +2409,7 @@ export const COPY = {
             trigger: "계기",
             took: "걸린 시간",
             fetched: "가져온",
-            inserted: "새로",
+            inserted: "신규",
             deduped: "중복",
           },
           events: "사건 줄",
@@ -2423,8 +2430,8 @@ export const COPY = {
           name: "이름",
           kind: "종류",
           fileInfoHelp:
-            "파일로 넣는 곳은 자격 증명 · 예약 수집 · 저절로 멈춤이 없습니다",
-          auto: "저절로 멈춤",
+            "파일로 넣는 곳은 자격 증명 · 예약 수집 · 자동 멈춤이 없습니다",
+          auto: "자동 멈춤",
           autoHelp: "연속으로 끝내 실패하면 이 연결을 멈추고 알립니다",
           autoLabel: "연속 실패 횟수",
           autoRange: "1번에서 10번 사이로 정하세요",
@@ -2432,7 +2439,7 @@ export const COPY = {
           saving: "저장하는 중",
           saved: "저장했습니다",
           savedHelp: (n: number) =>
-            `연속 ${n}번 끝내 실패하면 저절로 멈춥니다.`,
+            `연속 ${n}번 끝내 실패하면 자동으로 멈춥니다.`,
           saveError: "저장하지 못했습니다",
           danger: "위험 구역",
           dangerHelp: "되돌리기 어려운 일입니다",

@@ -97,7 +97,7 @@ describe("SC-11 입금 대조 · SC-6.7 통장 연결 상태 견본 (13-F)", () 
       ["state=filtered", "이 조건에 맞는 건이 없습니다"],
       ["state=loading", "입금 대조"],
       ["state=error", "대조 건을 불러오지 못했습니다"],
-      ["state=many", "안 맞음 64"],
+      ["state=many", "불일치 64"],
       ["state=long", "브랜드 A1 겨울 시즌 한정 협업 라인"],
       ["state=rejected", "기간은 90일까지 고를 수 있습니다"],
       ["state=forbidden", "조회자로 보고 있습니다"],
@@ -106,17 +106,17 @@ describe("SC-11 입금 대조 · SC-6.7 통장 연결 상태 견본 (13-F)", () 
 
   it("한 건 서랍 아홉 · 처리 · 되돌리기 열", { timeout: 900000 }, async () => {
     await sweep("/recon", [
-      ["drawer=diff", "정산서 줄 견줌 — 다른 줄 3개"],
+      ["drawer=diff", "정산서 줄 비교 — 다른 줄 3개"],
       ["drawer=missing", "이어진 입금이 없습니다"],
-      ["drawer=manual", "정산서 줄 견줌 — 다른 줄 12개"],
+      ["drawer=manual", "정산서 줄 비교 — 다른 줄 12개"],
       ["drawer=resolved", "되돌리기"],
       ["drawer=notfound", "찾을 수 없습니다"],
       ["drawer=error", "대조 건을 불러오지 못했습니다"],
       ["drawer=loading", "입금 대조"],
       ["state=forbidden&drawer=manual", VIEWER],
       ["state=forbidden&drawer=resolve", VIEWER],
-      ["drawer=resolve", "안 맞는 건 처리"],
-      ["drawer=resolve-pending", "안 맞는 건 처리"],
+      ["drawer=resolve", "불일치 건 처리"],
+      ["drawer=resolve-pending", "불일치 건 처리"],
       ["drawer=resolve-invalid", "까닭을 고르세요"],
       ["drawer=resolve-failed", "처리하지 못했습니다"],
       ["drawer=resolve-long", "198 / 200"],
@@ -125,7 +125,7 @@ describe("SC-11 입금 대조 · SC-6.7 통장 연결 상태 견본 (13-F)", () 
       ["drawer=undo-pending", "처리를 되돌릴까요?"],
       ["drawer=undo-error", "되돌리지 못했습니다"],
       ["drawer=undo-conflict", "처리한 건이 아닙니다 — 그사이 되돌렸습니다"],
-      ["drawer=undo-done", "되돌렸습니다 — 다시 「안 맞음」에 있습니다"],
+      ["drawer=undo-done", "되돌렸습니다 — 다시 「불일치」에 있습니다"],
     ])
   })
 

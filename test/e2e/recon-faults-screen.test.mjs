@@ -346,7 +346,7 @@ describe("T-94 화면: 정산서 정정 F21 → 금액 다름 · 처리한 뒤 �
       expect([now?.status, now?.resolved_at]).toEqual(["amount_diff", null])
       await drawerShows(page, /** @type {string} */ (now?.id), [
         "금액 다름",
-        "처리 뒤 바뀜 — 다시 안 맞음",
+        "처리 뒤 바뀜 — 다시 불일치",
       ])
       expect(problems).toEqual([])
       await page.browserContext().close()

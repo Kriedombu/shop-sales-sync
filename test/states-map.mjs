@@ -486,7 +486,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/collect/faults?state=success",
-        texts: ["켰습니다. 30분 뒤 저절로 꺼집니다."],
+        texts: ["켰습니다. 30분 뒤 자동으로 꺼집니다."],
       },
     ],
     real: ["test/e2e/faults-screen.test.mjs › 실제 화면: 칸을 눌러 켬"],
@@ -672,7 +672,7 @@ export const STATE_MAP = {
   // ── SC-6 연결 관리 · 상세
   "SC-6 기본": {
     previews: [
-      { url: "/connections", texts: ["저절로 멈춤"] },
+      { url: "/connections", texts: ["자동 멈춤"] },
       { url: "/connections/detail", texts: ["개요", "수집 기록", "설정"] },
     ],
   },
@@ -713,7 +713,10 @@ export const STATE_MAP = {
   },
   "SC-6 거절": {
     previews: [
-      { url: "/connections/reconnect?state=auth", texts: ["자격이 틀립니다"] },
+      {
+        url: "/connections/reconnect?state=auth",
+        texts: ["인증 정보가 맞지 않습니다"],
+      },
       { url: "/connections/upload?state=bad", texts: ["틀린 줄 3개"] },
       { url: "/connections/manual?state=errors", texts: ["틀린 칸 3개"] },
     ],
@@ -742,7 +745,7 @@ export const STATE_MAP = {
       {
         url: "/connections/detail?state=auto",
         texts: [
-          "연속 3번 끝내 실패해 저절로 멈췄습니다",
+          "연속 3번 끝내 실패해 자동으로 멈췄습니다",
           "다시 켜기",
           "해결 안내",
         ],
@@ -825,7 +828,7 @@ export const STATE_MAP = {
       { url: "/settings/notify?state=saved", texts: ["저장했습니다"] },
       {
         url: "/notifications?state=done",
-        texts: ["모두 읽음으로 표시했습니다"],
+        texts: ["모두 읽음 처리했습니다"],
       },
     ],
   },
@@ -949,9 +952,9 @@ export const STATE_MAP = {
         texts: [
           "정산서 지급액 합",
           "맞은 입금 합",
-          "안 맞은 건수",
+          "불일치 건수",
           "차액 합",
-          "안 맞음 7",
+          "불일치 7",
           "마지막으로 받은 시각 — 은행",
           "금액 다름",
           "입금 없음",
@@ -1025,7 +1028,7 @@ export const STATE_MAP = {
   },
   "SC-11 많음": {
     previews: [
-      { url: "/recon?state=many", texts: ["안 맞음 64"], aria: ["대조 건 쪽"] },
+      { url: "/recon?state=many", texts: ["불일치 64"], aria: ["대조 건 쪽"] },
     ],
   },
   "SC-11 긴 문자열": {
@@ -1043,8 +1046,8 @@ export const STATE_MAP = {
         texts: [
           "판매액",
           "이어진 입금",
-          "정산서 줄 견줌 — 다른 줄 3개",
-          "수수료 견줌",
+          "정산서 줄 비교 — 다른 줄 3개",
+          "수수료 비교",
           "건 기록",
           "처리",
         ],
@@ -1112,7 +1115,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/recon?drawer=manual",
-        texts: ["떼기", "정산서 2건", "정산서 줄 견줌 — 다른 줄 12개"],
+        texts: ["떼기", "정산서 2건", "정산서 줄 비교 — 다른 줄 12개"],
       },
     ],
   },
@@ -1120,7 +1123,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/recon?drawer=resolve",
-        texts: ["안 맞는 건 처리", "대상 지급액", "까닭", "메모", "처리함"],
+        texts: ["불일치 건 처리", "대상 지급액", "까닭", "메모", "처리함"],
       },
       {
         url: "/recon?drawer=undo",
@@ -1164,7 +1167,7 @@ export const STATE_MAP = {
       },
       {
         url: "/recon?drawer=undo-done",
-        texts: ["되돌렸습니다 — 다시 「안 맞음」에 있습니다"],
+        texts: ["되돌렸습니다 — 다시 「불일치」에 있습니다"],
       },
     ],
     real: ["test/db/recon.test.mjs › T-96"],
@@ -1381,7 +1384,7 @@ export const STATE_MAP = {
           "실패율",
           "처리 건수",
           "걸린 시간 · 중앙값",
-          "걸린 시간 · 95번째 백분위",
+          "걸린 시간 · p95",
           "건 보기 ›",
           "실패 = 끝내 실패한 작업",
           "날별 작업 수",

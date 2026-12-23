@@ -132,7 +132,7 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
     }, FAULT)
     const on =
       flipped === "이미 켜짐" ||
-      (flipped === "켬" && (await seen("켰습니다. 30분 뒤 저절로 꺼집니다.")))
+      (flipped === "켬" && (await seen("켰습니다. 30분 뒤 자동으로 꺼집니다.")))
     check("A2 사고 스위치 F13 켬", on, flipped)
     const [{ n: before }] = await db(
       "SELECT count(*)::int AS n FROM trigger_log",

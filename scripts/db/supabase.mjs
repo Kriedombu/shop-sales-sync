@@ -640,7 +640,7 @@ export async function recollectRecon(tenants, o = {}) {
           bad.length === 0
         if (!ok) failed++
         console.log(
-          `${ok ? "통과" : "실패"} · 고객사 ${t.id}: 은행 · 정산서 계정 ${accounts.length}개 · 작업 ${e.enqueued}개 · 실행 ${rounds}번 · 남은 작업 ${jobs.open} · 끝내 실패 ${jobs.failed} · 안 맞음(처리 전) ${open.n}`,
+          `${ok ? "통과" : "실패"} · 고객사 ${t.id}: 은행 · 정산서 계정 ${accounts.length}개 · 작업 ${e.enqueued}개 · 실행 ${rounds}번 · 남은 작업 ${jobs.open} · 끝내 실패 ${jobs.failed} · 불일치(처리 전) ${open.n}`,
         )
         for (const k of checks)
           if (k.id !== "recon-cron")

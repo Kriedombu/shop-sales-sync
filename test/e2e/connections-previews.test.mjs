@@ -93,7 +93,7 @@ async function sweep(path, states) {
 describe("SC-6 연결 상태 견본 (8-G)", () => {
   it("목록 여덟", { timeout: 300000 }, async () => {
     await sweep("/connections", [
-      ["", "저절로 멈춤"],
+      ["", "자동 멈춤"],
       ["state=empty", "아직 연결이 없습니다"],
       ["state=none", "조건에 맞는 연결이 없습니다"],
       ["state=loading", "연결"],
@@ -108,7 +108,7 @@ describe("SC-6 연결 상태 견본 (8-G)", () => {
     await sweep("/connections/detail", [
       ["", "끝내 실패하면 여기에 해결 안내가 나옵니다"],
       ["state=failed", "해결 안내 — "],
-      ["state=auto", "연속 3번 끝내 실패해 저절로 멈췄습니다"],
+      ["state=auto", "연속 3번 끝내 실패해 자동으로 멈췄습니다"],
       ["state=paused", "멈춘 연결입니다 — 2026-12-18 09:02부터"],
       ["state=file", "파일 올리기"],
       ["state=file-empty", "아직 넣은 줄이 없습니다"],
@@ -148,7 +148,7 @@ describe("SC-6 연결 상태 견본 (8-G)", () => {
     await sweep("/connections/reconnect", [
       ["", "비밀 다시 만들기"],
       ["state=ok", "맞습니다 — 연결할 수 있습니다"],
-      ["state=auth", "자격이 틀립니다"],
+      ["state=auth", "인증 정보가 맞지 않습니다"],
       ["state=unreachable", "모의 서버에 닿지 못했습니다"],
       ["state=rotated", "새 비밀을 칸에 넣었습니다"],
       ["state=failed", "저장하지 못했습니다"],

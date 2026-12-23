@@ -393,7 +393,7 @@
  "lib/sales/read.ts:229-229": [
   "    simple_profit: won(t.sales - t.adCost),"
  ],
- "app/copy.ts:316-317": [
+ "app/copy.ts:322-323": [
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
@@ -406,7 +406,7 @@
  "lib/sales/read.ts:224-224": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
- "app/copy.ts:480-480": [
+ "app/copy.ts:486-486": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
  "app/(app)/sales-view.tsx:308-312": [

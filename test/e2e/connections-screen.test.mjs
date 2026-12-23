@@ -293,7 +293,7 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
       })
       await fill(page, "연속 실패 횟수", "5")
       await press(page, "저장")
-      await waitText(page, "연속 5번 끝내 실패하면 저절로 멈춥니다.")
+      await waitText(page, "연속 5번 끝내 실패하면 자동으로 멈춥니다.")
       const [th] = await q(
         URL_A,
         "SELECT auto_pause_threshold AS n FROM source_account WHERE id = $1::uuid",
@@ -438,7 +438,7 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
       expect(await buttonState(page, "저장")).toEqual([true])
       await fill(page, "클라이언트 비밀", "wrong-secret")
       await press(page, "시험 연결")
-      await waitText(page, "자격이 틀립니다")
+      await waitText(page, "인증 정보가 맞지 않습니다")
       expect(await buttonState(page, "저장")).toEqual([true])
 
       await press(page, "비밀 다시 만들기")

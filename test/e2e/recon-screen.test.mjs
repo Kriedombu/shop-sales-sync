@@ -221,10 +221,10 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
         {},
         short.id,
       )
-      await waitText(page, "정산서 줄 견줌")
+      await waitText(page, "정산서 줄 비교")
       expect((await axeCheck(page)).left).toEqual([])
       await press(page, "처리", DIALOG)
-      await waitText(page, "안 맞는 건 처리")
+      await waitText(page, "불일치 건 처리")
       expect(new URL(page.url()).searchParams.get("step")).toBe("resolve")
       // 빈 칸으로 누르면 두 칸 오류 · 변화 0
       await press(page, "처리함", DIALOG)
@@ -254,7 +254,7 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
       await press(page, "되돌리기", DIALOG)
       await waitText(page, "처리를 되돌릴까요?")
       await press(page, "되돌리기", '[role="alertdialog"]')
-      await waitText(page, "되돌렸습니다 — 다시 「안 맞음」에 있습니다")
+      await waitText(page, "되돌렸습니다 — 다시 「불일치」에 있습니다")
       expect((await caseOf(PA(1))).resolved_at).toBeNull()
       // 알림 글은 바로 · 새로 읽은 건(단추 「처리」)은 서버 응답 뒤
       await page.waitForFunction(
@@ -340,9 +340,9 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
     await page.goto(`${srv.base}/recon?case=${short.id}&step=resolve`, {
       waitUntil: "networkidle0",
     })
-    await waitText(page, "정산서 줄 견줌")
+    await waitText(page, "정산서 줄 비교")
     await waitText(page, "관리자만 할 수 있습니다")
-    expect(await hasText(page, "안 맞는 건 처리")).toBe(false)
+    expect(await hasText(page, "불일치 건 처리")).toBe(false)
     expect(
       (await drawerButtons(page)).filter((b) =>
         ["처리", "이어 붙이기", "되돌리기", "떼기"].includes(b),

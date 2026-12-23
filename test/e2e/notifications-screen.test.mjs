@@ -346,13 +346,13 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
         () => document.querySelectorAll("[data-note]").length === 23,
       )
       // 모두 읽음 → 내 것 23 · 메뉴 「알림」 · 단추 꺼짐 · 조회자는 0 그대로
-      await press(page, "모두 읽음으로 표시")
-      await waitText(page, "모두 읽음으로 표시했습니다")
+      await press(page, "모두 읽음 처리")
+      await waitText(page, "모두 읽음 처리했습니다")
       await waitText(page, "안 읽은 알림 0개")
       expect(await reads("demo-a")).toBe(23)
       expect(await reads("demo-a-viewer")).toBe(0)
       expect(await navNote(page)).toBe("알림")
-      expect(await buttonState(page, "모두 읽음으로 표시")).toEqual([true])
+      expect(await buttonState(page, "모두 읽음 처리")).toEqual([true])
     },
   )
 
@@ -380,7 +380,7 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
 
       // 규칙 둘을 바꿔 저장 → 규칙 기록 둘(웹훅은 그대로라 기록 없음)
       await toggle(page, "어제 보고")
-      await fill(page, "앞 7일 평균보다 몇 % 넘게 바뀌면", "50")
+      await fill(page, "직전 7일 평균보다 몇 % 넘게 바뀌면", "50")
       await press(page, "저장")
       await waitText(page, "저장했습니다")
       expect(
@@ -469,8 +469,8 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
       await waitText(viewer, "조회자도 알림을 봅니다")
       expect(await textOf(viewer)).not.toContain("알림 설정")
       const before = await reads("demo-a-viewer")
-      await press(viewer, "모두 읽음으로 표시")
-      await waitText(viewer, "모두 읽음으로 표시했습니다")
+      await press(viewer, "모두 읽음 처리")
+      await waitText(viewer, "모두 읽음 처리했습니다")
       expect(await reads("demo-a-viewer")).toBeGreaterThan(before)
       expect(await navItem(viewer, "알림 · 보고")).toEqual({
         label: "알림 · 보고",

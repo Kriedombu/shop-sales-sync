@@ -138,7 +138,7 @@ try {
   // T-41 지표 넷(매출 · 광고비 · 광고 대비 매출 · 간이 손익)
   check("T-41 매출", n(main.tile("매출")?.[1]), Number(S))
   check("T-41 광고비", n(main.tile("광고비")?.[1]), Number(A))
-  check("T-41 광고 대비 매출", n(main.tile("광고 대비 매출")?.[1]), r2(S, A))
+  check("T-41 ROAS", n(main.tile("ROAS")?.[1]), r2(S, A))
   check("T-41 간이 손익", n(main.tile("간이 손익")?.[1]), Number(S - A))
   // T-49 비교 증감(바로 앞 같은 길이)
   const ch = main.tile("매출")?.find((x) => /[▲▼]/.test(x)) ?? ""
@@ -167,8 +167,8 @@ try {
   check("T-50 공헌이익", n(main.tile("공헌이익")?.[1]), Number(contribution))
   check("T-50 순이익", n(main.tile("순이익")?.[1]), Number(contribution - A))
   check(
-    "T-50 손익분기 광고 대비 매출",
-    n(main.tile("손익분기 광고 대비 매출")?.[1]),
+    "T-50 손익분기 ROAS",
+    n(main.tile("손익분기 ROAS")?.[1]),
     r2(S, contribution),
   )
 
@@ -217,7 +217,7 @@ try {
      WHERE s.kind = 'ad' AND ${shownSql} GROUP BY s.display_name ORDER BY sum(x.amt) DESC NULLS LAST`
   sqls.push(adSql)
   check(
-    "T-58 매체별 광고비 · 노출 · 클릭 · 매체 보고 광고 대비 매출",
+    "T-58 매체별 광고비 · 노출 · 클릭 · 매체 보고 ROAS",
     main.ads.map((x) => [
       x[0].replace(/\(.*\)$/, ""),
       n(x[1]),
@@ -317,11 +317,11 @@ try {
   // T-64 부가세 제외 — 금액마다 round(÷ 1.1) · 비율은 그대로
   const ex = await open({ from, to, compare: "none", vat: "excl" })
   check(
-    "T-64 부가세 제외 매출 · 광고비 · 광고 대비 매출",
+    "T-64 부가세 제외 매출 · 광고비 · ROAS",
     [
       n(ex.tile("매출")?.[1]),
       n(ex.tile("광고비")?.[1]),
-      n(ex.tile("광고 대비 매출")?.[1]),
+      n(ex.tile("ROAS")?.[1]),
     ],
     [Number(vat(S)), Number(vat(A)), r2(S, A)],
   )

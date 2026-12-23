@@ -1312,7 +1312,7 @@ export const CHECKS = [
           () => triggers(t.url, "resync"),
         )
         await one(
-          "알림 「모두 읽음으로 표시」",
+          "알림 「모두 읽음 처리」",
           how,
           "/notifications",
           async (p) => {

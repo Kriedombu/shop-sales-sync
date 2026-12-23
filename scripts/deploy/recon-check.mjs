@@ -80,7 +80,7 @@ export const RECON_CHECKS = [
         n: total > 0 ? 0 : 1,
         detail:
           total > 0
-            ? `건 ${total} — 맞음 ${r.matched} · 기다림 ${r.waiting} · 안 맞음(처리 전) ${r.open} · 처리함 ${r.resolved}`
+            ? `건 ${total} — 맞음 ${r.matched} · 기다림 ${r.waiting} · 불일치(처리 전) ${r.open} · 처리함 ${r.resolved}`
             : "대조 건 없음",
       }
     },

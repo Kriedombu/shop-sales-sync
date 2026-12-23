@@ -227,7 +227,7 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
           )
         ).click(),
       )
-      await seeText(a, "켰습니다. 30분 뒤 저절로 꺼집니다.")
+      await seeText(a, "켰습니다. 30분 뒤 자동으로 꺼집니다.")
 
       await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
       const beforeA = await triggers(URL_A)
@@ -298,7 +298,7 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
         waitUntil: "networkidle0",
       })
       await seeText(a, "곳의 서버가 응답하지 못했습니다")
-      await seeText(a, "저절로 다시 시도합니다")
+      await seeText(a, "자동으로 다시 시도합니다")
       // 마지막 시도: 끝내 실패 → 알림 한 건 · 웹훅 한 번
       await lastTry()
       await sticky()

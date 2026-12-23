@@ -199,7 +199,7 @@ export default function SalesPreview() {
           },
           {
             id: "roas",
-            label: "광고 대비 매출",
+            label: "ROAS",
             value: "24.15배",
             hint: "매출 ÷ 광고비",
           },
