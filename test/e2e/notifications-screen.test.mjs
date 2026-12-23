@@ -452,7 +452,7 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
       await page.goto(`${srv.base}/mock-inbox/a-${"x".repeat(22)}`, {
         waitUntil: "networkidle0",
       })
-      await waitText(page, "찾을 수 없습니다 — 주소의 수신함 키를 확인하세요")
+      await waitText(page, "찾을 수 없습니다 — 주소의 수신함 키를 확인하십시오")
     },
   )
 

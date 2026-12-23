@@ -17,6 +17,7 @@ import { enqueue } from "../lib/collect/queue.mjs"
 import { runContext, runTenant } from "../lib/collect/run.mjs"
 import { prepareLocal } from "./db/local.mjs"
 import { prepareData } from "./browser-check/prepare.mjs"
+import { fullShotPw } from "./lib/full-shot.mjs"
 import { startServer } from "../test/e2e/server.mjs"
 import { accountId, newDb, q, windowAgo } from "../test/collect-kit.mjs"
 import { STATE_MAP } from "../test/states-map.mjs"
@@ -88,7 +89,7 @@ async function askSpike(p) {
   await dialog(p)
   const ok = p.getByRole("button", { name: "승인", exact: true }).first()
   const ask = p
-    .getByRole("button", { name: "광고비가 급증한 캠페인이 있나요?" })
+    .getByRole("button", { name: "광고비가 급증한 캠페인이 있습니까?" })
     .first()
   await Promise.race([
     ok.waitFor({ timeout: 20000 }),
@@ -716,12 +717,13 @@ async function main() {
             await settle(p)
             if (v.act) await v.act(p, d)
             await settle(p)
-            await p.screenshot({
+            const shot = /** @type {const} */ ({
               path: join(OUT, file),
-              fullPage: !v.viewport,
               type: "jpeg",
               quality: 70,
             })
+            if (v.viewport) await p.screenshot(shot)
+            else await fullShotPw(p, shot)
             results.views.push({
               key: v.key,
               id: v.id,
@@ -772,9 +774,8 @@ async function main() {
               waitUntil: "domcontentloaded",
             })
             await settle(p)
-            await p.screenshot({
+            await fullShotPw(p, {
               path: join(OUT, file),
-              fullPage: true,
               type: "jpeg",
               quality: 70,
             })

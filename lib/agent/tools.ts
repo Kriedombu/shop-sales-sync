@@ -56,6 +56,7 @@ const addDays = (day: string, n: number) =>
     .slice(0, 10)
 
 /** 도구 정의(strict — 모델이 꼴에 맞는 입력만 냄 · 값의 뜻은 서버가 다시 본다) */
+// copy-check: 모델 지시문 — 도구 설명은 모델이 읽는 글이라 화면 글 규칙(합니다체)을 따르지 않음
 export const TOOL_DEFS = [
   {
     name: "read_metrics",
@@ -435,7 +436,7 @@ async function proposeTool(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
   try {
     current = await readBudget(ctx.db, ctx.http, spike.accountId, campaign)
   } catch {
-    return fail("매체 예산을 읽지 못했습니다 — 잠시 뒤 다시 부르세요")
+    return fail("매체 예산을 읽지 못했습니다 — 잠시 뒤 다시 부르십시오")
   }
   if (current === null) return fail("매체에 그 캠페인이 없습니다")
   const range = proposalRange(current)
@@ -463,7 +464,7 @@ async function proposeTool(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
     // 같은 때 다른 실행이 먼저 만듦(부분 고유 인덱스 — E44)
     const other = await existing()
     if (other) return same(other)
-    return fail("제안을 만들지 못했습니다 — 다시 부르세요")
+    return fail("제안을 만들지 못했습니다 — 다시 부르십시오")
   }
   return {
     ok: true,

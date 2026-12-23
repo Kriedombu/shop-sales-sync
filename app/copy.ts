@@ -8,6 +8,19 @@ const iGa = (w: string) => {
 export const COPY = {
   appName: "매출 · 광고비 통합",
   demoBadge: "지원자 개인 데모",
+  /** 숫자 뒤 단위 · 파일 꼴 이름(화면 여러 곳이 같이 씀) */
+  unit: {
+    won: "원",
+    count: "건",
+    person: "명",
+    sec: "초",
+    min: "분",
+    hour: "시간",
+    man: "만",
+    eok: "억",
+    xlsx: "엑셀",
+  },
+  notFoundPage: { title: "페이지를 찾을 수 없습니다", home: "홈으로" },
   login: {
     title: "로그인",
     description: "체험 계정으로 들어갑니다.",
@@ -37,7 +50,7 @@ export const COPY = {
     entering: "들어가는 중",
     /** 상태 명세 SC-1 오류 — 계정 거절 · 서버 실패 뒤 로그인 화면으로 돌아와서 */
     failed: "로그인하지 못했습니다",
-    failedHelp: "다시 시도하세요.",
+    failedHelp: "다시 시도하십시오.",
   },
   home: {
     logout: "로그아웃",
@@ -112,7 +125,7 @@ export const COPY = {
       saved: "저장했습니다",
       savedHelp: "다음 수집이 끝날 때부터 이 기준으로 알립니다.",
       saveError: "저장하지 못했습니다",
-      saveErrorHelp: "잠시 뒤 다시 시도하세요. 넣은 값은 그대로 있습니다.",
+      saveErrorHelp: "잠시 뒤 다시 시도하십시오. 넣은 값은 그대로 있습니다.",
       bad: (n: number) => `고칠 칸 ${n}개`,
       forbidden: {
         title: "관리자만 볼 수 있습니다",
@@ -131,14 +144,14 @@ export const COPY = {
         url: "웹훅 주소",
         urlHelp: "이 데모의 모의 수신함 주소만 받습니다",
         urlBad:
-          "이 데모의 모의 수신함 주소만 넣을 수 있습니다 — 「모의 수신함 만들기」로 만드세요",
-        urlRequired: "웹훅을 켜려면 주소를 넣으세요",
+          "이 데모의 모의 수신함 주소만 넣을 수 있습니다 — 「모의 수신함 만들기」로 만드십시오",
+        urlRequired: "웹훅을 켜려면 주소를 넣으십시오",
         make: "모의 수신함 만들기",
         making: "만드는 중",
         made: "모의 수신함을 만들고 웹훅을 켰습니다",
         madeHelp: "다음 알림부터 이 주소로 보냅니다.",
         makeError: "모의 수신함을 만들지 못했습니다",
-        makeErrorHelp: "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 누르세요.",
+        makeErrorHelp: "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 누르십시오.",
         copy: "주소 복사",
         open: "수신함 열기",
         pending: (n: number) =>
@@ -179,7 +192,7 @@ export const COPY = {
         } as Record<string, string>,
         pct: "직전 7일 평균보다 몇 % 넘게 바뀌면",
         pctRange: (min: number, max: number) =>
-          `${min}%에서 ${max}% 사이로 정하세요`,
+          `${min}%에서 ${max}% 사이로 정하십시오`,
         now: "지금 기준",
         nowValue: (metric: string, pct: number, on: boolean) =>
           on
@@ -193,11 +206,11 @@ export const COPY = {
       list: "받은 웹훅",
       empty: "받은 웹훅이 없습니다",
       emptyHelp: "알림 설정에서 웹훅을 켜면 수집이 끝날 때 여기에 쌓입니다.",
-      notFound: "찾을 수 없습니다 — 주소의 수신함 키를 확인하세요",
+      notFound: "찾을 수 없습니다 — 주소의 수신함 키를 확인하십시오",
       error: "수신함을 불러오지 못했습니다",
-      errorHelp: "새로 고침을 누르세요.",
+      errorHelp: "새로 고침을 누르십시오.",
       detail: "고른 웹훅",
-      pick: "왼쪽에서 웹훅을 고르세요",
+      pick: "왼쪽에서 웹훅을 고르십시오",
       itemNotFound: "이 웹훅을 찾을 수 없습니다",
       back: "받은 목록으로",
       receivedAt: "받은 시각",
@@ -223,7 +236,7 @@ export const COPY = {
       noData: "받은 데이터 없음",
       empty: "아직 받은 데이터가 없습니다",
       emptyHelp:
-        "수집 로그에서 지금 수집을 누르세요. 끝나면 이 화면에 숫자가 나옵니다.",
+        "수집 로그에서 지금 수집을 누르십시오. 끝나면 이 화면에 숫자가 나옵니다.",
       toCollect: "수집 로그로",
       queryReset:
         "주소의 조건을 읽지 못해 기본(어제 · 브랜드 전체)으로 보입니다",
@@ -235,11 +248,11 @@ export const COPY = {
         value: "모르는 거르기 값이 있습니다.",
       },
       error: "데이터를 불러오지 못했습니다",
-      errorHelp: "잠시 뒤 다시 시도하세요. 다른 칸은 그대로 볼 수 있습니다.",
+      errorHelp: "잠시 뒤 다시 시도하십시오. 다른 칸은 그대로 볼 수 있습니다.",
       viewer: {
         title: "관리자만 할 수 있습니다",
         description:
-          "조회자로 보고 있습니다. 수집 · 연결 · 비용 · 목표를 바꾸는 것은 관리자에게 부탁하세요. 보기 · 거르기 · 내보내기 · 내 지표 칸 고르기는 할 수 있습니다.",
+          "조회자로 보고 있습니다. 수집 · 연결 · 비용 · 목표를 바꾸는 것은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기 · 내 지표 칸 고르기는 할 수 있습니다.",
       },
       warn: {
         title: (failed: number, checks: number, stale: boolean) =>
@@ -258,7 +271,7 @@ export const COPY = {
         /** 곳 표를 읽지 못해 어느 곳인지 모를 때(오류 상태) */
         failedSome:
           "수집이 멈춘 곳이 있습니다. 그 뒤 숫자가 빠져 있을 수 있습니다.",
-        checks: "확인할 것이 남았습니다. 수집 로그에서 보세요.",
+        checks: "확인할 것이 남았습니다. 수집 로그에서 보십시오.",
         stale:
           "마지막 성공이 24시간보다 오래되었습니다. 그 뒤 숫자는 아직 없습니다.",
       },
@@ -353,7 +366,7 @@ export const COPY = {
         down: (name: string) => `${name} 아래로`,
         save: "저장",
         cancel: "취소",
-        needOne: "칸을 하나 이상 고르세요.",
+        needOne: "칸을 하나 이상 고르십시오.",
         saved: "지표 칸을 저장했습니다.",
       },
       ask: {
@@ -374,9 +387,9 @@ export const COPY = {
         },
         item: (table: string, format: string) => `${table} ${format}`,
         failed: "내보내지 못했습니다",
-        failedHelp: "기간(31일까지)과 파일 꼴을 확인하고 다시 시도하세요.",
+        failedHelp: "기간(31일까지)과 파일 꼴을 확인하고 다시 시도하십시오.",
         pngFailed: "그림을 만들지 못했습니다",
-        pngFailedHelp: "잠시 뒤 다시 시도하거나 PDF로 내보내세요.",
+        pngFailedHelp: "잠시 뒤 다시 시도하거나 PDF로 내보내십시오.",
       },
       chart: {
         title: "매출 추이",
@@ -537,7 +550,7 @@ export const COPY = {
         title: (n: number, where: string) => `끝내 실패 ${n}건 — ${where}`,
         auth: "연결 정보가 거절되어 재시도하지 않고 멈췄습니다. 연결 관리에서 다시 연결하면 멈춘 곳부터 이어 받습니다.",
         other:
-          "재시도를 다 쓰고 멈췄습니다. 작업 상세에서 까닭을 보고 다시 돌리세요. 확인함을 누르면 이 띠에서 빠집니다.",
+          "재시도를 다 쓰고 멈췄습니다. 작업 상세에서 까닭을 보고 다시 돌리십시오. 확인함을 누르면 이 띠에서 빠집니다.",
       },
       paused: {
         title: (n: number) =>
@@ -667,8 +680,8 @@ export const COPY = {
           `고른 ${n}곳의 ${days}일을 다시 받습니다. 받은 데이터는 같은 주문을 고쳐 쓰고 두 번 넣지 않습니다.`,
         tooLong: "한 번에 31일까지 다시 받을 수 있습니다",
         tooLongHelp: (days: number) =>
-          `고른 기간이 ${days}일입니다. 끝일을 당기거나 두 번에 나눠 넣으세요.`,
-        badRange: "기간을 확인하세요",
+          `고른 기간이 ${days}일입니다. 끝일을 당기거나 두 번에 나눠 넣으십시오.`,
+        badRange: "기간을 확인하십시오",
         badRangeHelp:
           "시작일은 끝일보다 앞이어야 하고, 끝일은 오늘까지 고를 수 있습니다.",
         done: "기간 다시 수집을 시작했습니다",
@@ -676,7 +689,7 @@ export const COPY = {
           `${from} - ${to} · 작업 ${jobs}개를 넣었습니다.`,
       },
       resync: {
-        title: "처음부터 다시 받을까요?",
+        title: "처음부터 다시 받으시겠습니까?",
         action: "다시 받기",
         pending: "넣는 중",
         sources: "곳",
@@ -688,13 +701,13 @@ export const COPY = {
         ],
         running: "이미 받는 중입니다",
         runningHelp:
-          "고른 곳은 지금 처음부터 다시 받는 중입니다. 끝난 뒤 다시 누르세요.",
+          "고른 곳은 지금 처음부터 다시 받는 중입니다. 끝난 뒤 다시 누르십시오.",
         done: "처음부터 다시 받기를 시작했습니다",
         doneHelp: (jobs: number) =>
           `작업 ${jobs}개를 넣었습니다. 받는 동안 숫자가 잠시 모자랄 수 있습니다.`,
       },
       cancel: {
-        title: "이 실행을 취소할까요?",
+        title: "이 실행을 취소하시겠습니까?",
         action: "실행 취소",
         pending: "취소하는 중",
         keep: "계속 진행",
@@ -724,16 +737,16 @@ export const COPY = {
         perJob: "작업마다 한 줄(끄면 실행 요약만)",
         filters: "지금 고른 거르기(계기 · 상태 · ID)를 그대로 씁니다.",
         tooLong: "한 번에 92일까지 내려받을 수 있습니다",
-        tooLongHelp: "기간을 줄이세요.",
+        tooLongHelp: "기간을 줄이십시오.",
         done: "수집 로그를 내려받았습니다",
         failed: "내보내지 못했습니다",
         failedHelp:
-          "기간과 꼴을 확인하고 다시 시도하세요. 로그인이 끝났으면 다시 로그인하세요.",
+          "기간과 꼴을 확인하고 다시 시도하십시오. 로그인이 끝났으면 다시 로그인하십시오.",
       },
       dialogError: {
         title: "보내지 못했습니다",
         detail:
-          "서버에 닿지 못했습니다. 잠시 뒤 다시 시도하세요. 넣은 값은 그대로 있습니다.",
+          "서버에 닿지 못했습니다. 잠시 뒤 다시 시도하십시오. 넣은 값은 그대로 있습니다.",
       },
       cancelText: "취소",
       checks: {
@@ -746,13 +759,14 @@ export const COPY = {
         emptyHelp:
           "판이 같은데 금액이 다른 줄이나 빠졌을 수 있는 기간이 생기면 여기에 보입니다.",
         error: "확인 필요 목록을 불러오지 못했습니다",
-        errorHelp: "잠시 뒤 다시 시도하세요. 다른 칸은 그대로 볼 수 있습니다.",
+        errorHelp:
+          "잠시 뒤 다시 시도하십시오. 다른 칸은 그대로 볼 수 있습니다.",
         none: "—",
         unchecked: (n: number) => `확인 전 ${n}줄`,
         /** 줄의 「무엇」 글(F10 · F11 · F12) — range는 「시작 - 끝 」(없으면 빈 글) · counts는 「(처음 N건 → 끝 N건)」(없으면 빈 글) */
         what: {
           gap: (range: string, counts: string) =>
-            `${range}기간에 빠진 건이 있을 수 있습니다${counts}. 기간 다시 수집을 누르세요.`,
+            `${range}기간에 빠진 건이 있을 수 있습니다${counts}. 기간 다시 수집을 누르십시오.`,
           counts: (first: string, last: string) =>
             `(처음 ${first}건 → 끝 ${last}건)`,
           sameRevision: (v: string) =>
@@ -764,7 +778,7 @@ export const COPY = {
         ack: "확인함",
         ackLabel: (where: string) => `${where} 줄 확인함`,
         acked: (by: string, at: string) => `${by} · ${at}`,
-        ackFailed: "확인을 남기지 못했습니다. 잠시 뒤 다시 누르세요.",
+        ackFailed: "확인을 남기지 못했습니다. 잠시 뒤 다시 누르십시오.",
         cols: {
           ack: "확인",
           where: "곳",
@@ -777,10 +791,10 @@ export const COPY = {
       },
     },
     settings: {
-      errorHelp: "잠시 뒤 다시 시도하세요. 다른 칸은 그대로 볼 수 있습니다.",
+      errorHelp: "잠시 뒤 다시 시도하십시오. 다른 칸은 그대로 볼 수 있습니다.",
       viewerTitle: "관리자만 할 수 있습니다",
       viewerDescription: (what: string) =>
-        `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하세요. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
+        `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
       none: "—",
     },
     costs: {
@@ -838,7 +852,7 @@ export const COPY = {
       noMatch: "찾는 이름이 없습니다",
       empty: "아직 넣은 비용이 없습니다",
       emptyHelp: (target: string) =>
-        `${target}마다 값과 적용 시작일을 넣고 저장하세요. 엑셀 · CSV 파일로 한꺼번에 넣을 수도 있습니다.`,
+        `${target}마다 값과 적용 시작일을 넣고 저장하십시오. 엑셀 · CSV 파일로 한꺼번에 넣을 수도 있습니다.`,
       error: (tab: string) => `${tab}를 불러오지 못했습니다`,
       file: {
         button: "엑셀 · CSV로 넣기",
@@ -854,7 +868,7 @@ export const COPY = {
         sheet: {
           type: "CSV(.csv)나 엑셀(.xlsx) 파일만 넣을 수 있습니다.",
           size: "파일이 너무 큽니다(900KB까지).",
-          read: "파일을 읽지 못했습니다. CSV는 UTF-8로 저장하세요.",
+          read: "파일을 읽지 못했습니다. CSV는 UTF-8로 저장하십시오.",
           header:
             "첫 줄에 「대상」 · 「값」 · 「적용 시작일」 머리가 있어야 합니다.",
           empty: "넣을 줄이 없습니다.",
@@ -865,16 +879,16 @@ export const COPY = {
       },
       why: {
         target: {
-          unknown: "대상을 찾을 수 없습니다(이름이나 코드를 확인하세요)",
+          unknown: "대상을 찾을 수 없습니다(이름이나 코드를 확인하십시오)",
           duplicate: "앞 줄에 같은 대상 · 적용 시작일이 있습니다",
-          required: "대상을 넣으세요",
+          required: "대상을 넣으십시오",
         },
         value: {
-          rate: "0 이상 100 미만으로 넣으세요(소수 넷째 자리까지).",
-          won: "0부터 1,000,000원까지 정수로 넣으세요.",
-          format: "숫자로 넣으세요.",
+          rate: "0 이상 100 미만으로 넣으십시오(소수 넷째 자리까지).",
+          won: "0부터 1,000,000원까지 정수로 넣으십시오.",
+          format: "숫자로 넣으십시오.",
         },
-        effectiveFrom: "YYYY-MM-DD 꼴의 있는 날짜로 넣으세요.",
+        effectiveFrom: "YYYY-MM-DD 꼴의 있는 날짜로 넣으십시오.",
       },
       history: {
         title: "바뀐 내역",
@@ -893,7 +907,7 @@ export const COPY = {
       save: "저장",
       revert: "되돌리기",
       saveFailed: "저장하지 못했습니다",
-      saveFailedHelp: "빨간 칸을 고친 뒤 다시 저장하세요.",
+      saveFailedHelp: "빨간 칸을 고친 뒤 다시 저장하십시오.",
       saved: (from: string) => `저장했습니다. ${from}부터 적용합니다.`,
       savedMany: (n: number, from: string) =>
         `저장했습니다. ${n}줄 · ${from}부터 적용합니다.`,
@@ -930,8 +944,8 @@ export const COPY = {
         saved: (month: string) => `저장했습니다. ${month}부터 적용합니다.`,
         failed: "저장하지 못했습니다",
         why: {
-          won: "0보다 큰 정수로 넣으세요.",
-          roas: "0보다 크고 1,000 이하 · 소수 둘째 자리까지 넣으세요.",
+          won: "0보다 큰 정수로 넣으십시오.",
+          roas: "0보다 크고 1,000 이하 · 소수 둘째 자리까지 넣으십시오.",
         },
         progressForm: (month: string) => `${month} 매출 진도`,
         progressFuture: "아직 시작 전 — 달이 시작되면 실적을 견줍니다",
@@ -966,7 +980,7 @@ export const COPY = {
       toViewer: "조회자로 바꾸기",
       toAdmin: "관리자로 바꾸기",
       remove: "멤버에서 빼기",
-      removeTitle: (name: string) => `${name}을(를) 멤버에서 뺄까요?`,
+      removeTitle: (name: string) => `${name}을(를) 멤버에서 빼시겠습니까?`,
       removeNotes: [
         "그 멤버의 세션이 모두 끝나 바로 로그아웃됩니다.",
         "다시 들어오려면 새 초대 링크가 필요합니다.",
@@ -979,11 +993,11 @@ export const COPY = {
         `바꿨습니다 — ${name}을(를) 멤버에서 뺐습니다.`,
       failed: "바꾸지 못했습니다",
       lastAdminHelp: (name: string) =>
-        `${name}은(는) 마지막 관리자입니다. 다른 멤버를 관리자로 바꾼 뒤 다시 하세요.`,
+        `${name}은(는) 마지막 관리자입니다. 다른 멤버를 관리자로 바꾼 뒤 다시 하십시오.`,
       pending: {
         title: "대기 중 초대",
         description:
-          "아직 쓰지 않은 링크입니다. 링크는 만든 때만 보이므로, 잃었으면 새 링크를 만드세요(앞 링크는 못 쓰게 됨).",
+          "아직 쓰지 않은 링크입니다. 링크는 만든 때만 보이므로, 잃었으면 새 링크를 만드십시오(앞 링크는 못 쓰게 됨).",
         empty: "대기 중인 초대가 없습니다",
         cols: {
           name: "이름",
@@ -995,7 +1009,7 @@ export const COPY = {
         until: (when: string) => `${when}까지`,
         renew: "새 링크 만들기",
         revoke: "초대 거두기",
-        revokeTitle: (name: string) => `${name} 초대를 거둘까요?`,
+        revokeTitle: (name: string) => `${name} 초대를 거두시겠습니까?`,
         revokeNotes: ["그 링크로는 더 들어올 수 없습니다."],
         revokeAction: "거두기",
         revoked: (name: string) => `${name} 초대를 거뒀습니다.`,
@@ -1007,7 +1021,7 @@ export const COPY = {
         cancel: "취소",
         name: "이름",
         nameHelp: "멤버 목록에 보일 이름 · 40자까지",
-        nameRequired: "이름을 넣으세요.",
+        nameRequired: "이름을 넣으십시오.",
         nameTooLong: "40자까지 넣을 수 있습니다.",
         role: "역할",
         failed: "링크를 만들지 못했습니다",
@@ -1016,7 +1030,7 @@ export const COPY = {
         made: (name: string, role: string) =>
           `초대 링크를 만들었습니다 — ${name}(${role})`,
         renewed: (name: string) => `새 초대 링크를 만들었습니다 — ${name}`,
-        help: "이 링크는 지금만 보입니다. 7일 안에 한 번 쓸 수 있습니다. 데모는 메일을 보내지 않으니 복사해 전하세요.",
+        help: "이 링크는 지금만 보입니다. 7일 안에 한 번 쓸 수 있습니다. 데모는 메일을 보내지 않으니 복사해 전하십시오.",
         copy: "링크 복사",
         copyLabel: "초대 링크 복사",
       },
@@ -1069,7 +1083,7 @@ export const COPY = {
       viewerWhat: "다시 돌리기 · 실행 취소 · 확인함",
       notFound: "작업을 찾을 수 없습니다",
       notFoundHelp:
-        "지워졌거나 이 고객사의 작업이 아닙니다. 수집 로그에서 다시 고르세요.",
+        "지워졌거나 이 고객사의 작업이 아닙니다. 수집 로그에서 다시 고르십시오.",
       error: "작업 상세를 불러오지 못했습니다",
       loading: "작업 상세를 불러오는 중",
       failedAction: "보내지 못했습니다",
@@ -1129,7 +1143,7 @@ export const COPY = {
         },
         auth_expired: {
           title: "인증 토큰이 만료되었습니다",
-          help: "새 토큰을 받아 다시 시도합니다. 계속 실패하면 연결 관리에서 다시 연결하세요.",
+          help: "새 토큰을 받아 다시 시도합니다. 계속 실패하면 연결 관리에서 다시 연결하십시오.",
           wait: "새 토큰을 받아 자동으로 다시 시도합니다. 따로 할 일은 없습니다.",
           link: "연결 관리로",
         },
@@ -1140,11 +1154,11 @@ export const COPY = {
         },
         timeout: {
           title: "곳의 응답이 늦었습니다",
-          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 곳의 상태를 확인한 뒤 다시 돌리기를 누르세요.",
+          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 곳의 상태를 확인한 뒤 다시 돌리기를 누르십시오.",
         },
         network: {
           title: "곳에 연결하지 못했습니다",
-          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 연결 관리에서 연결 확인을 누른 뒤 다시 돌리기를 누르세요.",
+          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 연결 관리에서 연결 확인을 누른 뒤 다시 돌리기를 누르십시오.",
           link: "연결 관리로",
         },
         budget_exhausted: {
@@ -1154,23 +1168,23 @@ export const COPY = {
         },
         db_unavailable: {
           title: "DB에 닿지 못했습니다",
-          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 저장소가 돌아오면 다시 돌리기를 누르세요.",
+          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 저장소가 돌아오면 다시 돌리기를 누르십시오.",
         },
         internal_error: {
           title: "처리 중 예상하지 못한 오류가 났습니다",
-          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 요청 ID를 복사해 운영 담당에게 알리세요.",
+          help: "받은 줄은 넣지 않았고 재개 지점도 그대로입니다. 요청 ID를 복사해 운영 담당에게 알리십시오.",
         },
         http_5xx: {
           title: "곳의 서버가 응답하지 못했습니다",
-          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 다시 돌리기를 누르세요.",
+          help: "멈춘 페이지부터 다시 받습니다. 끝내 실패했으면 다시 돌리기를 누르십시오.",
         },
         invalid_response: {
           title: "응답 꼴이 달라 받지 못했습니다",
-          help: "받은 줄은 넣지 않았습니다. 곳이 고쳐진 뒤 다시 돌리기를 누르세요.",
+          help: "받은 줄은 넣지 않았습니다. 곳이 고쳐진 뒤 다시 돌리기를 누르십시오.",
         },
         cursor_expired: {
           title: "재개 지점이 끝났습니다",
-          help: "처음부터 한 번 다시 받았는데도 끝났습니다. 수집 로그에서 처음부터 다시 받기를 누르세요.",
+          help: "처음부터 한 번 다시 받았는데도 끝났습니다. 수집 로그에서 처음부터 다시 받기를 누르십시오.",
         },
         duplicate_page: {
           title: "같은 페이지가 두 번 왔습니다",
@@ -1178,11 +1192,11 @@ export const COPY = {
         },
         lease_expired: {
           title: "처리 시간이 끝났습니다",
-          help: "다른 실행이 이어 받습니다. 끝내 실패했으면 다시 돌리기를 누르세요.",
+          help: "다른 실행이 이어 받습니다. 끝내 실패했으면 다시 돌리기를 누르십시오.",
         },
         other: {
           title: "작업이 멈췄습니다",
-          help: "사건 줄에서 까닭을 보고 다시 돌리기를 누르세요.",
+          help: "사건 줄에서 까닭을 보고 다시 돌리기를 누르십시오.",
         },
       } as Record<
         string,
@@ -1297,10 +1311,10 @@ export const COPY = {
       unsupported: "이 곳에는 없는 사고입니다.",
       error: "스위치 상태를 불러오지 못했습니다.",
       errorHelp:
-        "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 시도하세요 — 수집 데이터는 그대로입니다.",
+        "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 시도하십시오 — 수집 데이터는 그대로입니다.",
       setError: "스위치를 바꾸지 못했습니다 — 모의 서버에 닿지 못했습니다.",
       confirm: {
-        title: "켜진 사고 스위치를 모두 끌까요?",
+        title: "켜진 사고 스위치를 모두 끄시겠습니까?",
         body: (n: number) =>
           `켜진 스위치 ${n}개를 바로 끕니다. 진행 중인 수집은 다음 요청부터 정상 응답을 받습니다.`,
         action: "모두 끄기",
@@ -1310,7 +1324,7 @@ export const COPY = {
       viewer: {
         title: "관리자만 볼 수 있습니다",
         description:
-          "사고 스위치는 모의 서버에 일부러 장애를 일으키는 시험 도구입니다. 관리자에게 부탁하세요.",
+          "사고 스위치는 모의 서버에 일부러 장애를 일으키는 시험 도구입니다. 관리자에게 부탁하십시오.",
       },
       loading: "사고 스위치를 불러오는 중",
       band: {
@@ -1331,9 +1345,9 @@ export const COPY = {
       me: "나",
       ai: "AI",
       turnLimit:
-        "한 대화는 20번까지 물을 수 있습니다. 「새 대화」를 눌러 이어 물으세요",
+        "한 대화는 20번까지 물을 수 있습니다. 「새 대화」를 눌러 이어 물으십시오",
       readFailed: "답을 읽지 못했습니다 — 잠시 뒤 다시 읽습니다",
-      sendFailed: "보내지 못했습니다. 다시 보내세요.",
+      sendFailed: "보내지 못했습니다. 다시 보내십시오.",
       mode: {
         mock: "모의 응답 — 실제 AI를 부르지 않습니다",
         live: "실제 AI — 답마다 비용이 듭니다",
@@ -1342,16 +1356,16 @@ export const COPY = {
       },
       input: {
         label: "질문",
-        placeholder: "매출 · 광고비에 대해 물어보세요",
+        placeholder: "매출 · 광고비에 대해 물어보십시오",
         send: "보내기",
-        privacy: "데모입니다 — 개인 정보를 넣지 마세요",
+        privacy: "데모입니다 — 개인 정보를 넣지 마십시오",
         tooLong: "질문은 500자까지입니다.",
-        tooMany: "1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으세요.",
+        tooMany: "1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으십시오.",
       },
       suggestions: [
         "어제 매출은?",
         "지난 7일 광고비는?",
-        "광고비가 급증한 캠페인이 있나요?",
+        "광고비가 급증한 캠페인이 있습니까?",
       ],
       step: {
         model: "생각하는 중",
@@ -1386,7 +1400,7 @@ export const COPY = {
       noSpike:
         "기준(앞 7일 평균의 2.5배 · 1만 원 이상)을 넘은 캠페인이 없습니다",
       mockUnknown:
-        "모의 응답이라 이 질문에는 답하지 못합니다. 이런 질문을 해 보세요:",
+        "모의 응답이라 이 질문에는 답하지 못합니다. 이런 질문을 해 보십시오:",
       failed: {
         title: "AI를 부르지 못했습니다",
         unfinished: "답을 끝내지 못했습니다",
@@ -1423,10 +1437,10 @@ export const COPY = {
         requestId: (id: string) => `요청 ID ${id}`,
         alreadyNote: "다른 관리자가 먼저 처리했거나 24시간이 지났습니다.",
         mediaErrorNote:
-          "매체 예산은 그대로입니다. 잠시 뒤 다시 물어 새 제안을 받으세요.",
+          "매체 예산은 그대로입니다. 잠시 뒤 다시 물어 새 제안을 받으십시오.",
         changedNote: (now: string) =>
-          `매체 예산이 지금 ${now}입니다. 다시 물어 새 제안을 받으세요.`,
-        changedNoteUnknown: "다시 물어 새 제안을 받으세요.",
+          `매체 예산이 지금 ${now}입니다. 다시 물어 새 제안을 받으십시오.`,
+        changedNoteUnknown: "다시 물어 새 제안을 받으십시오.",
         expiredNote: "24시간 안에 결정하지 않아 만료되었습니다.",
         basis: (spend: string, avg: string, ratio: string) =>
           `어제 광고비 ${spend} · 앞 7일 평균 ${avg} · ${ratio}배`,
@@ -1450,7 +1464,7 @@ export const COPY = {
         already: "이미 처리된 제안입니다",
       },
       confirm: {
-        title: "예산을 바꿀까요?",
+        title: "예산을 바꾸시겠습니까?",
         warn: "매체 예산이 바로 바뀝니다. 앞으로의 광고비에만 걸리고 지난 광고비는 바뀌지 않습니다",
         action: "승인하고 실행",
         pending: "실행하는 중",
@@ -1458,7 +1472,7 @@ export const COPY = {
         close: "닫기",
         next: "바꿀 일 예산",
         busy: "매체에 예산 바꾸기를 요청했습니다",
-        undo: "되돌리려면 매체에서 예산을 다시 바꾸세요.",
+        undo: "되돌리려면 매체에서 예산을 다시 바꾸십시오.",
         keep: "매체 예산은 그대로입니다.",
         reread: "창을 닫으면 카드 상태를 새로 읽습니다.",
       },
@@ -1609,7 +1623,7 @@ export const COPY = {
       loading: "입금 대조를 불러오는 중",
       readFailed: "대조 건을 불러오지 못했습니다",
       csv: "CSV 내려받기",
-      csvFailed: "내려받지 못했습니다 — 잠시 뒤 다시 시도하세요",
+      csvFailed: "내려받지 못했습니다 — 잠시 뒤 다시 시도하십시오",
       viewerNotice: {
         title: "조회자로 보고 있습니다",
         description:
@@ -1622,7 +1636,7 @@ export const COPY = {
         many: (n: number) => `정산서 ${n}곳을 받지 못했습니다`,
         item: (name: string, days: number) => `${name} — ${days}일째`,
         description: (malls: string) =>
-          `${malls} 건이 「기다림」에 남아 있을 수 있습니다. 연결 상세에서 다시 받으세요.`,
+          `${malls} 건이 「기다림」에 남아 있을 수 있습니다. 연결 상세에서 다시 받으십시오.`,
       },
       rangeRejected: {
         title: "기간은 90일까지 고를 수 있습니다",
@@ -1637,7 +1651,7 @@ export const COPY = {
       },
       tableEmpty: {
         title: "이 조건에 맞는 건이 없습니다",
-        description: "기간 · 거르기를 바꾸거나 다른 탭을 보세요.",
+        description: "기간 · 거르기를 바꾸거나 다른 탭을 보십시오.",
       },
       summary: {
         label: "이 기간 요약",
@@ -1723,7 +1737,7 @@ export const COPY = {
         server: "서버",
       },
       notFound: "찾을 수 없습니다",
-      notFoundHelp: "이 대조 건이 없거나 볼 수 없습니다. 주소를 확인하세요.",
+      notFoundHelp: "이 대조 건이 없거나 볼 수 없습니다. 주소를 확인하십시오.",
       already: "이미 처리했습니다",
       conflict: {
         not_open: "불일치 건만 처리할 수 있습니다 — 그사이 맞음이 됐습니다",
@@ -1786,21 +1800,21 @@ export const COPY = {
         title: "불일치 건 처리",
         target: "대상 지급액",
         reason: "까닭",
-        reasonRequired: "까닭을 고르세요",
+        reasonRequired: "까닭을 고르십시오",
         note: "메모",
-        noteRequired: "메모를 1 – 200자로 적으세요",
+        noteRequired: "메모를 1 – 200자로 적으십시오",
         cancel: "취소",
         submit: "처리함",
         pending: "처리하는 중",
         failed: "처리하지 못했습니다",
         failedHelp:
-          "잠시 뒤 다시 시도하세요. 고른 까닭 · 메모는 그대로 있습니다.",
+          "잠시 뒤 다시 시도하십시오. 고른 까닭 · 메모는 그대로 있습니다.",
         done: "처리했습니다",
         doneHelp:
           "이 건은 「처리함」 탭으로 옮겼습니다. 되돌리면 다시 「불일치」로 돌아갑니다.",
       },
       undo: {
-        title: "처리를 되돌릴까요?",
+        title: "처리를 되돌리시겠습니까?",
         action: "되돌리기",
         pending: "되돌리는 중",
         cancel: "취소",
@@ -1830,7 +1844,7 @@ export const COPY = {
         picked: (n: number) => `고른 합계(${n}건)`,
         left: "남는 차액",
         ok: "금액이 맞습니다",
-        pickFirst: "후보를 고르세요",
+        pickFirst: "후보를 고르십시오",
         leftover: (won: string) =>
           `남는 차액 ${won} — 이어 붙이면 「금액 다름」으로 남아 처리할 수 있습니다`,
         resolveInstead: "+ 차이 처리",
@@ -1855,9 +1869,9 @@ export const COPY = {
       withRange: (name: string, range: string) => `${name}(${range})`,
       rangeTooLong: "기간은 90일까지 고를 수 있습니다",
       rangeReset:
-        "고른 기간을 쓸 수 없어 최근 7일로 되돌렸습니다. 직접 고를 때는 시작이 끝보다 앞서고 오늘까지인 기간을 고르세요.",
+        "고른 기간을 쓸 수 없어 최근 7일로 되돌렸습니다. 직접 고를 때는 시작이 끝보다 앞서고 오늘까지인 기간을 고르십시오.",
       loadError: "지표를 불러오지 못했습니다",
-      loadErrorHelp: "잠시 뒤 다시 시도하세요. 고른 기간은 그대로입니다.",
+      loadErrorHelp: "잠시 뒤 다시 시도하십시오. 고른 기간은 그대로입니다.",
       unfinished: (n: number) =>
         `끝나지 않은 작업 ${n.toLocaleString("ko-KR")}개는 셈에 넣지 않았습니다`,
       unfinishedHelp: "끝나면 다음에 열 때 셈에 들어갑니다.",
@@ -1982,7 +1996,7 @@ export const COPY = {
         `${Number(day.slice(5, 7))}.${Number(day.slice(8, 10))}까지`,
       dash: "—",
       none: "조건에 맞는 연결이 없습니다",
-      noneHelp: "거르기를 바꾸거나 지우세요.",
+      noneHelp: "거르기를 바꾸거나 지우십시오.",
       clear: "거르기 지우기",
       empty: {
         title: "아직 연결이 없습니다",
@@ -1996,12 +2010,12 @@ export const COPY = {
       viewer: {
         title: "관리자만 할 수 있습니다",
         description: (what: string) =>
-          `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하세요. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
+          `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
       },
       viewerList: "연결 추가 · 파일 올리기 · 다시 연결",
       addFlow: {
         title: "연결 추가",
-        description: "어디서 가져올지 고르세요",
+        description: "어디서 가져올지 고르십시오",
         steps: {
           label: "연결 추가 단계",
           pick: "곳 고르기",
@@ -2014,7 +2028,7 @@ export const COPY = {
         group: "갈래",
         all: "전체",
         tiles: "곳",
-        none: "찾는 곳이 없습니다 — 이름을 바꿔 찾거나 「파일로 넣는 곳」을 고르세요",
+        none: "찾는 곳이 없습니다 — 이름을 바꿔 찾거나 「파일로 넣는 곳」을 고르십시오",
         connected: (note: string, n: number) =>
           n > 0 ? `${note} · 연결됨 ${n}` : note,
         notes: {
@@ -2036,11 +2050,11 @@ export const COPY = {
         loading: "곳 목록을 불러오는 중",
         back: "곳 다시 고르기",
         unknown: "모르는 곳입니다",
-        unknownHelp: "곳 고르기에서 다시 고르세요.",
+        unknownHelp: "곳 고르기에서 다시 고르십시오.",
         api: {
           title: (name: string) => `${name} 연결`,
           description:
-            "이 곳은 브랜드마다 이미 연결돼 있습니다 — 같은 곳을 두 번 연결하지 않습니다. 자격 증명이 바뀌었으면 다시 연결하세요.",
+            "이 곳은 브랜드마다 이미 연결돼 있습니다 — 같은 곳을 두 번 연결하지 않습니다. 자격 증명이 바뀌었으면 다시 연결하십시오.",
           list: "연결된 브랜드",
           connected: "연결됨",
           none: "이 곳에 연결된 브랜드가 없습니다",
@@ -2049,7 +2063,7 @@ export const COPY = {
         bank: {
           steps: ["곳 고르기", "은행", "인증", "계좌 · 기간"] as const,
           title: "은행 통장 연결",
-          description: "입금 대조에 쓸 통장의 은행을 고르세요",
+          description: "입금 대조에 쓸 통장의 은행을 고르십시오",
           search: "은행 찾기",
           searchPlaceholder: "은행 이름",
           tiles: "은행",
@@ -2065,16 +2079,16 @@ export const COPY = {
           ] as const,
           demo: "모의 계정 · 시드 값으로 채움",
           notDemo: "데모에서 쓸 수 없음",
-          none: "찾는 은행이 없나요? — 데모에서는 모의은행 K만 연결할 수 있습니다",
+          none: "찾는 은행이 없습니까? — 데모에서는 모의은행 K만 연결할 수 있습니다",
           unavailable: {
             title: "데모에서는 모의은행 K만 연결할 수 있습니다",
             description:
-              "다른 은행은 실제 은행 빠른조회가 필요합니다. 모의은행 K를 고르세요.",
+              "다른 은행은 실제 은행 빠른조회가 필요합니다. 모의은행 K를 고르십시오.",
           },
           noAccount: {
             title: "모의은행 K 계정이 없습니다",
             description:
-              "이 고객사에 은행 계정이 만들어지지 않았습니다. 시드를 다시 넣으세요.",
+              "이 고객사에 은행 계정이 만들어지지 않았습니다. 시드를 다시 넣으십시오.",
           },
           auth: {
             title: (bank: string) => `${bank} 빠른조회 로그인`,
@@ -2091,27 +2105,27 @@ export const COPY = {
             rejected: {
               title: "인증하지 못했습니다",
               detail:
-                "빠른조회 아이디나 비밀번호가 틀립니다. 은행 누리집에서 빠른조회 가입을 확인하세요.",
+                "빠른조회 아이디나 비밀번호가 틀립니다. 은행 누리집에서 빠른조회 가입을 확인하십시오.",
             },
             unreachable: {
               title: "은행에 닿지 못했습니다",
-              detail: "잠시 뒤 다시 시도하세요. 넣은 값은 그대로 있습니다.",
+              detail: "잠시 뒤 다시 시도하십시오. 넣은 값은 그대로 있습니다.",
             },
-            required: "빈 칸을 채우세요",
+            required: "빈 칸을 채우십시오",
           },
           accounts: {
             title: (bank: string) => `${bank} — 계좌 고르기`,
-            description: "대조할 통장과 거래 내역을 받을 시작일을 고르세요",
+            description: "대조할 통장과 거래 내역을 받을 시작일을 고르십시오",
             label: "계좌",
-            required: "계좌를 하나 이상 고르세요",
+            required: "계좌를 하나 이상 고르십시오",
             none: "이 인증으로 볼 수 있는 계좌가 없습니다",
             noneHelp:
-              "빠른조회에 계좌를 등록했는지 은행 누리집에서 확인하세요.",
+              "빠른조회에 계좌를 등록했는지 은행 누리집에서 확인하십시오.",
             from: "거래 내역 받을 시작일",
             fromHelp: (days: number) => `최대 ${days}일 전까지`,
             fromRange: (days: number) =>
               `시작일은 오늘부터 ${days}일 전까지 고를 수 있습니다`,
-            aside: "무엇을 받나요",
+            aside: "무엇을 받습니까",
             gets: "받는 것",
             getsValue:
               "고른 계좌의 입금 거래 — 날짜 · 금액 · 입금자 표기 · 적요",
@@ -2125,8 +2139,8 @@ export const COPY = {
             back: "뒤로",
             failed: "연결하지 못했습니다",
             failedHelp:
-              "잠시 뒤 다시 시도하세요. 고른 계좌 · 시작일은 그대로 있습니다.",
-            authLost: "인증이 풀렸습니다 — 은행을 다시 고르세요",
+              "잠시 뒤 다시 시도하십시오. 고른 계좌 · 시작일은 그대로 있습니다.",
+            authLost: "인증이 풀렸습니다 — 은행을 다시 고르십시오",
           },
         },
         file: {
@@ -2140,11 +2154,11 @@ export const COPY = {
           brand: "브랜드",
           submit: "만들기",
           pending: "만드는 중",
-          required: "이름을 넣으세요",
+          required: "이름을 넣으십시오",
           tooLong: "30자까지 넣을 수 있습니다",
-          brandUnknown: "브랜드를 고르세요",
+          brandUnknown: "브랜드를 고르십시오",
           exists:
-            "이 브랜드에는 이 종류의 파일 곳이 이미 있습니다 — 연결 목록에서 그 연결로 가세요",
+            "이 브랜드에는 이 종류의 파일 곳이 이미 있습니다 — 연결 목록에서 그 연결로 가십시오",
           error: "만들지 못했습니다",
         },
         added: "파일로 넣는 곳을 만들었습니다",
@@ -2163,7 +2177,7 @@ export const COPY = {
         sectionHelp: "저장하면 끝 4자만 보입니다",
         clientId: "클라이언트 ID",
         secret: "클라이언트 비밀",
-        required: "넣으세요",
+        required: "넣으십시오",
         tooLong: "200자까지 넣을 수 있습니다",
         test: "시험 연결",
         testing: "묻는 중",
@@ -2172,9 +2186,10 @@ export const COPY = {
           "저장하면 인증 거절로 멈춘 작업이 멈춘 곳부터 이어 받습니다.",
         testFirst: "저장하기 전에 시험 연결이 맞아야 합니다",
         auth: (source: string) =>
-          `인증 정보가 맞지 않습니다 — ${source}이(가) 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으세요`,
+          `인증 정보가 맞지 않습니다 — ${source}이(가) 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으십시오`,
         unreachable: "모의 서버에 닿지 못했습니다",
-        unreachableHelp: "잠시 뒤 다시 시험하세요. 넣은 값은 그대로 있습니다.",
+        unreachableHelp:
+          "잠시 뒤 다시 시험하십시오. 넣은 값은 그대로 있습니다.",
         save: "저장",
         saving: "저장하는 중",
         saveError: "저장하지 못했습니다",
@@ -2185,7 +2200,7 @@ export const COPY = {
             ? `인증 거절로 멈춘 작업 ${n}개를 멈춘 곳부터 다시 받습니다.`
             : "다음 수집부터 새 자격 증명을 씁니다.",
         help: {
-          title: "어디서 찾나요",
+          title: "어디서 찾습니까",
           clientId: "곳의 판매자 센터 → 앱 관리 → 앱 정보",
           secret:
             "같은 화면 「비밀 다시 만들기」 — 만들면 앞 비밀은 바로 못 씁니다",
@@ -2193,7 +2208,7 @@ export const COPY = {
         },
         rotate: "비밀 다시 만들기",
         rotating: "만드는 중",
-        rotateTitle: "비밀을 다시 만들까요?",
+        rotateTitle: "비밀을 다시 만드시겠습니까?",
         rotateBody: (source: string) =>
           `${source}의 모의 판매자 센터에서 새 비밀을 만듭니다.`,
         rotateNotes: [
@@ -2202,9 +2217,10 @@ export const COPY = {
         ],
         rotated: "새 비밀을 칸에 넣었습니다",
         rotatedHelp:
-          "이 화면을 떠나면 다시 볼 수 없습니다. 시험 연결이 맞으면 저장하세요.",
+          "이 화면을 떠나면 다시 볼 수 없습니다. 시험 연결이 맞으면 저장하십시오.",
         rotateError: "비밀을 만들지 못했습니다",
-        rotateErrorHelp: "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 누르세요.",
+        rotateErrorHelp:
+          "모의 서버에 닿지 못했습니다. 잠시 뒤 다시 누르십시오.",
         file: "파일로 넣는 곳은 다시 연결이 없습니다",
         fileHelp: "자격 증명 없이 파일을 올리거나 줄을 손으로 넣습니다.",
       },
@@ -2219,7 +2235,7 @@ export const COPY = {
         },
         file: "파일",
         fileHelp: (heads: string) =>
-          `끌어 놓거나 고르세요 · 견본 파일의 머리(${heads}) 그대로`,
+          `끌어 놓거나 고르십시오 · 견본 파일의 머리(${heads}) 그대로`,
         acceptLabel: "CSV · 엑셀(.xlsx)",
         sample: "견본 파일 내려받기(CSV)",
         sampleXlsx: "엑셀",
@@ -2249,35 +2265,35 @@ export const COPY = {
           `넣을 줄 ${n.toLocaleString("ko-KR")} · 틀린 줄 0`,
         readyHelp:
           "같은 날짜 · 같은 줄 키(줄 키가 없으면 같은 날짜 · 같은 내용)의 줄이 이미 있으면 다시 넣지 않습니다.",
-        bad: (n: number) => `틀린 줄 ${n}개 — 고친 뒤 다시 올리세요`,
+        bad: (n: number) => `틀린 줄 ${n}개 — 고친 뒤 다시 올리십시오`,
         badCols: { line: "파일 줄", field: "칸", reason: "까닭" },
         badNote: (total: number, bad: number) =>
           `전체 ${total.toLocaleString("ko-KR")}줄 · 틀린 줄 ${bad} — 틀린 줄이 하나라도 있으면 파일 전체를 넣지 않습니다`,
         sheet: {
           type: "CSV(.csv)나 엑셀(.xlsx) 파일만 올릴 수 있습니다.",
           size: "파일이 너무 큽니다(900KB까지).",
-          read: "파일을 읽지 못했습니다. CSV는 UTF-8로 저장하세요.",
+          read: "파일을 읽지 못했습니다. CSV는 UTF-8로 저장하십시오.",
           header: "첫 줄에 「날짜」 · 「금액」 머리가 있어야 합니다.",
           empty: "넣을 줄이 없습니다.",
           rows: "한 번에 2,000줄까지 올릴 수 있습니다.",
         } as Record<string, string>,
         sheetTitle: "이 파일은 넣을 수 없습니다",
         why: {
-          "day:format": "날짜는 YYYY-MM-DD 꼴로 적으세요",
+          "day:format": "날짜는 YYYY-MM-DD 꼴로 적으십시오",
           "day:range": "오늘부터 지난 60일 안의 날짜만 넣을 수 있습니다",
-          "amount:format": "금액은 숫자만 적으세요",
-          "amount:range": "금액은 0 이상 정수로 적으세요",
-          "orders:format": "주문 수는 0 이상 정수로 적으세요",
-          "impressions:format": "노출은 0 이상 정수로 적으세요",
-          "clicks:format": "클릭은 0 이상 정수로 적으세요",
-          "key:format": "줄 키는 글자로 적으세요",
+          "amount:format": "금액은 숫자만 적으십시오",
+          "amount:range": "금액은 0 이상 정수로 적으십시오",
+          "orders:format": "주문 수는 0 이상 정수로 적으십시오",
+          "impressions:format": "노출은 0 이상 정수로 적으십시오",
+          "clicks:format": "클릭은 0 이상 정수로 적으십시오",
+          "key:format": "줄 키는 글자로 적으십시오",
           "key:range": "줄 키는 100자까지 적을 수 있습니다",
           "key:duplicate": "같은 날짜 · 같은 줄 키의 줄이 또 있습니다",
         } as Record<string, string>,
-        whyOther: "값을 확인하세요",
+        whyOther: "값을 확인하십시오",
         submit: "넣기",
         submitting: "넣는 중",
-        noFile: "먼저 파일을 고르세요",
+        noFile: "먼저 파일을 고르십시오",
         back: "연결 상세로",
         done: (n: number, dup: number) =>
           `${n.toLocaleString("ko-KR")}줄을 넣었습니다(이미 넣은 줄 ${dup.toLocaleString("ko-KR")}건)`,
@@ -2285,10 +2301,10 @@ export const COPY = {
           "통합 매출에 바로 보입니다. 같은 파일을 다시 올려도 한 번만 반영합니다.",
         error: "넣지 못했습니다",
         errorHelp:
-          "서버에 닿지 못했습니다. 파일은 그대로 있으니 다시 누르세요.",
+          "서버에 닿지 못했습니다. 파일은 그대로 있으니 다시 누르십시오.",
         notFile: "API로 받는 곳은 파일을 올리지 않습니다",
         notFileHelp:
-          "이 연결은 하루 두 번 자동으로 받습니다. 연결 상세에서 지금 수집을 누르세요.",
+          "이 연결은 하루 두 번 자동으로 받습니다. 연결 상세에서 지금 수집을 누르십시오.",
       },
       manual: {
         title: (name: string) => `손 입력 — ${name}`,
@@ -2307,19 +2323,19 @@ export const COPY = {
         add: "줄 더하기",
         remove: "줄 빼기",
         removeName: (n: number) => `${n}줄 빼기`,
-        empty: "아직 넣을 줄이 없습니다 — 「줄 더하기」로 시작하세요",
+        empty: "아직 넣을 줄이 없습니다 — 「줄 더하기」로 시작하십시오",
         max: (n: number) => `한 번에 ${n}줄까지 넣을 수 있습니다`,
         submit: "넣기",
         submitting: "넣는 중",
         bad: (n: number) => `틀린 칸 ${n}개`,
         cell: (row: number, col: string) => `${row}줄 ${col}`,
-        number: "숫자만 적으세요(쉼표는 괜찮음)",
-        none: "넣을 줄을 하나 이상 적으세요",
+        number: "숫자만 적으십시오(쉼표는 괜찮음)",
+        none: "넣을 줄을 하나 이상 적으십시오",
         done: (n: number, dup: number) =>
           `${n.toLocaleString("ko-KR")}줄을 넣었습니다(이미 넣은 줄 ${dup.toLocaleString("ko-KR")}건)`,
         doneHelp: "통합 매출에 바로 보입니다.",
         error: "넣지 못했습니다",
-        errorHelp: "잠시 뒤 다시 시도하세요. 적은 줄은 그대로 있습니다.",
+        errorHelp: "잠시 뒤 다시 시도하십시오. 적은 줄은 그대로 있습니다.",
       },
       detail: {
         title: "연결 상세",
@@ -2337,7 +2353,7 @@ export const COPY = {
           "이 연결만 지금 받습니다. 수집 기록 탭에서 진행을 볼 수 있습니다.",
         alreadyRunning: "이미 수집 중입니다",
         alreadyRunningHelp:
-          "이 연결은 지금 받는 중이라 새 작업을 넣지 않았습니다. 수집 기록 탭에서 진행을 보세요.",
+          "이 연결은 지금 받는 중이라 새 작업을 넣지 않았습니다. 수집 기록 탭에서 진행을 보십시오.",
         paused: "멈췄습니다",
         pausedHelp:
           "예약 · 지금 수집에서 이 연결을 건너뜁니다. 다시 켜면 멈춘 곳부터 이어 받습니다.",
@@ -2352,7 +2368,7 @@ export const COPY = {
           `${at}에 멈췄습니다. 아래 해결 안내대로 고친 뒤 다시 켜면 멈춘 곳부터 이어 받습니다.`,
         notFound: "연결을 찾을 수 없습니다",
         notFoundHelp:
-          "없는 연결이거나 다른 고객사의 연결입니다. 연결 목록에서 다시 고르세요.",
+          "없는 연결이거나 다른 고객사의 연결입니다. 연결 목록에서 다시 고르십시오.",
         toList: "연결 목록으로",
         error: "연결을 불러오지 못했습니다",
         loading: "연결 상세를 불러오는 중",
@@ -2434,7 +2450,7 @@ export const COPY = {
           auto: "자동 멈춤",
           autoHelp: "연속으로 끝내 실패하면 이 연결을 멈추고 알립니다",
           autoLabel: "연속 실패 횟수",
-          autoRange: "1번에서 10번 사이로 정하세요",
+          autoRange: "1번에서 10번 사이로 정하십시오",
           save: "저장",
           saving: "저장하는 중",
           saved: "저장했습니다",
@@ -2455,19 +2471,19 @@ export const COPY = {
   error: {
     origin: "다른 곳에서 보낸 요청이라 처리하지 않았습니다.",
     unauthenticated: "로그인이 필요합니다.",
-    network: "서버에 닿지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    network: "서버에 닿지 못했습니다. 연결을 확인하고 다시 시도하십시오.",
     noScript:
-      "자바스크립트가 꺼져 있어 화면 내용을 불러올 수 없습니다. 브라우저에서 자바스크립트를 켜고 새로고침하세요.",
+      "자바스크립트가 꺼져 있어 화면 내용을 불러올 수 없습니다. 브라우저에서 자바스크립트를 켜고 새로고침하십시오.",
     noScriptLabel: "자바스크립트 꺼짐",
     forbidden: "관리자만 할 수 있습니다.",
     lastAdmin: "마지막 관리자는 바꾸거나 뺄 수 없습니다.",
     demoAccount: "체험 계정은 바꾸거나 뺄 수 없습니다.",
     inviteUnusable:
-      "이 초대 링크는 쓸 수 없습니다. 관리자에게 새 링크를 받으세요.",
-    invalid: "입력을 확인하세요.",
+      "이 초대 링크는 쓸 수 없습니다. 관리자에게 새 링크를 받으십시오.",
+    invalid: "입력을 확인하십시오.",
     notFound: "찾을 수 없습니다.",
     allPaused:
-      "고른 연결이 모두 멈춰 있어 수집하지 않았습니다. 연결 설정에서 다시 켜세요.",
+      "고른 연결이 모두 멈춰 있어 수집하지 않았습니다. 연결 설정에서 다시 켜십시오.",
   },
 } as const
 

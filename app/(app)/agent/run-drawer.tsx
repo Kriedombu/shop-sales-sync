@@ -121,7 +121,10 @@ function stepEntry(s: StepView, round: number): Entry {
     summary: toolSummary(s),
     body: (
       <Stack gap="item">
-        <CodeBlock lang="json" copyLabel={`${name} ${S.input} 복사`}>
+        <CodeBlock
+          lang="json"
+          copyLabel={`${name} ${S.input} ${COPY.screens.job.copy}`}
+        >
           {json(s.input)}
         </CodeBlock>
         <CodeBlock lang="json" copyLabel={`${name} ${R.copyOutput}`}>

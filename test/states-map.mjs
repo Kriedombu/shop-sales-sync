@@ -49,7 +49,7 @@ export const STATE_MAP = {
         url: "/sales?state=empty",
         texts: [
           "아직 받은 데이터가 없습니다",
-          "수집 로그에서 지금 수집을 누르세요.",
+          "수집 로그에서 지금 수집을 누르십시오.",
           "수집 로그로",
         ],
       },
@@ -118,7 +118,7 @@ export const STATE_MAP = {
         texts: [
           "어제 매출은?",
           "지난 7일 광고비는?",
-          "광고비가 급증한 캠페인이 있나요?",
+          "광고비가 급증한 캠페인이 있습니까?",
         ],
       },
     ],
@@ -138,7 +138,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/sales?ask=rejected",
-        texts: ["1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으세요."],
+        texts: ["1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으십시오."],
       },
     ],
   },
@@ -171,7 +171,7 @@ export const STATE_MAP = {
       {
         url: "/sales?ask=many",
         texts: [
-          "한 대화는 20번까지 물을 수 있습니다. 「새 대화」를 눌러 이어 물으세요",
+          "한 대화는 20번까지 물을 수 있습니다. 「새 대화」를 눌러 이어 물으십시오",
         ],
       },
     ],
@@ -208,7 +208,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/sales?ask=proposal&dialog=pending",
-        texts: ["예산을 바꿀까요?", "매체에 예산 바꾸기를 요청했습니다"],
+        texts: ["예산을 바꾸시겠습니까?", "매체에 예산 바꾸기를 요청했습니다"],
         busy: true,
       },
     ],
@@ -531,7 +531,7 @@ export const STATE_MAP = {
         url: "/settings/costs?state=empty",
         texts: [
           "아직 넣은 비용이 없습니다",
-          "판매 곳마다 값과 적용 시작일을 넣고 저장하세요.",
+          "판매 곳마다 값과 적용 시작일을 넣고 저장하십시오.",
         ],
       },
       {
@@ -556,11 +556,11 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/settings/costs?state=rejected",
-        texts: ["저장하지 못했습니다", "0 이상 100 미만으로 넣으세요"],
+        texts: ["저장하지 못했습니다", "0 이상 100 미만으로 넣으십시오"],
       },
       {
         url: "/settings/costs?tab=targets&state=rejected",
-        texts: ["저장하지 못했습니다", "0보다 큰 정수로 넣으세요."],
+        texts: ["저장하지 못했습니다", "0보다 큰 정수로 넣으십시오."],
       },
     ],
     real: [
@@ -909,7 +909,7 @@ export const STATE_MAP = {
       },
       {
         url: "/mock-inbox?state=notfound",
-        texts: ["찾을 수 없습니다 — 주소의 수신함 키를 확인하세요"],
+        texts: ["찾을 수 없습니다 — 주소의 수신함 키를 확인하십시오"],
       },
     ],
     real: ["test/e2e/collect-actions.test.mjs › T-76 일부만 성공"],
@@ -1127,7 +1127,12 @@ export const STATE_MAP = {
       },
       {
         url: "/recon?drawer=undo",
-        texts: ["처리를 되돌릴까요?", "처리한 까닭", "처리한 사람", "관리자 A"],
+        texts: [
+          "처리를 되돌리시겠습니까?",
+          "처리한 까닭",
+          "처리한 사람",
+          "관리자 A",
+        ],
       },
     ],
   },
@@ -1150,7 +1155,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/recon?drawer=resolve-invalid",
-        texts: ["까닭을 고르세요", "메모를 1 – 200자로 적으세요"],
+        texts: ["까닭을 고르십시오", "메모를 1 – 200자로 적으십시오"],
       },
       {
         url: "/recon?drawer=undo-conflict",
@@ -1210,7 +1215,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/recon?drawer=link-empty",
-        texts: ["짝 없는 후보가 없습니다", "후보를 고르세요"],
+        texts: ["짝 없는 후보가 없습니다", "후보를 고르십시오"],
       },
     ],
   },
@@ -1277,7 +1282,11 @@ export const STATE_MAP = {
       },
       {
         url: "/connections/new/bank?state=accounts",
-        texts: ["모의은행 K — 계좌 고르기", "정산 받는 통장", "무엇을 받나요"],
+        texts: [
+          "모의은행 K — 계좌 고르기",
+          "정산 받는 통장",
+          "무엇을 받습니까",
+        ],
       },
     ],
     real: ["test/db/recon.test.mjs › SC-6.7 통장 연결"],
@@ -1298,7 +1307,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/connections/new/bank?state=none",
-        texts: ["찾는 은행이 없나요?"],
+        texts: ["찾는 은행이 없습니까?"],
       },
       {
         url: "/connections/new/bank?state=accounts-none",
@@ -1334,11 +1343,11 @@ export const STATE_MAP = {
       },
       {
         url: "/connections/new/bank?state=accounts-invalid",
-        texts: ["계좌를 하나 이상 고르세요"],
+        texts: ["계좌를 하나 이상 고르십시오"],
       },
       {
         url: "/connections/new/bank?state=lost",
-        texts: ["인증이 풀렸습니다 — 은행을 다시 고르세요"],
+        texts: ["인증이 풀렸습니다 — 은행을 다시 고르십시오"],
       },
       {
         url: "/connections/new/bank?state=noaccount",

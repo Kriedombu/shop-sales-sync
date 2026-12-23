@@ -168,7 +168,7 @@ export default function SalesPreview() {
         <Alert
           tone="warning"
           title="끝내 실패한 작업이 1건 있습니다"
-          description="모의몰 L · 브랜드 A2 — 연결 정보를 확인한 뒤 수집 로그에서 다시 돌리세요."
+          description="모의몰 L · 브랜드 A2 — 연결 정보를 확인한 뒤 수집 로그에서 다시 돌리십시오."
         />
       }
     >

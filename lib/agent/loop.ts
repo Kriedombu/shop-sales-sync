@@ -29,6 +29,7 @@ export type LoopOptions = {
 }
 
 /** 시스템 글 — 도구를 쓰는 순서와 지킬 것(tool_choice auto라 순서를 글로 적음) */
+// copy-check: 모델 지시문 — 모델에게 주는 글이라 화면 글 규칙(합니다체)을 따르지 않음
 export function systemPrompt(today: string) {
   return [
     `너는 한 고객사의 매출 · 광고비 데이터를 읽는 도우미다. 오늘은 ${today}(한국 날짜)이고 「어제」는 그 전날이다.`,

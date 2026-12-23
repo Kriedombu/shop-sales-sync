@@ -226,7 +226,7 @@ export function run(o: Partial<RunView> = {}): RunView {
   return {
     id: uuid(7),
     conversationId: uuid(900),
-    question: "광고비가 급증한 캠페인이 있나요?",
+    question: "광고비가 급증한 캠페인이 있습니까?",
     status: "done",
     errorType: null,
     answer:
@@ -335,7 +335,7 @@ export function askSample(
           turn(METRIC_RUN(1)),
           {
             runId: uuid(2),
-            question: "광고비가 급증한 캠페인이 있나요?",
+            question: "광고비가 급증한 캠페인이 있습니까?",
             run: run({
               id: uuid(2),
               status: "running",
@@ -370,7 +370,7 @@ export function askSample(
     case "rejected":
       return {
         turns: [turn(METRIC_RUN(1))],
-        inputError: "1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으세요.",
+        inputError: "1분에 5번까지 물을 수 있습니다. 잠시 뒤 다시 물으십시오.",
       }
     case "warn":
       return one(
@@ -506,7 +506,7 @@ const ROW = (
   id: uuid(n),
   startedAt: new Date(T0 - min * 60000).toISOString(),
   asker: "관리자 A",
-  question: "광고비가 급증한 캠페인이 있나요?",
+  question: "광고비가 급증한 캠페인이 있습니까?",
   mode: "mock",
   status: "done",
   errorType: null,
@@ -553,7 +553,7 @@ export const ROWS: HistoryRow[] = [
   }),
   ROW(5, 900, {
     asker: "관리자 B",
-    question: "어제 광고비가 왜 늘었나요?",
+    question: "어제 광고비가 왜 늘었습니까?",
     first: first(proposal(3), {
       status: "failed",
       errorType: "budget_changed",
@@ -693,7 +693,7 @@ export function runSample(
     proposals: [proposal(1, p1[v] ?? p1.executed)],
     ...(v === "long"
       ? {
-          question: `광고비가 급증한 캠페인이 있나요? ${LONG_CAMPAIGN}만 빼고 봐 줘`,
+          question: `광고비가 급증한 캠페인이 있습니까? ${LONG_CAMPAIGN}만 빼고 봐 줘`,
         }
       : {}),
   })

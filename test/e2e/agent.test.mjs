@@ -178,7 +178,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
   it("급증을 묻고 → 제안 카드 → 승인 확인 창 → 카드 결과 글 · 매체 예산 = 제안 금액", async () => {
     const page = await loggedIn("demo-a")
     await pressAction(page, "질문하기")
-    await press(page, "광고비가 급증한 캠페인이 있나요?", '[role="dialog"]')
+    await press(page, "광고비가 급증한 캠페인이 있습니까?", '[role="dialog"]')
     await waitText(page, "일 예산을")
     const [p] = await q(
       URL_A,
@@ -188,7 +188,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
     expect(p).toBeTruthy()
     runId = p.run_id
     await press(page, "승인", '[role="dialog"]')
-    await waitText(page, "예산을 바꿀까요?")
+    await waitText(page, "예산을 바꾸시겠습니까?")
     await press(page, "승인하고 실행", '[role="alertdialog"], [role="dialog"]')
     await waitText(page, "승인했습니다. 매체 예산을")
     expect(await mediaBudget()).toBe(Number(p.proposed_won))
@@ -204,7 +204,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
   it("T-88 목록 → 한 건 서랍: 질문 → 모델 왕복 → 도구 → 답 · 제안 → 결정 → 실행이 시간 순서로", async () => {
     const page = await loggedIn("demo-a")
     await page.goto(`${srv.base}/agent`, { waitUntil: "networkidle0" })
-    await waitText(page, "광고비가 급증한 캠페인이 있나요?")
+    await waitText(page, "광고비가 급증한 캠페인이 있습니까?")
     await page.goto(`${srv.base}/agent/${runId}`, {
       waitUntil: "networkidle0",
     })
@@ -256,7 +256,7 @@ describe("T-81 화면 몫 · T-88 기록", () => {
     // 대기 제안 하나(같은 캠페인 실행됨 뒤라 새로 만듦 — 앱 경로 그대로 관리자 화면에서)
     const admin = await loggedIn("demo-a")
     await pressAction(admin, "질문하기")
-    await press(admin, "광고비가 급증한 캠페인이 있나요?", '[role="dialog"]')
+    await press(admin, "광고비가 급증한 캠페인이 있습니까?", '[role="dialog"]')
     await waitText(admin, "일 예산을")
     const [p] = await q(
       URL_A,

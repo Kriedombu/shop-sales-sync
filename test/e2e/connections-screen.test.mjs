@@ -384,10 +384,10 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
         "bad.csv",
         `${lines[0]}\n${lines[1]}\n12/15,행사,abc,1\n`,
       )
-      await waitText(page, "틀린 줄 1개 — 고친 뒤 다시 올리세요")
+      await waitText(page, "틀린 줄 1개 — 고친 뒤 다시 올리십시오")
       t = await textOf(page)
-      expect(t).toContain("날짜는 YYYY-MM-DD 꼴로 적으세요")
-      expect(t).toContain("금액은 숫자만 적으세요")
+      expect(t).toContain("날짜는 YYYY-MM-DD 꼴로 적으십시오")
+      expect(t).toContain("금액은 숫자만 적으십시오")
       expect(await buttonState(page, "넣기")).toEqual([true])
 
       // 손 입력 — 숫자 칸 오류는 칸 아래 · 고쳐서 넣기

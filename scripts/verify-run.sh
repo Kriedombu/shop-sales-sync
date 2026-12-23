@@ -95,6 +95,7 @@ if [ "$MODE" = all ] || [ "$MODE" = fast ]; then
   step lint pnpm lint
   step format:check pnpm format:check
   step kui:check pnpm kui:check
+  step copy:check pnpm copy:check
   step test:unit pnpm test:unit
 fi
 

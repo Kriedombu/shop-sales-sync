@@ -398,7 +398,7 @@ export function MembersView({
               size={MEMBERS_PAGE}
               total={m.data.total}
               label={C.pages}
-              unit="명"
+              unit={COPY.unit.person}
               hrefFor={(page) => hrefOf(path, data, { page })}
             />
           ) : null}

@@ -393,11 +393,11 @@
  "lib/sales/read.ts:229-229": [
   "    simple_profit: won(t.sales - t.adCost),"
  ],
- "app/copy.ts:322-323": [
+ "app/copy.ts:335-336": [
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
- "app/(app)/sales-view.tsx:307-307": [
+ "app/(app)/sales-view.tsx:308-308": [
   "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
  ],
  "lib/sales/read.ts:228-228": [
@@ -406,10 +406,10 @@
  "lib/sales/read.ts:224-224": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
- "app/copy.ts:486-486": [
+ "app/copy.ts:499-499": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
- "app/(app)/sales-view.tsx:308-312": [
+ "app/(app)/sales-view.tsx:309-313": [
   "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
   "      .filter((k) => s.missing[k])",
   "      .map((k) => T.costNames[k])",

@@ -87,7 +87,9 @@ const leftText = (expiresAt: string, now: number) => {
   const ms = Date.parse(expiresAt) - now
   if (ms <= 0) return null
   const h = Math.floor(ms / 3_600_000)
-  return h >= 1 ? `${h}시간` : `${Math.max(1, Math.ceil(ms / 60_000))}분`
+  return h >= 1
+    ? `${h}${COPY.unit.hour}`
+    : `${Math.max(1, Math.ceil(ms / 60_000))}${COPY.unit.min}`
 }
 
 /** 결과 글 — 실행됨 · 실패 · 결과 모름 · 거절 · 만료 */

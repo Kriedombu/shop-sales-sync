@@ -53,7 +53,7 @@ const CHECK_COLS: Column<CheckRow>[] = [
   {
     id: "what",
     label: C.cols.what,
-    // 안내(「기간 다시 수집을 누르세요」)가 잘리지 않게 줄바꿈 — 곳 · 외부 ID만 말줄임
+    // 안내(「기간 다시 수집을 누르십시오」)가 잘리지 않게 줄바꿈 — 곳 · 외부 ID만 말줄임
     cell: (r) => r.what,
   },
   {

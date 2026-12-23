@@ -264,7 +264,7 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
       expect(c?.slice(3, 5)).toEqual([won(conflict.cur), won(conflict.inc)])
       const g = rows.find((r) => r[0]?.includes("모의몰 O"))
       expect(g?.[2]).toContain("빠진 건이 있을 수 있습니다")
-      expect(g?.[2]).toContain("기간 다시 수집을 누르세요")
+      expect(g?.[2]).toContain("기간 다시 수집을 누르십시오")
 
       const out = []
       for (const scheme of SCHEMES)

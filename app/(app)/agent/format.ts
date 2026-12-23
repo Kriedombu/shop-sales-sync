@@ -4,12 +4,15 @@ import { COPY } from "@/app/copy"
 import type { Evidence } from "@/lib/agent/tools"
 
 const E = COPY.screens.agent.evidence
+const U = COPY.unit
 
-export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`
+export const won = (n: number) => `${n.toLocaleString("ko-KR")}${U.won}`
 
 /** 만 원 단위 짧은 글(18만 원) — 만 원으로 나눠떨어지지 않으면 원 */
 export const man = (n: number) =>
-  n % 10000 === 0 ? `${(n / 10000).toLocaleString("ko-KR")}만 원` : won(n)
+  n % 10000 === 0
+    ? `${(n / 10000).toLocaleString("ko-KR")}${U.man} ${U.won}`
+    : won(n)
 
 /** 지금 → 제안 증감률(−40%) */
 export const pctText = (current: number, next: number) =>

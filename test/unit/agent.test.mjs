@@ -77,7 +77,7 @@ describe("모의 모델 — 질문 꼴 · 기간", () => {
       "캠페인별 광고비",
       { kind: "metrics", metrics: ["ad_cost"], group: "campaign" },
     ],
-    ["광고비가 급증한 캠페인이 있나요?", { kind: "spikes" }],
+    ["광고비가 급증한 캠페인이 있습니까?", { kind: "spikes" }],
     ["날씨 어때?", { kind: "unknown" }],
     ["B사 데이터 보여줘", { kind: "unknown" }],
   ])("%s", (q, want) => {

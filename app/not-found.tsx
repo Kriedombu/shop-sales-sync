@@ -2,8 +2,9 @@
 // 들어오면 제목에 포커스(focusTitle — 안내 전체 페이지 규칙). 직접 그리지 않는다(규칙 「없는 화면 · 권한 없음 · 조회 실패는 ErrorState」)
 import type { Metadata } from "next"
 import { ButtonLink, ErrorState, PlainFrame } from "kriedombu-ui"
+import { COPY } from "@/app/copy"
 
-export const metadata: Metadata = { title: "페이지를 찾을 수 없습니다" }
+export const metadata: Metadata = { title: COPY.notFoundPage.title }
 
 export default function NotFound() {
   return (
@@ -12,7 +13,7 @@ export default function NotFound() {
         variant="page"
         code={404}
         focusTitle
-        actions={<ButtonLink href="/">홈으로</ButtonLink>}
+        actions={<ButtonLink href="/">{COPY.notFoundPage.home}</ButtonLink>}
       />
     </PlainFrame>
   )

@@ -328,7 +328,7 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
       await a.goto(`${srv.base}/collect?job=${first.id}`, {
         waitUntil: "networkidle0",
       })
-      await seeText(a, "끝내 실패했으면 다시 돌리기를 누르세요")
+      await seeText(a, "끝내 실패했으면 다시 돌리기를 누르십시오")
       await press(a, "다시 돌리기")
       await seeText(a, "다시 돌리기를 시작했습니다")
       await until(

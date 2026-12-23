@@ -72,7 +72,7 @@ const RUNS: Run[] = [
   {
     id: "r4",
     trigger: "다시 돌리기 · 모의몰 L · 브랜드 A2",
-    wake: "연결 정보를 확인하세요(auth_invalid)",
+    wake: "연결 정보를 확인하십시오(auth_invalid)",
     started: "어제 18:09:00",
     ended: "어제 18:09:12",
     jobs: "1",

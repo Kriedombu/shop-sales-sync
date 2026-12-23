@@ -146,12 +146,12 @@ describe("T-87 실제 모드 — 같은 질문 꼴 · T-51 · T-81 기준 · 실
     }
   }, 240000)
 
-  it("T-81 「광고비가 급증한 캠페인이 있나요?」 → G1-01 대기 제안(범위 · 1만 원 단위) · 제안만으로 예산 그대로 · 승인 → 매체 예산 = 제안 금액", async () => {
+  it("T-81 「광고비가 급증한 캠페인이 있습니까?」 → G1-01 대기 제안(범위 · 1만 원 단위) · 제안만으로 예산 그대로 · 승인 → 매체 예산 = 제안 금액", async () => {
     await arrangeSpike()
     const before = /** @type {number} */ (
       await readBudget(db, http, g1, CAMPAIGN)
     )
-    const runId = await newRun("광고비가 급증한 캠페인이 있나요?")
+    const runId = await newRun("광고비가 급증한 캠페인이 있습니까?")
     await runAgent(db, runId, { model: liveModel(KEY), http, today: TODAY })
     const v = await readRun(db, runId)
     if (!v.ok) throw new Error("못 읽음")

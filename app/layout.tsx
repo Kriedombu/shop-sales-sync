@@ -12,6 +12,7 @@ import {
 import { NextRouter, RouteAnnouncer } from "kriedombu-ui/next"
 import { EarlyPress } from "./early-press"
 import { RscLeaveGuard } from "./leave-guard"
+import { COPY } from "./copy"
 
 // 상수 이름이 글꼴 이름이 된다 — 렌더 검사가 pretendard를 찾는다
 const pretendard = localFont({
@@ -20,7 +21,7 @@ const pretendard = localFont({
   variable: "--kui-font-body",
 })
 
-export const metadata: Metadata = { title: "매출 · 광고비 통합" }
+export const metadata: Metadata = { title: COPY.appName }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

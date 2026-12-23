@@ -68,18 +68,19 @@ import { AgentDrawer, type AskSample } from "./agent/drawer"
 import { TilePicker } from "./tile-picker"
 
 const C = COPY.screens.sales
+const U = COPY.unit
 const F = C.filter
 const T = C.tiles
 
 // ── 글 도우미(정수 원 · 음수는 「−」 U+2212 — 명세 간이 손익) ──
 const num = (v: number) =>
   v < 0 ? `−${(-v).toLocaleString("ko-KR")}` : v.toLocaleString("ko-KR")
-const won = (v: number) => `${num(v)}원`
+const won = (v: number) => `${num(v)}${U.won}`
 /** 큰 금액의 줄인 글 — 「13억 1,920만 원」(시안 B 그래프 요약 · 목표). 만 원 아래는 반올림 · 1만 원 아래는 그대로 */
 export const wonShort = (v: number) => {
   const sign = v < 0 ? "−" : ""
   const a = Math.abs(Math.round(v))
-  if (a < 10_000) return `${sign}${a.toLocaleString("ko-KR")}원`
+  if (a < 10_000) return `${sign}${a.toLocaleString("ko-KR")}${U.won}`
   let eok = Math.floor(a / 100_000_000)
   let man = Math.round((a % 100_000_000) / 10_000)
   if (man === 10_000) {
@@ -87,15 +88,15 @@ export const wonShort = (v: number) => {
     man = 0
   }
   const parts = [
-    eok ? `${eok.toLocaleString("ko-KR")}억` : null,
-    man ? `${man.toLocaleString("ko-KR")}만` : null,
+    eok ? `${eok.toLocaleString("ko-KR")}${U.eok}` : null,
+    man ? `${man.toLocaleString("ko-KR")}${U.man}` : null,
   ].filter(Boolean)
-  return `${sign}${parts.join(" ")} 원`
+  return `${sign}${parts.join(" ")} ${U.won}`
 }
 /** 목표처럼 어림 금액 — 「16.6억 원」(시안 B 「월 목표 16.6억 원 중」) · 1억 아래는 wonShort */
 const eok = (v: number) =>
   Math.abs(v) >= 100_000_000
-    ? `${(v / 100_000_000).toFixed(1).replace(/\.0$/, "")}억 원`
+    ? `${(v / 100_000_000).toFixed(1).replace(/\.0$/, "")}${U.eok} ${U.won}`
     : wonShort(v)
 const times = (v: string | null) =>
   v === null ? C.none : T.times(v.replace(/^-/, "−"))
@@ -337,7 +338,7 @@ function tileOf(
       id,
       label,
       value: typeof m.value === "number" ? m.value : null,
-      unit: "원",
+      unit: U.won,
       hint,
       href,
     }
@@ -815,7 +816,7 @@ export function SalesView({
     label: X.open,
     menu: [
       { id: "csv", label: X.csv, items: tableItems("csv", "CSV") },
-      { id: "xlsx", label: X.xlsx, items: tableItems("xlsx", "엑셀") },
+      { id: "xlsx", label: X.xlsx, items: tableItems("xlsx", U.xlsx) },
       {
         id: "screen",
         label: X.screen,

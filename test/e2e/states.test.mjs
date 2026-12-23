@@ -283,7 +283,7 @@ describe("T-45 SC-1 로그인 · 초대 받기(실제 화면)", () => {
     }
   })
 
-  it("SC-1 오류 — 거절된 로그인 → 「로그인하지 못했습니다 · 다시 시도하세요.」 · 돌아올 주소 그대로 · 세션 0건 → 다시 누르면 들어감", async () => {
+  it("SC-1 오류 — 거절된 로그인 → 「로그인하지 못했습니다 · 다시 시도하십시오.」 · 돌아올 주소 그대로 · 세션 0건 → 다시 누르면 들어감", async () => {
     const ctx = await browser.createBrowserContext()
     try {
       const page = await openPage(ctx)
@@ -304,7 +304,7 @@ describe("T-45 SC-1 로그인 · 초대 받기(실제 화면)", () => {
       expect(new URL(page.url()).pathname).toBe("/login")
       expect(new URL(page.url()).searchParams.get("next")).toBe("/collect")
       await page.waitForFunction(
-        () => document.body.innerText.includes("다시 시도하세요."),
+        () => document.body.innerText.includes("다시 시도하십시오."),
         { timeout: 30000 },
       )
       const text = await bodyText(page)

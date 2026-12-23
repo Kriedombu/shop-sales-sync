@@ -13,7 +13,7 @@ const BASE: Omit<NoteView, "id" | "at">[] = [
   {
     kind: "job_failed_final",
     title: "수집 끝내 실패 — 모의몰 P · 브랜드 A1",
-    body: "오류 유형 auth · 시도 5번. 수집 기록에서 다시 돌리거나 확인함을 누르세요.",
+    body: "오류 유형 auth · 시도 5번. 수집 기록에서 다시 돌리거나 확인함을 누르십시오.",
     href: `/collect?job=${JOB}`,
     createdAt: "2026-12-18T09:00:21Z",
     unread: true,
@@ -21,7 +21,7 @@ const BASE: Omit<NoteView, "id" | "at">[] = [
   {
     kind: "source_auto_paused",
     title: "연결 자동 멈춤 — 모의몰 P · 브랜드 A1",
-    body: "3번 잇달아 끝내 실패해 수집을 멈췄습니다(기준 3번). 연결 설정에서 다시 켜세요.",
+    body: "3번 잇달아 끝내 실패해 수집을 멈췄습니다(기준 3번). 연결 설정에서 다시 켜십시오.",
     href: `/connections/${ACC}`,
     createdAt: "2026-12-18T09:00:22Z",
     unread: true,

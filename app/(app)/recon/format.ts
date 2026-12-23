@@ -6,12 +6,14 @@ import type { ReconStatus } from "@/lib/data/recon-query"
 
 const R = COPY.screens.recon
 
-export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`
+const U = COPY.unit
+
+export const won = (n: number) => `${n.toLocaleString("ko-KR")}${U.won}`
 
 export const signed = (n: number) =>
   n === 0
-    ? "0원"
-    : `${n > 0 ? "+" : "−"}${Math.abs(n).toLocaleString("ko-KR")}원`
+    ? `0${U.won}`
+    : `${n > 0 ? "+" : "−"}${Math.abs(n).toLocaleString("ko-KR")}${U.won}`
 
 /** 날짜 하나(12.18) — 없으면 「—」 */
 export const day = (v: string | null) =>

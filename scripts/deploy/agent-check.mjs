@@ -9,7 +9,7 @@
 import puppeteer from "puppeteer"
 import { press, pressAction } from "../../test/e2e/press.mjs"
 
-const ASK = "광고비가 급증한 캠페인이 있나요?"
+const ASK = "광고비가 급증한 캠페인이 있습니까?"
 const FAULT = "매체 G — F13 광고비 급증"
 const KEY_SHAPE = /sk-ant-[A-Za-z0-9_-]{8,}/
 
@@ -197,7 +197,7 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
       })),
     )
     const p = waiting.find((x) => x.id === clicked)
-    await seen("예산을 바꿀까요?", 20000)
+    await seen("예산을 바꾸시겠습니까?", 20000)
     await press(page, "승인하고 실행", '[role="alertdialog"]')
     check(
       "A3 승인하고 실행 → 결과 글",

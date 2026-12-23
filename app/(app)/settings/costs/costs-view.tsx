@@ -57,7 +57,8 @@ const C = COPY.screens.costs
 const NONE = COPY.screens.settings.none
 const KINDS: CostKind[] = ["fee_rate", "cogs_rate", "shipping_won"]
 
-const won = (v: string | number) => `${Number(v).toLocaleString("ko-KR")}원`
+const won = (v: string | number) =>
+  `${Number(v).toLocaleString("ko-KR")}${COPY.unit.won}`
 /** 비용 값 글 — 수수료율 · 원가율 「10.5%」 · 배송비 「3,000원」 */
 const costText = (kind: CostKind, v: string) =>
   kind === "shipping_won" ? won(v) : `${v}%`
@@ -344,7 +345,7 @@ function CostTabView({
                   id: "format",
                   items: [
                     { id: "csv", label: C.file.exportItem("CSV") },
-                    { id: "xlsx", label: C.file.exportItem("엑셀") },
+                    { id: "xlsx", label: C.file.exportItem(COPY.unit.xlsx) },
                   ],
                 },
               ]}
@@ -698,7 +699,7 @@ function TargetsTabView({
           />
           <AmountInput
             label={T.sales}
-            unit="원"
+            unit={COPY.unit.won}
             value={form.sales}
             onChange={(v) => setForm((f) => ({ ...f, sales: v }))}
             width="half"
@@ -707,7 +708,7 @@ function TargetsTabView({
           />
           <AmountInput
             label={T.ad}
-            unit="원"
+            unit={COPY.unit.won}
             value={form.ad}
             onChange={(v) => setForm((f) => ({ ...f, ad: v }))}
             width="half"

@@ -4,6 +4,7 @@ import { COPY } from "@/app/copy"
 import type { JobDetail, JobStatus } from "@/lib/data/job"
 
 const J = COPY.screens.job
+const U = COPY.unit
 
 /** 페이지 표시(notes) → 사건 문장(모르는 표시는 코드 그대로) */
 export const noteText = (notes: readonly string[]) =>
@@ -43,10 +44,10 @@ export type JobView = {
 
 function took(ms: number) {
   const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}초`
+  if (s < 60) return `${s}${U.sec}`
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}분 ${s % 60}초`
-  return `${Math.floor(m / 60)}시간 ${m % 60}분`
+  if (m < 60) return `${m}${U.min} ${s % 60}${U.sec}`
+  return `${Math.floor(m / 60)}${U.hour} ${m % 60}${U.min}`
 }
 
 /** 재개 지점 — 곳마다 꼴이 다른 커서를 「이름 값」으로(쪽 번호 · 커서 · 오프셋 · 수정 시각) */
@@ -156,8 +157,8 @@ export const secondsText = (iso: string) =>
 /** 소요 시간 글 — 3분 12초 · 41초 · 1시간 4분(수집 로그 · 연결 상세 기록 탭) */
 export function tookText(ms: number) {
   const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}초`
+  if (s < 60) return `${s}${U.sec}`
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}분 ${s % 60}초`
-  return `${Math.floor(m / 60)}시간 ${m % 60}분`
+  if (m < 60) return `${m}${U.min} ${s % 60}${U.sec}`
+  return `${Math.floor(m / 60)}${U.hour} ${m % 60}${U.min}`
 }

@@ -133,7 +133,7 @@ describe("SC-8 알림 상태 견본 (8-H)", () => {
       ["state=empty-picked", "받은 웹훅이 없습니다"],
       ["state=many", "주간 보고 — 2026-12-08 - 2026-12-14"],
       ["state=long", "idempotency-key"],
-      ["state=notfound", "찾을 수 없습니다 — 주소의 수신함 키를 확인하세요"],
+      ["state=notfound", "찾을 수 없습니다 — 주소의 수신함 키를 확인하십시오"],
       ["state=error", "수신함을 불러오지 못했습니다"],
       ["state=loading", "모의 수신함"],
     ])

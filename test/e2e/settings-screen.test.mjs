@@ -141,7 +141,7 @@ describe("S7 비용 · 목표(SC-7 · T-50 · T-63 · W7-2)", () => {
       const before = await q(URL_A, "select count(*)::int n from cost_rate")
       await fill(page, "모의몰 O 새 값(%)", "105")
       await aria(page, "저장", "button").click()
-      await seen(page, "0 이상 100 미만으로 넣으세요")
+      await seen(page, "0 이상 100 미만으로 넣으십시오")
       await seen(page, "저장하지 못했습니다")
       expect(await q(URL_A, "select count(*)::int n from cost_rate")).toEqual(
         before,

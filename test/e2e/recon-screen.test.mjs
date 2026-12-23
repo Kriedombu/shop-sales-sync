@@ -228,8 +228,8 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
       expect(new URL(page.url()).searchParams.get("step")).toBe("resolve")
       // 빈 칸으로 누르면 두 칸 오류 · 변화 0
       await press(page, "처리함", DIALOG)
-      await waitText(page, "까닭을 고르세요")
-      await waitText(page, "메모를 1 – 200자로 적으세요")
+      await waitText(page, "까닭을 고르십시오")
+      await waitText(page, "메모를 1 – 200자로 적으십시오")
       expect((await caseOf(PA(1))).resolved_at).toBeNull()
       await page.click(`${DIALOG} button[aria-haspopup="listbox"]`)
       await page
@@ -252,7 +252,7 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
       })
       // 되돌리기(가운데 확인 창)
       await press(page, "되돌리기", DIALOG)
-      await waitText(page, "처리를 되돌릴까요?")
+      await waitText(page, "처리를 되돌리시겠습니까?")
       await press(page, "되돌리기", '[role="alertdialog"]')
       await waitText(page, "되돌렸습니다 — 다시 「불일치」에 있습니다")
       expect((await caseOf(PA(1))).resolved_at).toBeNull()
@@ -284,7 +284,7 @@ describe("T-96 · T-98 화면: 사고 → 그 꼴 → 처리 · 되돌리기 · 
       })
       await waitText(page, "이어진 입금이 없습니다")
       await press(page, "이어 붙이기", DIALOG)
-      await waitText(page, "후보를 고르세요")
+      await waitText(page, "후보를 고르십시오")
       expect(new URL(page.url()).searchParams.get("step")).toBe("link")
       // 표기를 바꾼 입금 줄의 고르기 칸 — 서랍 폭에서는 목록 꼴(숨은 표의 칸 · 「전체 선택」은 건너뜀) · 진짜 마우스로 누름
       const box = await page.waitForFunction(

@@ -127,7 +127,7 @@ function tilesOf(m: Metrics): StatTile[] {
           id: "fetched",
           label: M.tiles.fetched,
           value: t.fetched,
-          unit: "건",
+          unit: COPY.unit.count,
           hint: M.tiles.fetchedHint,
         },
     {
