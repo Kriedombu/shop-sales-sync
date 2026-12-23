@@ -567,7 +567,22 @@ export const CHECKS = [
               document.activeElement
             )
             if (!el || el === document.body) return null
-            const r = el.getBoundingClientRect()
+            // 고리를 그리는 곳까지 — kui · react-aria는 숨긴 진짜 칸(분할 단추 라디오) 대신 감싼 요소에
+            // data-focus-visible을 붙여 고리를 그린다. 초점 요소 상자만 찍으면 고리가 밖이라 「변화 없음」이 됐다(C9)
+            const rs = [
+              el,
+              ...document.querySelectorAll('[data-focus-visible="true"]'),
+            ]
+              .map((e) => e.getBoundingClientRect())
+              .filter((x) => x.width > 0 && x.height > 0)
+            const x0 = Math.min(...rs.map((x) => x.left))
+            const y0 = Math.min(...rs.map((x) => x.top))
+            const r = {
+              x: x0,
+              y: y0,
+              width: Math.max(...rs.map((x) => x.right)) - x0,
+              height: Math.max(...rs.map((x) => x.bottom)) - y0,
+            }
             return {
               tag: el.tagName.toLowerCase(),
               name: (el.getAttribute("aria-label") || el.innerText || "")

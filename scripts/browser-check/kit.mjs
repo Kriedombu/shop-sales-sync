@@ -59,6 +59,16 @@ export function kit({ browser, base, engine, errors }) {
           setTimeout(() => window.scrollTo(0, 0), 300),
         ),
       )
+    // no-ring: 초점 고리를 모두 지움 — 점검 7 「초점 표시」가 빨강을 내는지(분할 단추처럼 감싼 요소에 그리는 고리 포함)
+    if (inject.includes("no-ring"))
+      await ctx.addInitScript(() =>
+        document.addEventListener("DOMContentLoaded", () => {
+          const st = document.createElement("style")
+          st.textContent =
+            "*, *::before, *::after { outline: none !important; box-shadow: none !important; }"
+          document.head.append(st)
+        }),
+      )
     return ctx
   }
 
