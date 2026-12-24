@@ -117,7 +117,12 @@ const COLS: Column<Run>[] = [
     cell: (r) => r.deduped,
     isNumeric: true,
   },
-  { id: "retries", label: "재시도", cell: (r) => r.retries, isNumeric: true },
+  {
+    id: "retries",
+    label: "실패 횟수",
+    cell: (r) => r.retries,
+    isNumeric: true,
+  },
   {
     id: "state",
     label: "상태",

@@ -103,7 +103,10 @@ export function jobViewOf(d: JobDetail): JobView {
         value: d.finishedAt ? dateTimeText(d.finishedAt) : S.notYet,
       },
       { label: S.took, value: start === null ? S.none : took(end - start) },
-      { label: S.attempts, value: S.attemptsValue(d.attempts, d.maxAttempts) },
+      {
+        label: S.attempts,
+        value: S.attemptsValue(d.attempts, d.maxAttempts, d.pastFinal),
+      },
       {
         label: S.next,
         value: d.nextRunAt ? dateTimeText(d.nextRunAt) : S.none,

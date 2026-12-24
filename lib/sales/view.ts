@@ -75,6 +75,10 @@ export type TrendView = {
   adCost: number
   provisional: boolean
   compareSales: number | null
+  /** 비교 자리의 ISO 날짜 범위 · 글(툴팁 · 표 · 파일 — R-342) */
+  compareFrom: string | null
+  compareTo: string | null
+  compareRange: string | null
 }
 
 export type ChannelView = {
@@ -208,6 +212,17 @@ export const tableTrend = (db: Db, query: SalesQuery, today: string) =>
       adCost: n(r.adCost),
       provisional: r.provisional,
       compareSales: r.compareSales === null ? null : n(r.compareSales),
+      compareFrom: r.compareFrom,
+      compareTo: r.compareTo,
+      compareRange:
+        r.compareFrom === null || r.compareTo === null
+          ? null
+          : r.compareFrom === r.compareTo
+            ? dateText(r.compareFrom, { style: "short", today })
+            : dateRangeText(r.compareFrom, r.compareTo, {
+                style: "short",
+                today,
+              }),
     })),
   )
 

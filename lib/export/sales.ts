@@ -77,7 +77,12 @@ export async function salesTable(
     return {
       sheet: C.products.title,
       headers: [k.name, `${k.sales}(원)`, k.orders, k.qty],
-      rows: rows.map((r): Cell[] => [r.name, r.sales, r.orders, r.quantity]),
+      // 「상품 정보 없음」 줄은 화면과 같은 이름 · 수량 빈칸(화면 「—」) — 빈 이름 · 0으로 나가던 것(R-340)
+      rows: rows.map((r): Cell[] =>
+        r.key === "none"
+          ? [C.filter.productNone, r.sales, r.orders, null]
+          : [r.name, r.sales, r.orders, r.quantity],
+      ),
     }
   }
   const rows = await tableTrend(s.db, q, today)
@@ -92,7 +97,9 @@ export async function salesTable(
       `${k.spend}(원)`,
       k.roas,
       C.provisional,
-      ...(compare ? [`${k.compareSales(compare)}(원)`] : []),
+      ...(compare
+        ? [k.compareFrom, k.compareTo, `${k.compareSales(compare)}(원)`]
+        : []),
     ],
     rows: rows.map((r): Cell[] => [
       r.from,
@@ -101,7 +108,7 @@ export async function salesTable(
       r.adCost,
       ratio2(BigInt(r.sales), BigInt(r.adCost)),
       yes(r.provisional),
-      ...(compare ? [r.compareSales] : []),
+      ...(compare ? [r.compareFrom, r.compareTo, r.compareSales] : []),
     ]),
   }
 }

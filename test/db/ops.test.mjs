@@ -13,6 +13,7 @@ import {
   it,
 } from "vitest"
 import { JobCancelled } from "../../lib/collect/errors.mjs"
+import { getJobDetail } from "../../lib/data/job"
 import {
   claim,
   enqueue,
@@ -594,6 +595,10 @@ describe("다시 돌리기 · 확인함(SC-4 · 결정 8-1 ① · E39)", () => {
       reason: "not_failed",
     })
     expect(await jobRow(j.id)).toMatchObject({ st: "queued", attempts: 0 })
+    // 되살린 작업도 앞선 끝내 실패를 사건 줄에서 셈 — 서랍 「시도」가 「아직 실패 없음」으로 덮지 않게(R-343)
+    const d = await getJobDetail(admin, j.id)
+    expect(d?.attempts).toBe(0)
+    expect(d?.pastFinal).toEqual({ n: 1, lastError: "auth_invalid" })
     expect(
       await q(
         URL_A,

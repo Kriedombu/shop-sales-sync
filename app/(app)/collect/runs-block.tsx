@@ -72,6 +72,7 @@ export function RunsBlock({
   onCancel,
   onCopied,
   onOpenJob,
+  jobHref,
 }: {
   runs: RunsView | { error: true }
   filter: RunFilter
@@ -80,6 +81,8 @@ export function RunsBlock({
   onCopied: (ok: boolean) => void
   /** 작업 상세 서랍(SC-4)으로 — 그 실행의 대표 작업(가장 나쁜 상태) */
   onOpenJob: (jobId: string) => void
+  /** 서랍 주소(?job=) — 시작 칸 링크(새 탭 · 링크 복사가 되게) */
+  jobHref: (jobId: string) => string
 }) {
   const router = useRouter()
   const path = usePathname()
@@ -101,7 +104,25 @@ export function RunsBlock({
     {
       id: "started",
       label: T.cols.started,
-      cell: (r) => r.at,
+      // 시작 칸을 누르면 대표 작업 서랍 — 입금 대조 · 연결 · 에이전트 기록 표와 같은 칸 링크(블랙박스 2회차 · R-345)
+      cell: (r) =>
+        r.type === "run" && r.jobId ? (
+          <TextLink
+            href={jobHref(r.jobId)}
+            variant="cell"
+            scroll={false}
+            onClick={(e) => {
+              // 같은 탭 이동만 가로채 서랍을 바로 연다(새 탭 · 보조 키 · 가운데 단추는 링크 그대로)
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+              e.preventDefault()
+              if (r.jobId) onOpenJob(r.jobId)
+            }}
+          >
+            {r.at}
+          </TextLink>
+        ) : (
+          r.at
+        ),
       isRowHeader: true,
       isNowrap: true,
     },

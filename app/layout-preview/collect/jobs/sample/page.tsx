@@ -85,7 +85,12 @@ const COLS: Column<Ev>[] = [
   { id: "what", label: "사건", cell: (e) => e.what },
   { id: "err", label: "오류 유형", cell: (e) => e.err, isNowrap: true },
   { id: "lease", label: "임대 번호", cell: (e) => e.lease, isNumeric: true },
-  { id: "attempts", label: "재시도", cell: (e) => e.attempts, isNumeric: true },
+  {
+    id: "attempts",
+    label: "실패 횟수",
+    cell: (e) => e.attempts,
+    isNumeric: true,
+  },
   { id: "req", label: "요청 ID", cell: (e) => e.req },
   { id: "tenant", label: "고객사 ID", cell: () => "a", isNowrap: true },
   { id: "job", label: "작업 ID", cell: () => JOB.slice(0, 8), isNowrap: true },

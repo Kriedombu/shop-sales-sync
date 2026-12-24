@@ -299,14 +299,22 @@ describe("통합 매출 숫자 — 비용 없음", () => {
       "2026-12-01",
       "2026-12-02",
     ])
+    // 비교 자리의 날 = 7일 앞의 같은 자리(칸의 비교 「전날」이 아님 — 화면 · 파일이 이 날을 함께 보임 · R-342)
+    expect(rows.map((r) => [r.compareFrom, r.compareTo])[6]).toEqual([
+      "2026-11-25",
+      "2026-11-25",
+    ])
+    expect(rows[0].compareFrom).toBe("2026-11-19")
     const two = await trend(
       db,
       query({ from: "2026-12-01", to: "2026-12-02" }),
       TODAY,
     )
-    expect(two.map((r) => [r.bucket, r.sales, r.compareSales])).toEqual([
-      ["2026-12-01", 33000n, 0n],
-      ["2026-12-02", 7000n, 8000n],
+    expect(
+      two.map((r) => [r.bucket, r.sales, r.compareSales, r.compareFrom]),
+    ).toEqual([
+      ["2026-12-01", 33000n, 0n, "2026-11-29"],
+      ["2026-12-02", 7000n, 8000n, "2026-11-30"],
     ])
   })
 })

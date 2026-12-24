@@ -204,3 +204,16 @@ export function changePct(cur: bigint, prev: bigint | null): string | null {
   const a = x < 0n ? -x : x
   return `${sign}${a / 10n}.${a % 10n}`
 }
+
+/**
+ * 고른 기간이 반영 기준(다 받은 마지막 날) 뒤에 걸치는지 — 머리 띠 · 칸 증감 · 일별 표 「잠정」이 함께 씀
+ * none: 다 받음 · tail: 뒤쪽만 받는 중 · all: 기간 전체가 받는 중(오늘 하루 · 0 – 06시의 「어제」 — R-330의 빈틈 R-341)
+ */
+export function pendingOf(
+  reflected: string | null,
+  from: string,
+  to: string,
+): "none" | "tail" | "all" {
+  if (reflected === null || to <= reflected) return "none"
+  return from > reflected ? "all" : "tail"
+}

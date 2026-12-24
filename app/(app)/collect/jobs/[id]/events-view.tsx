@@ -62,7 +62,7 @@ const COLS: Column<EventRow>[] = [
       return (
         <>
           <StatusBadge tone={E.typeTone[r.type] ?? "info"}>
-            {E.types[r.type] ?? r.type}
+            {E.nameOf(r.type, r.detail)}
           </StatusBadge>
           {r.type === "page_done" && notes.length > 0
             ? ` ${noteText(notes)}`

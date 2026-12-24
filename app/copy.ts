@@ -362,8 +362,11 @@ export const COPY = {
         noAd: "광고비가 없습니다",
         simpleNote:
           "원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.",
-        noCosts: "비용을 넣으면 순이익을 볼 수 있습니다",
-        noCostsViewer: "관리자가 비용을 넣으면 순이익을 볼 수 있습니다",
+        // 칸 이름을 받음 — 비용이 드는 칸 셋(순이익 · 공헌이익 · 손익분기 ROAS)이 한 글을 나눠 쓰면 칸 이름과 어긋남(R-339)
+        noCosts: (tile: string) =>
+          `비용을 넣으면 ${tile}${eulReul(tile)} 볼 수 있습니다`,
+        noCostsViewer: (tile: string) =>
+          `관리자가 비용을 넣으면 ${tile}${eulReul(tile)} 볼 수 있습니다`,
         missing: (items: string) => `넣지 않은 비용: ${items}`,
         costNames: { cogs: "원가", fee: "판매 수수료", shipping: "배송비" },
         cancelled: (count: string, won: string) =>
@@ -423,8 +426,14 @@ export const COPY = {
         title: "매출 추이",
         series: "매출",
         compare: (name: string) => `${name} 매출`,
-        sum: (name: string, prev: string, cur: string) =>
-          `${name} 합 ${prev} → 이번 ${cur}`,
+        // 범위를 함께 — 하루를 골라도 추이는 그날까지 7일 · 비교는 앞 7일이라 칸의 비교(전날)와 다름(R-342)
+        sum: (
+          name: string,
+          prev: string,
+          cur: string,
+          prevRange: string,
+          curRange: string,
+        ) => `${name}(${prevRange}) 합 ${prev} → 이번(${curRange}) ${cur}`,
         sumNoCompare: (cur: string) => `이번 기간 합 ${cur}`,
       },
       status: {
@@ -455,6 +464,11 @@ export const COPY = {
       partial: {
         title: (through: string) =>
           `${through}까지 반영했습니다 — 그 뒤 날은 잠정입니다`,
+        /** 기간 전체가 반영 기준 뒤(R-341) */
+        allTitle: (through: string) =>
+          `${through}까지 반영했습니다 — 고른 기간은 모두 잠정입니다`,
+        /** 칸 증감 끝(잠정인 기간) */
+        change: (text: string) => `${text}(잠정)`,
         description:
           "그 뒤 날은 아직 다 받지 않은 값이라 다음 수집에서 바뀔 수 있습니다. 전날과 견준 증감도 잠정입니다.",
       },
@@ -488,6 +502,9 @@ export const COPY = {
       products: {
         title: "상품별",
         label: "상품별 매출",
+        // 「상품 정보 없음」 줄의 까닭(블랙박스 2회차 — 절반이 넘는데 까닭이 없었음 · R-340 · 명세 REQ-20)
+        noneNote:
+          "상품 칸을 주지 않는 판매 곳의 주문과, 상품 줄 합이 주문 금액과 다른 차액은 「상품 정보 없음」 한 줄로 묶습니다.",
         empty: "이 기간에 상품 줄이 없습니다",
         cols: {
           name: "상품",
@@ -513,6 +530,10 @@ export const COPY = {
           spend: "광고비",
           roas: "ROAS",
           compareSales: (name: string) => `${name} 매출`,
+          /** 비교 자리의 날 — 하루를 골라도 추이는 7일이라 앞 7일의 같은 자리(R-342) */
+          compareRange: (name: string) => `${name} 날짜`,
+          compareFrom: "비교 시작일",
+          compareTo: "비교 끝일",
         },
       },
       notes: {
@@ -636,7 +657,7 @@ export const COPY = {
           inserted: "신규",
           deduped: "중복",
           stale: "옛 판",
-          retries: "재시도",
+          retries: "실패 횟수",
           took: "소요",
           state: "상태",
           menu: "더보기",
@@ -1134,8 +1155,24 @@ export const COPY = {
         finished: "끝",
         took: "소요",
         attempts: "시도",
-        attemptsValue: (n: number, max: number) =>
-          n === 0 ? "아직 실패 없음" : `실패 ${n}번(최대 ${max}번)`,
+        // 앞서 끝내 실패한 뒤 다시 돌린 작업은 「아직 실패 없음」이 아니라 그 기록을 함께(블랙박스 2회차 · R-343)
+        attemptsValue: (
+          n: number,
+          max: number,
+          past: { n: number; lastError: string | null },
+        ) =>
+          [
+            n === 0
+              ? past.n
+                ? "다시 돌린 뒤 실패 없음"
+                : "아직 실패 없음"
+              : `실패 ${n}번(최대 ${max}번)`,
+            past.n
+              ? `앞서 끝내 실패 ${past.n}번${past.lastError ? `(${past.lastError})` : ""}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
         next: "다음 재시도",
         lease: "임대 번호",
         acked: "확인",
@@ -1277,7 +1314,7 @@ export const COPY = {
         job: "작업 ID",
         lease: "임대 번호",
         error: "오류 유형",
-        attempts: "재시도",
+        attempts: "실패 횟수",
         recovered: "복구 시각",
       },
       types: {
@@ -1299,6 +1336,11 @@ export const COPY = {
         auto_paused: "자동 멈춤",
         file_rows: "파일 줄",
       } as Record<string, string>,
+      /** 사건 이름 — 화면 · 내려받기가 함께 씀. 다시 연결이 인증 거절로 끝내 실패한 작업을 되살린 것은 「다시 돌리기」와 가름(R-343) */
+      nameOf: (type: string, detail: Record<string, unknown>) =>
+        type === "rerun" && detail.reason === "reconnect"
+          ? "다시 연결로 다시 대기"
+          : (COPY.screens.events.types[type] ?? type),
       /** 페이지 사건에 남긴 표시(notes) → 사건 문장(예외 명세 F01 · F02 · F03 · F04 · F05 · E18 화면 칸) */
       notes: {
         auth_expired: "인증을 갱신했습니다",

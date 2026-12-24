@@ -83,21 +83,29 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
 
     const pr = await salesTable(admin, "products", Q, TODAY)
     expect(pr.rows).toEqual(
-      (await tableProducts(db, Q)).map((v) => [
-        v.name,
-        v.sales,
-        v.orders,
-        v.quantity,
-      ]),
+      (await tableProducts(db, Q)).map((v) =>
+        v.key === "none"
+          ? ["상품 정보 없음", v.sales, v.orders, null] // 화면과 같은 이름 · 수량 빈칸(R-340)
+          : [v.name, v.sales, v.orders, v.quantity],
+      ),
     )
+    expect(pr.rows.filter((r) => r[0] === "상품 정보 없음")).toHaveLength(1)
+    expect(pr.rows.filter((r) => r[0] === "")).toEqual([])
 
     const daily = await salesTable(admin, "daily", Q, TODAY)
     const trend = await tableTrend(db, Q, TODAY)
     expect(daily.rows.map((r) => [r[0], r[1], r[2], r[3]])).toEqual(
       trend.map((v) => [v.from, v.to, v.sales, v.adCost]),
     )
-    // 비교 기간(지난 기간)이 있으면 마지막 칸
-    expect(daily.headers.at(-1)).toBe("지난 기간 매출(원)")
+    // 비교 기간(지난 기간)이 있으면 비교 자리의 날 둘 + 마지막 칸(R-342 — 하루를 골라도 추이는 7일 · 비교는 앞 7일)
+    expect(daily.headers.slice(-3)).toEqual([
+      "비교 시작일",
+      "비교 끝일",
+      "지난 기간 매출(원)",
+    ])
+    expect(daily.rows.map((r) => r.slice(-3))).toEqual(
+      trend.map((v) => [v.compareFrom, v.compareTo, v.compareSales]),
+    )
   })
 
   it("주 · 월로 묶어도 같은 함수 — 주 합 = 일 합(T-54)", async () => {

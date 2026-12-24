@@ -44,6 +44,7 @@ import { COPY, sourceName } from "@/app/copy"
 import {
   MAX_DAYS,
   comparePeriod,
+  pendingOf,
   presetsOf,
   SALES_TABLES,
   ratio2,
@@ -328,10 +329,17 @@ function tileOf(
   const m = s.metrics[id as MetricId]
   const lines: string[] = []
   const missingCosts = s.noCosts && COST_TILES.includes(id)
-  if (missingCosts) lines.push(role === "admin" ? T.noCosts : T.noCostsViewer)
+  if (missingCosts)
+    lines.push(role === "admin" ? T.noCosts(label) : T.noCostsViewer(label))
   else {
     const ch = changeText(m.change, q, days)
-    if (ch) lines.push(ch)
+    // 받는 중인 날이 든 기간의 증감은 잠정(R-341)
+    if (ch)
+      lines.push(
+        pendingOf(reach.reflected, q.from, q.to) === "none"
+          ? ch
+          : C.partial.change(ch),
+      )
   }
   if (id === "roas" && m.value === null) lines.push(T.noAd)
   if (id === "simple_profit") lines.push(T.simpleNote)
@@ -523,6 +531,7 @@ const prCols = (total: number): Column<Row<ProductView>>[] => [
 function dailyCols(
   group: SalesQuery["group"],
   compare: string | null,
+  reflected: string | null,
 ): Column<Row<TrendView>>[] {
   const cols: Column<Row<TrendView>>[] = [
     {
@@ -535,7 +544,15 @@ function dailyCols(
     {
       id: "sales",
       label: C.daily.cols.sales,
-      cell: (r) => won(r.sales),
+      // 반영 기준 뒤의 줄은 매출도 잠정(광고비 「잠정」은 매체가 준 잠정 값 — 따로 · R-341)
+      cell: (r) =>
+        pendingOf(reflected, r.from, r.to) === "none" ? (
+          won(r.sales)
+        ) : (
+          <>
+            {won(r.sales)} <Provisional />
+          </>
+        ),
       isNumeric: true,
     },
     {
@@ -558,6 +575,13 @@ function dailyCols(
       isNumeric: true,
     },
   ]
+  if (compare)
+    cols.push({
+      id: "compareRange",
+      label: C.daily.cols.compareRange(compare),
+      cell: (r) => r.compareRange ?? C.none,
+      isNowrap: true,
+    })
   if (compare)
     cols.push({
       id: "compare",
@@ -773,6 +797,7 @@ export function SalesView({
         description={warnText}
       />
     ) : null
+  const pending = pendingOf(data.reflected, q.from, q.to)
   const notices = [
     fileFailed ? (
       <Alert
@@ -790,14 +815,14 @@ export function SalesView({
         description={C.export.pngFailedHelp}
       />
     ) : null,
-    // 고른 기간 끝이 반영 기준보다 늦고 앞쪽은 받은 때 — 반쪽 날을 다 받은 날처럼 견주지 않게(블랙박스 채점 1회차)
-    data.reflected !== null &&
-    q.to > data.reflected &&
-    q.from <= data.reflected ? (
+    // 고른 기간 끝이 반영 기준보다 늦으면 — 반쪽 날을 다 받은 날처럼 견주지 않게(블랙박스 채점 1회차 · 기간 전체가 받는 중이어도 — R-341)
+    data.reflected !== null && pending !== "none" ? (
       <Alert
         key="partial"
         tone="info"
-        title={C.partial.title(shortDay(data.reflected, today))}
+        title={(pending === "all" ? C.partial.allTitle : C.partial.title)(
+          shortDay(data.reflected, today),
+        )}
         description={C.partial.description}
       />
     ) : null,
@@ -980,8 +1005,20 @@ export function SalesView({
                     (a, r) => a + (r.compareSales ?? 0),
                     0,
                   )
+                  const span = (f?: string | null, t?: string | null) =>
+                    f && t ? dateRangeText(f, t, { style: "short", today }) : ""
+                  const last = rows.at(-1)
                   return hasCompare && cmp
-                    ? C.chart.sum(cmp, wonShort(prev), wonShort(cur))
+                    ? C.chart.sum(
+                        cmp,
+                        wonShort(prev),
+                        wonShort(cur),
+                        span(
+                          rows.find((r) => r.compareFrom)?.compareFrom,
+                          rows.findLast((r) => r.compareTo)?.compareTo,
+                        ),
+                        span(rows[0]?.from, last?.to),
+                      )
                     : C.chart.sumNoCompare(wonShort(cur))
                 })()
               : C.error
@@ -1005,7 +1042,7 @@ export function SalesView({
                       name: C.chart.compare(cmp),
                       data: rows.map((r) => ({
                         label: r.label,
-                        range: r.range,
+                        range: r.compareRange ?? r.range, // 비교 자리의 날(R-342)
                         value: r.compareSales ?? 0,
                       })),
                     }
@@ -1079,7 +1116,11 @@ export function SalesView({
           />
         ))}
       </Section>
-      <Section id={SECTION.products} title={C.products.title}>
+      <Section
+        id={SECTION.products}
+        title={C.products.title}
+        description={C.products.noneNote}
+      >
         {show(data.products, (rows) => (
           <DataTable
             label={C.products.label}
@@ -1118,7 +1159,7 @@ export function SalesView({
           <DataTable
             label={C.daily.label(C.daily.groups[q.group])}
             variant="flush"
-            columns={dailyCols(q.group, cmp)}
+            columns={dailyCols(q.group, cmp, data.reflected)}
             rows={withId(rows, (r) => r.range)}
             minWidth={cmp ? 620 : 480}
           />

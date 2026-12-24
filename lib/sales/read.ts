@@ -294,6 +294,9 @@ export type TrendRow = {
   /** 비교 기간의 같은 자리(없으면 null) */
   compareSales: bigint | null
   compareAdCost: bigint | null
+  /** 그 비교 자리의 날짜 범위 — 하루를 골라도 추이는 7일이라 비교는 앞 7일의 같은 자리(R-342 — 칸의 비교 「전날」과 다름) */
+  compareFrom: string | null
+  compareTo: string | null
 }
 
 const bucketOf = (group: SalesQuery["group"]) =>
@@ -351,6 +354,8 @@ export async function trend(
     provisional: r.provisional,
     compareSales: prev?.[i] ? won(prev[i].sales) : null,
     compareAdCost: prev?.[i] ? won(prev[i].ad) : null,
+    compareFrom: prev?.[i]?.from ?? null,
+    compareTo: prev?.[i]?.to ?? null,
   }))
 }
 

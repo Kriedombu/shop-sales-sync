@@ -47,6 +47,12 @@ function sample(state: string | undefined): SalesViewData {
       adCost: Math.round(base * 0.041),
       provisional: i === days - 1,
       compareSales: Math.round(base * 0.93),
+      compareFrom: addDays(d, -days),
+      compareTo: addDays(d, -days),
+      compareRange: dateText(addDays(d, -days), {
+        style: "short",
+        today: TODAY,
+      }),
     }
   })
   // 지표 칸 = 추이 합(견본도 화면 안 숫자끼리 맞게)

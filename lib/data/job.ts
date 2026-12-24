@@ -29,6 +29,8 @@ export type JobDetail = {
   windowTo: string
   attempts: number
   maxAttempts: number
+  /** 앞서 끝내 실패한 횟수 · 마지막 오류 꼴 — 다시 돌리기 · 다시 연결이 attempts를 0으로 되살려도 사건 줄에 남은 것(R-343) */
+  pastFinal: { n: number; lastError: string | null }
   leaseNo: number
   nextRunAt: string | null
   createdAt: string
@@ -183,6 +185,10 @@ export async function getJobDetail(
     windowTo: j.window_to.toISOString(),
     attempts: j.attempts,
     maxAttempts: MAX_ATTEMPTS,
+    pastFinal: {
+      n: pages.filter((p) => p.type === "failed_final").length,
+      lastError: pages.findLast((p) => p.type === "failed_final")?.err ?? null,
+    },
     leaseNo: j.lease_no,
     nextRunAt: j.status === "retry_wait" ? iso(j.next_run_at) : null,
     createdAt: j.created_at.toISOString(),

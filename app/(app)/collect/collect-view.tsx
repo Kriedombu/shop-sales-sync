@@ -350,6 +350,7 @@ export function CollectView(p: CollectViewProps) {
               })
             }
             onOpenJob={openJob}
+            jobHref={(id) => jobHref(id)}
             onCopied={(ok) =>
               setNotice(
                 ok

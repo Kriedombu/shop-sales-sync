@@ -81,7 +81,12 @@ const COLS: Column<HistoryView>[] = [
   {
     id: "at",
     label: H.cols.at,
-    cell: (r) => r.at,
+    // 줄마다 그 작업의 사건 줄로 — 오류가 있는 줄만 열리던 것(블랙박스 2회차 실행 줄과 같은 꼴 · R-345)
+    cell: (r) => (
+      <TextLink href={`/collect/jobs/${r.id}`} variant="cell">
+        {r.at}
+      </TextLink>
+    ),
     isRowHeader: true,
     isNowrap: true,
   },
