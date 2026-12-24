@@ -4,6 +4,7 @@
 //   「모두 끄기」 확인 창 → 띠 사라짐 · 조회자는 「관리자만 볼 수 있습니다」 · 메뉴는 흐린 항목 + 보조 글 「관리자만」
 // - 꺼진 Switch 대비(WCAG 1.4.11 · D-006 ③): 밝게 · 어둡게 모두 트랙/바탕 · 손잡이/트랙 · 테두리/바탕 중 하나가 3:1 이상
 //   (협업 K-4 — v0.10.0 밝게 1.14:1 미달을 알려진 것으로 쟀고 kriedombu-ui v0.12.0이 꺼진 트랙 테두리로 고침)
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
@@ -28,6 +29,16 @@ const PORT = 3949
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
+/** 사고 스위치 견본(상태 · 기대 글) */
+const FAULT_SAMPLES = /** @type {[string, string][]} */ ([
+  ["", "사고 스위치 2개가 켜져 있습니다"],
+  ["off", "F12 수정 시각 같은데 내용 다름"],
+  ["loading", "사고 스위치"],
+  ["error", "스위치 상태를 불러오지 못했습니다"],
+  ["success", "켰습니다. 30분 뒤 자동으로 꺼집니다."],
+  ["forbidden", "관리자만 볼 수 있습니다"],
+  ["band", "사고 스위치 보기"],
+])
 /** 곳 × 사고 표에서 스위치가 있는 칸 — 서버가 받는 칸(faultSupported)과 같아야 함 · 숫자로 박지 않음(뒤 순서 13에서 곳 · 사고가 늘며 51 → 61) */
 const SWITCHES = FAULT_SOURCES.flatMap((s) =>
   FAULT_CATALOG.filter((f) => faultSupported(s.code, f.code)),
@@ -152,22 +163,13 @@ const waitText = (
 describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
   it(
     "상태 견본 일곱 × 3폭 × 밝게 · 어둡게: 판정 셋 0 · 표 열 = 곳 + 사고 · 스위치 = 서버가 받는 칸",
-    { timeout: 300000 },
+    caseBudget(SCHEMES.length * WIDTHS.length * FAULT_SAMPLES.length),
     async () => {
       const page = await fresh()
-      const ST = /** @type {[string, string][]} */ ([
-        ["", "사고 스위치 2개가 켜져 있습니다"],
-        ["off", "F12 수정 시각 같은데 내용 다름"],
-        ["loading", "사고 스위치"],
-        ["error", "스위치 상태를 불러오지 못했습니다"],
-        ["success", "켰습니다. 30분 뒤 자동으로 꺼집니다."],
-        ["forbidden", "관리자만 볼 수 있습니다"],
-        ["band", "사고 스위치 보기"],
-      ])
       const out = []
       for (const scheme of SCHEMES)
         for (const width of WIDTHS)
-          for (const [state, expectText] of ST) {
+          for (const [state, expectText] of FAULT_SAMPLES) {
             await frame(page, width, scheme)
             await page.goto(
               `${srv.base}/layout-preview/collect/faults${state ? `?state=${state}` : ""}`,
@@ -181,7 +183,9 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
             expect(text.includes("잠시 문제가 생겼습니다")).toBe(false)
             out.push({ state, width, scheme, ...(await judge(page)) })
           }
-      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * ST.length)
+      expect(out).toHaveLength(
+        SCHEMES.length * WIDTHS.length * FAULT_SAMPLES.length,
+      )
       expect(
         out.filter((r) => r.overflow || r.axe.length || r.render.length),
       ).toEqual([])
@@ -326,7 +330,7 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
 
   it(
     "실제 화면: 칸을 눌러 켬 → 그 고객사만 · 다른 화면 위 띠 · 사람 행동 줄 → 모두 끄기 → 띠 사라짐",
-    { timeout: 180000 },
+    caseBudget(SCHEMES.length * WIDTHS.length),
     async () => {
       const page = await fresh()
       await frame(page, 1280, "light")

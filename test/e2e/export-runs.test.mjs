@@ -3,6 +3,7 @@
 // - CSV · 엑셀: 머리 칸 · 파일 이름 · BOM · 줄 수 = DB(실행 요약 · 작업마다) · 기록 export 한 줄(표 · 꼴 · 기간 · 줄 수)
 // - 조회자도 받음 · 다른 고객사 세션은 자기 DB만(A의 실행 ID 0건)
 // - 화면: SC-3 「내려받기」 창(작업마다 한 줄) → 받은 파일 = 같은 주소 · SC-4.1 사건 줄 「내려받기 › CSV」 → 파일 줄 = 화면 표 줄
+import { caseBudget } from "./budget.mjs"
 import { mkdir, readdir, readFile, rm } from "node:fs/promises"
 import { join } from "node:path"
 import puppeteer from "puppeteer"
@@ -239,12 +240,15 @@ const fileIn = (dir, name) =>
     )
   )
 
+/** 화면에서 내려받는 계정(관리자 · 조회자) */
+const EXPORT_ACCOUNTS = ["demo-a", "demo-a-viewer"]
+
 describe("화면에서 내려받기 (8-I)", () => {
   it(
     "SC-3 「내려받기」 창(작업마다 한 줄) → 받은 파일 줄 = DB 작업 수 · 조회자도",
-    { timeout: 120000 },
+    caseBudget(EXPORT_ACCOUNTS.length),
     async () => {
-      for (const account of ["demo-a", "demo-a-viewer"]) {
+      for (const account of EXPORT_ACCOUNTS) {
         const dir = join(TMP, `runs-${account}`)
         const page = await pageFor(account, dir)
         await page.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })

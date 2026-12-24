@@ -3,6 +3,7 @@
 // - 실제 화면: SC-1 로그인(기본 · 로딩 · 오류 · 성공) · 초대 받기(처리 중 · 누르는 사이 거둔 링크) ·
 //   세션 만료 · 로그인 없음 → 그 화면 주소를 붙여 로그인으로(SC-2-SC-9 거절)
 // 처리 중은 요청을 붙잡아(Puppeteer 요청 가로채기) 늦음을 주입해 본다 — 시간을 재고 기다리지 않는다
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import { readdirSync, statSync } from "node:fs"
 import { join, relative, sep } from "node:path"
@@ -152,64 +153,73 @@ const waitAt = (page, ok, timeout = 30000) =>
 /** @param {import("puppeteer").Page} page */
 const bodyText = (page) => page.evaluate(() => document.body.innerText)
 
-describe("T-45 견본 — 명세 칸마다 그 상태", () => {
-  it("견본 쪽마다 글 · 자리 표시 · 읽는 이름(test/states-map.mjs)", async () => {
-    /** @type {Map<string, { texts: Set<string>, busy: boolean, aria: Set<string>, cells: Set<string> }>} */
-    const pages = new Map()
-    for (const [cell, c] of Object.entries(STATE_MAP))
-      for (const p of c.previews ?? []) {
-        const e = pages.get(p.url) ?? {
-          texts: new Set(),
-          busy: false,
-          aria: new Set(),
-          cells: new Set(),
-        }
-        for (const t of p.texts ?? []) e.texts.add(t)
-        for (const a of p.aria ?? []) e.aria.add(a)
-        e.busy ||= Boolean(p.busy)
-        e.cells.add(cell)
-        pages.set(p.url, e)
-      }
-    expect(pages.size).toBeGreaterThan(70)
-    const ctx = await browser.createBrowserContext()
-    const page = await openPage(ctx)
-    await page.setViewport({ width: 1280, height: 800 })
-    /** @type {string[]} */ const missing = []
-    try {
-      for (const [url, e] of pages) {
-        const res = await page.goto(`${base}/layout-preview${url}`, {
-          waitUntil: "networkidle0",
-        })
-        const where = `${url} (${[...e.cells].join(" · ")})`
-        if (res?.status() !== 200)
-          missing.push(`${where}: 응답 ${res?.status()}`)
-        const seen = await page.evaluate(
-          (aria) => ({
-            text: document.body.innerText,
-            busy: Boolean(
-              // 줄 모양 자리 · 답을 만드는 중인 말(AI 질문 서랍) · 처리 중 단추(승인 확인 창 「실행하는 중」)
-              document.querySelector(
-                '[data-slot="skeleton-group"][aria-busy="true"], [data-slot="conversation-message"][aria-busy="true"], button[data-pending]',
-              ),
-            ),
-            aria: aria.filter(
-              (a) => !document.querySelector(`[aria-label="${a}"]`),
-            ),
-          }),
-          [...e.aria],
-        )
-        if (seen.text.includes("잠시 문제가 생겼습니다"))
-          missing.push(`${where}: 오류 화면`)
-        for (const t of e.texts)
-          if (!seen.text.includes(t)) missing.push(`${where}: 「${t}」`)
-        if (e.busy && !seen.busy) missing.push(`${where}: 자리 표시 없음`)
-        for (const a of seen.aria) missing.push(`${where}: 읽는 이름 「${a}」`)
-      }
-    } finally {
-      await ctx.close()
+/**
+ * 견본 쪽(주소)마다 모은 기대 — 명세 칸 여럿이 같은 쪽을 볼 수 있음
+ * @type {Map<string, { texts: Set<string>, busy: boolean, aria: Set<string>, cells: Set<string> }>}
+ */
+const PREVIEW_PAGES = new Map()
+for (const [cell, c] of Object.entries(STATE_MAP))
+  for (const p of c.previews ?? []) {
+    const e = PREVIEW_PAGES.get(p.url) ?? {
+      texts: new Set(),
+      busy: false,
+      aria: new Set(),
+      cells: new Set(),
     }
-    expect(missing).toEqual([])
-  }, 240000)
+    for (const t of p.texts ?? []) e.texts.add(t)
+    for (const a of p.aria ?? []) e.aria.add(a)
+    e.busy ||= Boolean(p.busy)
+    e.cells.add(cell)
+    PREVIEW_PAGES.set(p.url, e)
+  }
+
+describe("T-45 견본 — 명세 칸마다 그 상태", () => {
+  it(
+    "견본 쪽마다 글 · 자리 표시 · 읽는 이름(test/states-map.mjs)",
+    caseBudget(PREVIEW_PAGES.size),
+    async () => {
+      expect(PREVIEW_PAGES.size).toBeGreaterThan(70)
+      const ctx = await browser.createBrowserContext()
+      const page = await openPage(ctx)
+      await page.setViewport({ width: 1280, height: 800 })
+      /** @type {string[]} */ const missing = []
+      try {
+        for (const [url, e] of PREVIEW_PAGES) {
+          const res = await page.goto(`${base}/layout-preview${url}`, {
+            waitUntil: "networkidle0",
+          })
+          const where = `${url} (${[...e.cells].join(" · ")})`
+          if (res?.status() !== 200)
+            missing.push(`${where}: 응답 ${res?.status()}`)
+          const seen = await page.evaluate(
+            (aria) => ({
+              text: document.body.innerText,
+              busy: Boolean(
+                // 줄 모양 자리 · 답을 만드는 중인 말(AI 질문 서랍) · 처리 중 단추(승인 확인 창 「실행하는 중」)
+                document.querySelector(
+                  '[data-slot="skeleton-group"][aria-busy="true"], [data-slot="conversation-message"][aria-busy="true"], button[data-pending]',
+                ),
+              ),
+              aria: aria.filter(
+                (a) => !document.querySelector(`[aria-label="${a}"]`),
+              ),
+            }),
+            [...e.aria],
+          )
+          if (seen.text.includes("잠시 문제가 생겼습니다"))
+            missing.push(`${where}: 오류 화면`)
+          for (const t of e.texts)
+            if (!seen.text.includes(t)) missing.push(`${where}: 「${t}」`)
+          if (e.busy && !seen.busy) missing.push(`${where}: 자리 표시 없음`)
+          for (const a of seen.aria)
+            missing.push(`${where}: 읽는 이름 「${a}」`)
+        }
+      } finally {
+        await ctx.close()
+      }
+      expect(missing).toEqual([])
+    },
+  )
 })
 
 describe("T-45 SC-1 로그인 · 초대 받기(실제 화면)", () => {

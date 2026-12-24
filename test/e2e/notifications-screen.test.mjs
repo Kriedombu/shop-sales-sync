@@ -5,6 +5,7 @@
 // - 조회자: 알림함은 봄(읽음은 내 것만) · 설정은 「관리자만 볼 수 있습니다」 · 메뉴는 흐린 항목 「알림 · 보고」 + 보조 글 「관리자만」
 // - 실제 화면 넷(알림함 · 설정 · 수신함 목록 · 고른 웹훅) × 3폭 × 밝게 · 어둡게 판정 셋 0
 // 상태 견본은 notifications-previews.test.mjs
+import { caseBudget } from "./budget.mjs"
 import { createHash, randomUUID } from "node:crypto"
 import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
@@ -269,6 +270,14 @@ async function actions() {
   return Object.fromEntries(r.map((x) => [x.kind, x.n]))
 }
 
+/** 조회자 판정의 실제 화면 넷과 기대 글(모의 수신함 열쇠 · 받은 줄 ID를 받음) */
+const notePages = (/** @type {string} */ key, /** @type {string} */ id) => [
+  ["/notifications", "안 읽은 알림"],
+  ["/settings/notify", "받는 곳"],
+  [`/mock-inbox/${key}`, "수집 끝내 실패 — e2e 웹훅"],
+  [`/mock-inbox/${key}?id=${id}`, "idempotency-key"],
+]
+
 describe("SC-8 알림 실제 화면 (8-H)", () => {
   it(
     "알림함: 메뉴 수 → 줄 누르면 그 연결로 · 읽음(내 것만) · 메뉴 수 줄어듦 · 거르기 · 더 보기 · 모두 읽음",
@@ -458,7 +467,7 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
 
   it(
     "조회자: 알림함은 봄 · 읽음은 내 것만 · 설정은 관리자만 · 실제 화면 넷 × 3폭 × 밝게 · 어둡게",
-    { timeout: 400000 },
+    caseBudget(SCHEMES.length * notePages("", "").length),
     async () => {
       const viewer = await fresh()
       await frame(viewer, 1280, "light")
@@ -493,12 +502,7 @@ describe("SC-8 알림 실제 화면 (8-H)", () => {
       const pages = [first, await openPage(ctx), await openPage(ctx)]
       const out = []
       for (const scheme of SCHEMES)
-        for (const [path, text] of [
-          ["/notifications", "안 읽은 알림"],
-          ["/settings/notify", "받는 곳"],
-          [`/mock-inbox/${key}`, "수집 끝내 실패 — e2e 웹훅"],
-          [`/mock-inbox/${key}?id=${item.id}`, "idempotency-key"],
-        ])
+        for (const [path, text] of notePages(key, item.id))
           out.push(
             ...(await Promise.all(
               pages.map(async (page, i) => {

@@ -6,6 +6,7 @@
 // - 「기간 다시 수집」 창: 31일 넘음은 창 안 오류 · 작업 0건 · 맞는 기간 · 곳 하나 → 그 기간 · 그 곳만(T-40 · T-42 · L2)
 // - 연결 목록 「데이터 늦음」: 반영 기준 날짜가 어제보다 앞인 연결만(T-76)
 // 입력 검증의 Server Action 몫(시작 > 끝 · 앞날 · 꼴)은 test/e2e/auth.test.mjs D15 — 날짜 고르기가 그 값을 막아 화면으로는 못 보냄
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -198,10 +199,16 @@ async function runTook() {
   return Number(r.ms)
 }
 
+/** 작업을 여는 주소 둘(서랍 · 쪽) */
+const jobPaths = (/** @type {string} */ id) => [
+  `/collect?job=${id}`,
+  `/collect/jobs/${id}`,
+]
+
 describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
   it(
     "T-76 일부만 성공 · T-77 소요 = 끝 − 시작 · T-73 실행 ID · 링크 복사 → 같은 고객사에서만 그 실행",
-    LONG,
+    caseBudget(jobPaths("").length),
     async () => {
       const page = await pageFor("demo-a")
       await page.goto(`${srv.base}/collect?q=${run.trigger}`, {
@@ -256,10 +263,7 @@ describe("수집 로그를 화면에서 다룸 (8-J · L1 · L2 · L5)", () => {
         async () => ((await clipboard(page)) === run.failed ? true : null),
         { timeoutMs: 5000, what: "작업 ID 복사" },
       )
-      for (const path of [
-        `/collect?job=${run.failed}`,
-        `/collect/jobs/${run.failed}`,
-      ]) {
+      for (const path of jobPaths(run.failed)) {
         await b.goto(`${srv.base}${path}`, { waitUntil: "networkidle0" })
         await seeText(b, "작업을 찾을 수 없습니다")
       }

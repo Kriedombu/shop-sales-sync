@@ -4,6 +4,7 @@
 // - 작업 상세의 다른 고객사 판정 — 주소의 ID가 페이지 데이터에 그대로 실려 「ID가 보이나」로는 가를 수 없다(judge.mjs jobPage)
 // 그래서 배포 뒤 확인과 같은 화면 목록(mainPages)을 실제 Chrome으로 열어 콘솔 오류 · 페이지 오류 · 400 이상 응답이 0인지 보고,
 // 작업 상세는 같은 판정 함수로 자기 고객사 「보임」 · 다른 고객사 「찾을 수 없음」을 실제 HTML에서 확인한다
+import { caseBudget } from "./budget.mjs"
 import { randomBytes } from "node:crypto"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -76,39 +77,45 @@ describe("작업 상세 — 자기 고객사는 보임 · 다른 고객사는 �
 })
 
 describe("주요 화면 — 콘솔 오류 · 페이지 오류 · 400 이상 응답 0(D2 · D4 브라우저 몫)", () => {
-  it("배포 뒤 확인과 같은 화면 목록", { timeout: 180000 }, async () => {
-    const page = await openPage(browser)
-    /** @type {string[]} */
-    let problems = []
-    page.on("console", (m) => {
-      if (m.type() === "error") problems.push(`콘솔: ${m.text()}`)
-    })
-    page.on("pageerror", (e) => problems.push(`페이지 오류: ${String(e)}`))
-    page.on("response", (r) => {
-      if (r.status() >= 400) problems.push(`응답 ${r.status()} ${r.url()}`)
-    })
-    // 로그인 화면부터(로그인 화면도 콘솔 오류 0이어야 함) → 데모 계정 단추
-    await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "networkidle0" }),
-      page.click(loginButton("demo-a")),
-    ])
-    expect(problems).toEqual([])
-    /** @type {Record<string, string[]>} */
-    const seen = {}
-    for (const p of mainPages(JOB)) {
-      problems = []
-      const r = await page.goto(`${srv.base}${p}`, {
-        waitUntil: "networkidle0",
+  it(
+    "배포 뒤 확인과 같은 화면 목록",
+    caseBudget(mainPages("").length),
+    async () => {
+      const page = await openPage(browser)
+      /** @type {string[]} */
+      let problems = []
+      page.on("console", (m) => {
+        if (m.type() === "error") problems.push(`콘솔: ${m.text()}`)
       })
-      const text = await page.evaluate(() => document.body.innerText)
-      if (/불러오지 못했습니다/.test(text))
-        problems.push("「불러오지 못했습니다」")
-      if (r?.status() !== 200) problems.push(`상태 ${r?.status()}`)
-      if (new URL(page.url()).pathname === "/login")
-        problems.push("로그인으로 감")
-      seen[p] = problems
-    }
-    expect(seen).toEqual(Object.fromEntries(mainPages(JOB).map((p) => [p, []])))
-  })
+      page.on("pageerror", (e) => problems.push(`페이지 오류: ${String(e)}`))
+      page.on("response", (r) => {
+        if (r.status() >= 400) problems.push(`응답 ${r.status()} ${r.url()}`)
+      })
+      // 로그인 화면부터(로그인 화면도 콘솔 오류 0이어야 함) → 데모 계정 단추
+      await page.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "networkidle0" }),
+        page.click(loginButton("demo-a")),
+      ])
+      expect(problems).toEqual([])
+      /** @type {Record<string, string[]>} */
+      const seen = {}
+      for (const p of mainPages(JOB)) {
+        problems = []
+        const r = await page.goto(`${srv.base}${p}`, {
+          waitUntil: "networkidle0",
+        })
+        const text = await page.evaluate(() => document.body.innerText)
+        if (/불러오지 못했습니다/.test(text))
+          problems.push("「불러오지 못했습니다」")
+        if (r?.status() !== 200) problems.push(`상태 ${r?.status()}`)
+        if (new URL(page.url()).pathname === "/login")
+          problems.push("로그인으로 감")
+        seen[p] = problems
+      }
+      expect(seen).toEqual(
+        Object.fromEntries(mainPages(JOB).map((p) => [p, []])),
+      )
+    },
+  )
 })

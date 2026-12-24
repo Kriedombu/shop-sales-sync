@@ -1,5 +1,6 @@
 // 판정 표 D15(T-45 일부): 로그인 화면 · 보호된 틀을 360 · 768 · 1280 × 밝게 · 어둡게로 열고
 // 페이지 가로 스크롤 0 · axe 위반 0 · checkRender 위반 0. 사용자 메뉴의 로그아웃이 이 세션을 없애는지도 본다
+import { caseBudget } from "./budget.mjs"
 import { KNOWN, axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -87,64 +88,68 @@ async function frame(page, width, scheme) {
 }
 
 describe("D15 로그인 화면 · 보호된 틀", () => {
-  it("360 · 768 · 1280 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0", async () => {
-    const out = /** @type {Record<string, unknown>[]} */ ([])
-    const guest = await fresh()
-    const signed = await fresh()
-    await login(signed)
-    for (const scheme of SCHEMES)
-      for (const width of WIDTHS) {
-        await frame(guest, width, scheme)
-        await guest.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
-        // 색 모드가 실제로 바뀌었는지(어둡게 판정이 밝은 화면을 재는 일을 막음)
-        expect(
-          await guest.$eval("html", (el) => el.getAttribute("data-theme")),
-        ).toBe(scheme)
-        expect(new URL(guest.url()).pathname).toBe("/login")
-        out.push({
-          path: "/login",
-          width,
-          scheme,
-          ...(await judge(guest, { maxPrimary: 2 })),
-        })
-        await frame(signed, width, scheme)
-        for (const path of APP_PATHS) {
-          await signed.goto(`${srv.base}${path}`, {
-            waitUntil: "networkidle0",
-          })
-          expect(new URL(signed.url()).pathname).toBe(path)
-          out.push({ path, width, scheme, ...(await judge(signed)) })
-        }
-        // 360은 옆 메뉴가 서랍 — 연 상태도 잰다
-        if (width === 360) {
-          await signed.click('button[aria-label="메뉴 열기"]')
-          await signed.waitForFunction(
-            (sel) =>
-              [...document.querySelectorAll(sel)].some(
-                (e) => /** @type {HTMLElement} */ (e).offsetParent !== null,
-              ),
-            { timeout: 5000 },
-            USER_MENU,
-          )
+  it(
+    "360 · 768 · 1280 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0",
+    caseBudget(SCHEMES.length * WIDTHS.length * APP_PATHS.length),
+    async () => {
+      const out = /** @type {Record<string, unknown>[]} */ ([])
+      const guest = await fresh()
+      const signed = await fresh()
+      await login(signed)
+      for (const scheme of SCHEMES)
+        for (const width of WIDTHS) {
+          await frame(guest, width, scheme)
+          await guest.goto(`${srv.base}/login`, { waitUntil: "networkidle0" })
+          // 색 모드가 실제로 바뀌었는지(어둡게 판정이 밝은 화면을 재는 일을 막음)
+          expect(
+            await guest.$eval("html", (el) => el.getAttribute("data-theme")),
+          ).toBe(scheme)
+          expect(new URL(guest.url()).pathname).toBe("/login")
           out.push({
-            path: "/collect/faults (메뉴 열림)",
+            path: "/login",
             width,
             scheme,
-            ...(await judge(signed)),
+            ...(await judge(guest, { maxPrimary: 2 })),
           })
+          await frame(signed, width, scheme)
+          for (const path of APP_PATHS) {
+            await signed.goto(`${srv.base}${path}`, {
+              waitUntil: "networkidle0",
+            })
+            expect(new URL(signed.url()).pathname).toBe(path)
+            out.push({ path, width, scheme, ...(await judge(signed)) })
+          }
+          // 360은 옆 메뉴가 서랍 — 연 상태도 잰다
+          if (width === 360) {
+            await signed.click('button[aria-label="메뉴 열기"]')
+            await signed.waitForFunction(
+              (sel) =>
+                [...document.querySelectorAll(sel)].some(
+                  (e) => /** @type {HTMLElement} */ (e).offsetParent !== null,
+                ),
+              { timeout: 5000 },
+              USER_MENU,
+            )
+            out.push({
+              path: "/collect/faults (메뉴 열림)",
+              width,
+              scheme,
+              ...(await judge(signed)),
+            })
+          }
         }
-      }
-    const bad = out.filter(
-      (r) =>
-        r.overflow !== 0 ||
-        /** @type {string[]} */ (r.axe).length ||
-        /** @type {unknown[]} */ (r.render).length,
-    )
-    expect(out).toHaveLength(
-      SCHEMES.length * (WIDTHS.length * (APP_PATHS.length + 1) + 1),
-    )
-    expect(bad).toEqual([])
-  })
+      const bad = out.filter(
+        (r) =>
+          r.overflow !== 0 ||
+          /** @type {string[]} */ (r.axe).length ||
+          /** @type {unknown[]} */ (r.render).length,
+      )
+      expect(out).toHaveLength(
+        SCHEMES.length * (WIDTHS.length * (APP_PATHS.length + 1) + 1),
+      )
+      expect(bad).toEqual([])
+    },
+  )
 
   it("머리말: 담당자 · 「고객사 A · 지원자 개인 데모」 — 360은 메뉴를 열면 보인다", async () => {
     const page = await fresh()

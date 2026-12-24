@@ -6,6 +6,7 @@
 // - 다시 연결: 틀린 비밀 → 인증 거절 · 비밀 다시 만들기(모의 판매자 센터) → 시험 연결 맞음 → 저장 → 상세 「다시 연결했습니다」
 // - 조회자: 바꾸는 동작 비활성 + 「관리자만 할 수 있습니다」 · 실제 화면 여덟 × 3폭 × 밝게 · 어둡게 판정 셋 0
 // 상태 견본은 connections-previews.test.mjs
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -26,6 +27,17 @@ const PORT = 3951
 const ADMIN_KEY = createHash("sha256").update(`${Math.random()}`).digest("hex")
 const WIDTHS = [360, 768, 1280]
 const SCHEMES = /** @type {const} */ (["light", "dark"])
+/** 조회자 판정의 실제 화면(API 연결 · 파일 곳 ID를 받음) */
+const connPaths = (/** @type {string} */ API, /** @type {string} */ FILE) => [
+  "/connections",
+  `/connections/${API}`,
+  `/connections/${API}?tab=history`,
+  `/connections/${API}?tab=settings`,
+  "/connections/new",
+  `/connections/${API}/reconnect`,
+  `/connections/${FILE}/upload`,
+  `/connections/${FILE}/manual`,
+]
 const VIEWER = "관리자만 할 수 있습니다"
 const DIALOG = '[role="alertdialog"], [role="dialog"]'
 const TMP = mkdtempSync(join(tmpdir(), "sss-conn-"))
@@ -489,7 +501,7 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
 
   it(
     "조회자: 바꾸는 동작 비활성 + 「관리자만」 · 실제 화면 여덟 × 3폭 × 밝게 · 어둡게 판정 셋 0",
-    { timeout: 400000 },
+    caseBudget(SCHEMES.length * connPaths("", "").length),
     async () => {
       const viewer = await fresh()
       await frame(viewer, 1280, "light")
@@ -511,16 +523,7 @@ describe("SC-6 연결 실제 화면 (8-G)", () => {
       const first = await openPage(ctx)
       await login(first, "demo-a")
       const pages = [first, await openPage(ctx), await openPage(ctx)]
-      const PATHS = [
-        "/connections",
-        `/connections/${API}`,
-        `/connections/${API}?tab=history`,
-        `/connections/${API}?tab=settings`,
-        "/connections/new",
-        `/connections/${API}/reconnect`,
-        `/connections/${FILE}/upload`,
-        `/connections/${FILE}/manual`,
-      ]
+      const PATHS = connPaths(API, FILE)
       const out = []
       for (const scheme of SCHEMES)
         for (const path of PATHS)

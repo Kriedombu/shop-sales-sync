@@ -64,10 +64,9 @@ const BASE: RunView[] = [
   run(1, { state: "partial", retries: 4, took: "8분 01초" }),
   run(2, { trigger: "기간 다시 수집 — 김운영", state: "fail", retries: 3 }),
   run(3, { state: "wait", retries: 1, took: "도는 중 · 12분 4초", open: 1 }),
-  // 끝내 실패한 뒤 다시 돌려 끝난 실행(R-350)
-  run(6, { retries: 0, pastFinal: 1 }),
   run(4, { trigger: "처음부터 다시 받기 — 김운영", state: "cancelled" }),
-  run(5),
+  // 끝내 실패한 뒤 다시 돌려 끝난 실행 — 실패 횟수 0 아래 「앞서 끝내 실패 1번」(R-350)
+  run(5, { pastFinal: 1 }),
 ]
 
 const HOURS: HourBar[] = Array.from({ length: 12 }, (_, i) => ({

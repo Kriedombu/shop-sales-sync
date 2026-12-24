@@ -4,6 +4,7 @@
 //   「기록을 찾을 수 없습니다」(목록 · /agent/<ID> 넘김 모두) · 조회자는 서랍을 보지만 승인 · 거절은 비활성 + 「관리자만 할 수 있습니다」
 // - T-81 화면 몫: 급증 캠페인을 묻고 → 제안 카드 → 승인 확인 창 「승인하고 실행」 → 카드 결과 글 · 매체 예산 = 제안 금액(HTTP로 읽음)
 // 모의 매체는 이 앱의 /mock 경로(MOCK_BASE_URL = 이 서버) · 급증 줄은 매체 G 캠페인 G1-01에 넣고 끝에 되돌림(test/db/agent-approve.test.mjs와 같은 꼴)
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -137,6 +138,12 @@ async function mediaBudget() {
   return r ? Number(r.amount_won) : null
 }
 
+/** 실행 기록을 여는 주소 둘(쿼리 · 쪽) */
+const otherRunPaths = (/** @type {string} */ id) => [
+  `/agent?run=${id}`,
+  `/agent/${id}`,
+]
+
 describe("T-86 모의 모드 · 키가 브라우저로 가지 않음", () => {
   it("T-86 모의 띠 · 질문 → 답 · 근거 표 · 응답 어디에도 키 없음 · 실행 줄 mode=mock · 토큰 0", async () => {
     const page = await loggedIn("demo-a")
@@ -232,25 +239,29 @@ describe("T-81 화면 몫 · T-88 기록", () => {
     await page.browserContext().close()
   })
 
-  it("T-88 다른 고객사의 실행 주소 → 「기록을 찾을 수 없습니다」(있는지 알리지 않음)", async () => {
-    const [b] = await q(
-      URL_B,
-      `INSERT INTO agent_run (conversation_id, operator_id, mode, question, request_id, started_at, status, finished_at)
+  it(
+    "T-88 다른 고객사의 실행 주소 → 「기록을 찾을 수 없습니다」(있는지 알리지 않음)",
+    caseBudget(otherRunPaths("").length),
+    async () => {
+      const [b] = await q(
+        URL_B,
+        `INSERT INTO agent_run (conversation_id, operator_id, mode, question, request_id, started_at, status, finished_at)
        VALUES (gen_random_uuid(), 'demo-b', 'mock', '다른 고객사 질문', 'e2e-b', clock_timestamp(), 'done', clock_timestamp())
        RETURNING id::text AS id`,
-    )
-    const page = await loggedIn("demo-a")
-    for (const path of [`/agent?run=${b.id}`, `/agent/${b.id}`]) {
-      await page.goto(`${srv.base}${path}`, { waitUntil: "networkidle0" })
-      await waitText(page, "기록을 찾을 수 없습니다")
-      expect(
-        await page.evaluate(() =>
-          document.body.innerText.includes("다른 고객사 질문"),
-        ),
-      ).toBe(false)
-    }
-    await page.browserContext().close()
-  })
+      )
+      const page = await loggedIn("demo-a")
+      for (const path of otherRunPaths(b.id)) {
+        await page.goto(`${srv.base}${path}`, { waitUntil: "networkidle0" })
+        await waitText(page, "기록을 찾을 수 없습니다")
+        expect(
+          await page.evaluate(() =>
+            document.body.innerText.includes("다른 고객사 질문"),
+          ),
+        ).toBe(false)
+      }
+      await page.browserContext().close()
+    },
+  )
 
   it("조회자: 기록 · 서랍은 봄 · 대기 제안의 승인 · 거절은 비활성 + 「관리자만 할 수 있습니다」", async () => {
     // 대기 제안 하나(같은 캠페인 실행됨 뒤라 새로 만듦 — 앱 경로 그대로 관리자 화면에서)

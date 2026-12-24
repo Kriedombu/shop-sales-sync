@@ -4,6 +4,7 @@
 // 실제 수집(모의 서버 사고)으로 판 충돌 · 「빠졌을 수 있음」을 만들고 고객사 A로 보면 두 줄이 보이고 고객사 B에는 0줄.
 // 상태 견본(/layout-preview/collect/checks?state=)과 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0.
 // CHECKS_SHOTS=<폴더>를 주면 같은 화면을 그림으로 남긴다(그림 판정 — 시안 B와 나란히)
+import { caseBudget } from "./budget.mjs"
 import { createHash } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -27,7 +28,29 @@ const SCHEMES = /** @type {const} */ (["light", "dark"])
 const STATES = ["", "empty", "loading", "error", "many", "long"]
 const SHOTS = process.env.CHECKS_SHOTS
 /** 화면 판정(axe 포함)은 한 화면 약 1-2초 — 상태 견본은 36화면 · 실제 화면은 수집 셋 + 6화면이라 기본 한도(60초)를 넘는다 */
-const LONG_TEST = { timeout: 240000 }
+/** 작업 상세 서랍 견본(상태 · 조회자 · 기대 글) */
+const JOB_SAMPLES = /** @type {[string, string, string][]} */ ([
+  ["fail", "", "연결 정보가 거절되었습니다"],
+  ["empty", "", "아직 받은 페이지가 없습니다"],
+  ["running", "", "재시도 대기"],
+  ["many", "", "41쪽"],
+  ["long", "", "위탁 판매 채널 묶음"],
+  ["acked", "", "김운영 ·"],
+  ["notfound", "", "작업을 찾을 수 없습니다"],
+  ["error", "", "작업 상세를 불러오지 못했습니다"],
+  ["fail", "forbidden", "관리자만 할 수 있습니다"],
+])
+/** 사건 줄 쪽 견본(상태 · 기대 글) */
+const EVENT_SAMPLES = /** @type {[string, string][]} */ ([
+  ["", "끝내 실패"],
+  ["empty", "아직 일어난 일이 없습니다"],
+  ["loading", "사건 줄"],
+  ["notfound", "작업을 찾을 수 없습니다"],
+  ["error", "사건 줄을 불러오지 못했습니다"],
+  ["many", "사건 137개"],
+  ["long", "retry-after-reconnect"],
+  ["forbidden", "관리자만 할 수 있습니다"],
+])
 const db = newDb(URL_A, "sss-e2e-checks")
 /** @type {Awaited<ReturnType<typeof startServer>>} */ let srv
 /** @type {import("puppeteer").Browser} */ let browser
@@ -185,7 +208,9 @@ async function runsShown(
       rows === 7 &&
       text.includes("끝내 실패 1건") &&
       text.includes("멈춘 연결 1곳") &&
-      text.includes("사람 행동"),
+      text.includes("사람 행동") &&
+      // 다시 돌려 끝난 실행의 앞선 끝내 실패(R-350)
+      text.includes("앞서 끝내 실패 1번"),
     empty: () => text.includes("아직 수집한 적이 없습니다"),
     loading: () => text.includes("실행"),
     error: () =>
@@ -229,7 +254,7 @@ const rowsOf = (/** @type {import("puppeteer").Page} */ page) =>
 describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
   it(
     "실제 수집으로 생긴 판 충돌 · 빠졌을 수 있음이 고객사 A에 보이고 B에는 0줄",
-    LONG_TEST,
+    caseBudget(SCHEMES.length * WIDTHS.length),
     async () => {
       const win = windowAgo(3, 1)
       await collect("mall-p", "manual", win)
@@ -298,7 +323,7 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
 
   it(
     "상태 견본(기본 · 빈 · 로딩 · 오류 · 많음 · 긴 문자열) × 3폭 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0",
-    LONG_TEST,
+    caseBudget(SCHEMES.length * WIDTHS.length * STATES.length),
     async () => {
       const page = await fresh()
       const out = []
@@ -367,7 +392,7 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
   )
   it(
     "실행 목록 상태 견본(기본 · 빈 · 로딩 · 오류 · 많음 · 긴 문자열 · 조회자) × 3폭 × 밝게 · 어둡게: 가로 스크롤 0 · axe 0 · checkRender 0",
-    { timeout: 300000 },
+    caseBudget(SCHEMES.length * WIDTHS.length * RUN_STATES.length),
     async () => {
       const page = await fresh()
       const out = []
@@ -433,24 +458,13 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
   )
   it(
     "작업 상세 서랍 상태 견본(끝내 실패 · 기다림 · 재시도 대기 · 많음 · 긴 문자열 · 확인함 · 없음 · 오류 · 조회자) × 3폭 × 밝게 · 어둡게",
-    { timeout: 300000 },
+    caseBudget(SCHEMES.length * WIDTHS.length * JOB_SAMPLES.length),
     async () => {
       const page = await fresh()
-      const JOBS = /** @type {[string, string, string][]} */ ([
-        ["fail", "", "연결 정보가 거절되었습니다"],
-        ["empty", "", "아직 받은 페이지가 없습니다"],
-        ["running", "", "재시도 대기"],
-        ["many", "", "41쪽"],
-        ["long", "", "위탁 판매 채널 묶음"],
-        ["acked", "", "김운영 ·"],
-        ["notfound", "", "작업을 찾을 수 없습니다"],
-        ["error", "", "작업 상세를 불러오지 못했습니다"],
-        ["fail", "forbidden", "관리자만 할 수 있습니다"],
-      ])
       const out = []
       for (const scheme of SCHEMES)
         for (const width of WIDTHS)
-          for (const [job, state, expectText] of JOBS) {
+          for (const [job, state, expectText] of JOB_SAMPLES) {
             await frame(page, width, scheme)
             await page.goto(
               `${srv.base}/layout-preview/collect/runs?job=${job}${state ? `&state=${state}` : ""}`,
@@ -474,7 +488,9 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
                 ),
               })
           }
-      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * JOBS.length)
+      expect(out).toHaveLength(
+        SCHEMES.length * WIDTHS.length * JOB_SAMPLES.length,
+      )
       expect(
         out.filter((r) => r.overflow || r.axe.length || r.render.length),
       ).toEqual([])
@@ -483,23 +499,13 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
 
   it(
     "사건 줄 쪽 상태 견본(기본 · 빈 · 로딩 · 없음 · 오류 · 많음 · 긴 문자열 · 조회자) × 3폭 × 밝게 · 어둡게: 추적 칸 아홉",
-    { timeout: 300000 },
+    caseBudget(SCHEMES.length * WIDTHS.length * EVENT_SAMPLES.length),
     async () => {
       const page = await fresh()
-      const EV = /** @type {[string, string][]} */ ([
-        ["", "끝내 실패"],
-        ["empty", "아직 일어난 일이 없습니다"],
-        ["loading", "사건 줄"],
-        ["notfound", "작업을 찾을 수 없습니다"],
-        ["error", "사건 줄을 불러오지 못했습니다"],
-        ["many", "사건 137개"],
-        ["long", "retry-after-reconnect"],
-        ["forbidden", "관리자만 할 수 있습니다"],
-      ])
       const out = []
       for (const scheme of SCHEMES)
         for (const width of WIDTHS)
-          for (const [state, expectText] of EV) {
+          for (const [state, expectText] of EVENT_SAMPLES) {
             await frame(page, width, scheme)
             await page.goto(
               `${srv.base}/layout-preview/collect/events${state ? `?state=${state}` : ""}`,
@@ -521,7 +527,9 @@ describe("V19 수집 로그 「확인 필요」 (T-20 · T-42 일부)", () => {
                 fullPage: true,
               })
           }
-      expect(out).toHaveLength(SCHEMES.length * WIDTHS.length * EV.length)
+      expect(out).toHaveLength(
+        SCHEMES.length * WIDTHS.length * EVENT_SAMPLES.length,
+      )
       expect(
         out.filter((r) => r.overflow || r.axe.length || r.render.length),
       ).toEqual([])

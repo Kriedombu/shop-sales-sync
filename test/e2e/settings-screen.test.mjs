@@ -3,6 +3,7 @@
 // - 초대 → 링크 → 받기 → 새 멤버로 들어옴 · 새 링크(앞 링크 못 씀) · 거두기 · 역할 바꾸기 · 빼기(확인 창)
 // - 조회자는 보기만(입력 · 저장 · 초대 비활성) — 서버 거절은 auth.test.mjs D12가 모든 액션을 직접 부름
 // - 실제 화면을 360 · 768 · 1280 × 밝게 · 어둡게로 열어 가로 스크롤 0 · axe 0 · checkRender 0
+import { caseBudget } from "./budget.mjs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { axeCheck } from "./axe.mjs"
@@ -478,18 +479,22 @@ describe("권한 없음(조회자 — E26)", () => {
   )
 })
 
+/** 실제 화면 판정의 쪽 넷 */
+const SETTINGS_PATHS = [
+  "/settings/costs",
+  "/settings/costs?tab=targets",
+  "/settings/members",
+  "/invite/a.nope",
+]
+
 describe("실제 화면 판정(D15와 같은 셋)", () => {
   it(
     "비용 · 목표 · 멤버 · 초대 받기(쓸 수 없는 링크) — 360 · 768 · 1280 × 밝게 · 어둡게",
+    caseBudget(SETTINGS_PATHS.length * WIDTHS.length * SCHEMES.length),
     async () => {
       const page = await as("demo-a", "/settings/costs")
       const bad = []
-      for (const path of [
-        "/settings/costs",
-        "/settings/costs?tab=targets",
-        "/settings/members",
-        "/invite/a.nope",
-      ])
+      for (const path of SETTINGS_PATHS)
         for (const width of WIDTHS)
           for (const scheme of SCHEMES) {
             await page.setViewport({ width, height: 900 })
@@ -511,6 +516,5 @@ describe("실제 화면 판정(D15와 같은 셋)", () => {
       expect(bad).toEqual([])
       await page.close()
     },
-    LONG,
   )
 })
