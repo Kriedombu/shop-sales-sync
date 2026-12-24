@@ -468,8 +468,13 @@ export const COPY = {
         title: "수집 상태",
         lastSuccess: "마지막 성공",
         reflected: "반영 기준",
-        reflectedValue: (through: string, behind: string[]) =>
-          `${through}까지${behind.length ? `(${behind.join(" · ")})` : ""}`,
+        /** 머리 「○○까지 반영」과 같은 날 — 가장 늦은 곳 · 나머지 곳의 날(R-354) */
+        reflectedValue: (
+          through: string,
+          slowest: string[],
+          rest: string | null,
+        ) =>
+          `${through}까지${rest ? `(${slowest.join(" · ")} 기준 — 나머지 곳은 ${rest}까지)` : ""}`,
         running: "수집 중",
         runningValue: (n: number) => `작업 ${n}개 도는 중`,
         retry: "재시도 대기",
@@ -1758,7 +1763,7 @@ export const COPY = {
       rangeRejected: {
         title: "기간은 90일까지 고를 수 있습니다",
         description: (from: string, to: string) =>
-          `${from} - ${to}${eulReul(to)} 골랐습니다. 지난 30일로 되돌렸습니다.`,
+          `${from} - ${to}${eulReul(to)} 골랐습니다. 최근 30일로 되돌렸습니다.`,
       },
       empty: {
         title: "아직 대조할 입금이 없습니다",
@@ -1791,11 +1796,12 @@ export const COPY = {
       filter: {
         label: "대조 거르기",
         period: "기간",
+        // 「최근 N일」은 오늘까지 · 「지난 N일」은 어제까지(R-357 — 통합 매출 「지난 30일」은 어제까지인데 여기는 오늘까지였음)
         presets: {
-          d30: "지난 30일",
+          d30: "최근 30일",
           month: "이번 달",
           last: "지난달",
-          d90: "지난 90일",
+          d90: "최근 90일",
           custom: "직접 고르기(90일까지)",
         },
         range: "직접 고른 기간",
@@ -1951,12 +1957,12 @@ export const COPY = {
         search: "후보 찾기",
         searchPlaceholder: "정산 기간 · 브랜드 · 금액",
         scopeStatements: (mall: string) =>
-          `같은 곳(${mall}) · 지난 30일 · 짝 없는 정산서 — 금액 차 · 날짜 차가 작은 차례`,
+          `같은 곳(${mall}) · 입금 날짜 앞뒤 30일 · 짝 없는 정산서 — 금액 차 · 날짜 차가 작은 차례`,
         scopeTxns:
-          "지난 30일 · 정산서와 맞지 않은 입금 — 금액 차 · 날짜 차가 작은 차례",
+          "지급 예정일 앞뒤 30일 · 정산서와 맞지 않은 입금 — 금액 차 · 날짜 차가 작은 차례",
         candidates: "후보",
         noCandidates: "짝 없는 후보가 없습니다",
-        noCandidatesHelp: "지난 30일 안 후보가 모두 짝을 찾았습니다.",
+        noCandidatesHelp: "앞뒤 30일 안 후보가 모두 짝을 찾았습니다.",
         txnAmount: "입금 금액",
         picked: (n: number) => `고른 합계(${n}건)`,
         left: "남는 차액",
@@ -2511,9 +2517,9 @@ export const COPY = {
         },
         overview: {
           period: "기간",
-          d7: "지난 7일",
-          d30: "지난 30일",
-          periodReset: "주소의 기간을 읽지 못해 지난 7일로 보입니다",
+          d7: "최근 7일",
+          d30: "최근 30일",
+          periodReset: "주소의 기간을 읽지 못해 최근 7일로 보입니다",
           chart: "최근 실행",
           chartName: "작업 수",
           chartSummary: (jobs: number, days: number) =>

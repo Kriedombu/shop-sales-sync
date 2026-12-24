@@ -75,7 +75,7 @@
   "        VALUES (${a.id}::uuid, ${triggerId}::uuid, ${o.kind}::job_kind, ${key}, ${win.from}, ${win.to})",
   "        ON CONFLICT DO NOTHING RETURNING id::text`"
  ],
- "lib/collect/queue.mjs:435-435": [
+ "lib/collect/queue.mjs:437-437": [
   "      ON CONFLICT (account_id, external_id, content_hash) DO NOTHING"
  ],
  "lib/collect/queue.mjs:240-269": [
@@ -212,7 +212,7 @@
   "export const RETRY_DELAYS_MIN = [1, 5, 30, 120]",
   "export const MAX_ATTEMPTS = 5"
  ],
- "lib/collect/queue.mjs:667-691": [
+ "lib/collect/queue.mjs:669-693": [
   "    const attempts = row.attempts + 1",
   "    const final = err.final || attempts >= MAX_ATTEMPTS",
   "    const min =",
@@ -242,7 +242,7 @@
  "lib/collect/config.mjs:18-18": [
   "export const RATE_DEFER_MIN_SEC = 60"
  ],
- "lib/collect/queue.mjs:649-665": [
+ "lib/collect/queue.mjs:651-667": [
   "    if (err.retryAfterSec !== undefined) {",
   "      const sec = Math.max(err.retryAfterSec, RATE_DEFER_MIN_SEC)",
   "      await tx.$executeRaw`",
@@ -264,7 +264,7 @@
  "lib/collect/run.mjs:94-94": [
   "    if (Date.now() >= ctx.pageStartAt) break"
  ],
- "lib/collect/queue.mjs:755-755": [
+ "lib/collect/queue.mjs:757-757": [
   "export async function yieldJob(db, ctx, job) {"
  ],
  "lib/collect/config.mjs:27-27": [
@@ -291,7 +291,7 @@
   "  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0",
   "  runAfter(s, requestId)"
  ],
- "lib/sales/view.ts:195-195": [
+ "lib/sales/view.ts:196-196": [
   "const STALE_MS = 24 * 3600_000"
  ],
  "lib/collect/queue.mjs:56-56": [
@@ -390,33 +390,33 @@
  "lib/collect/config.mjs:40-40": [
   "export const INCREMENTAL_REWIND_MS = 5 * 60_000"
  ],
- "lib/sales/read.ts:233-233": [
+ "lib/sales/read.ts:234-234": [
   "    simple_profit: won(t.sales - t.adCost),"
  ],
  "app/copy.ts:391-392": [
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
- "app/(app)/sales-view.tsx:356-356": [
+ "app/(app)/sales-view.tsx:362-362": [
   "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
  ],
- "lib/sales/read.ts:232-232": [
+ "lib/sales/read.ts:233-233": [
   "    roas: ratio2(t.sales, t.adCost),"
  ],
- "lib/sales/read.ts:228-228": [
+ "lib/sales/read.ts:229-229": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
- "app/copy.ts:585-585": [
+ "app/copy.ts:590-590": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
- "app/(app)/sales-view.tsx:357-361": [
+ "app/(app)/sales-view.tsx:363-367": [
   "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
   "      .filter((k) => s.missing[k])",
   "      .map((k) => T.costNames[k])",
   "    if (miss.length) lines.push(T.missing(miss.join(\" · \")))",
   "  }"
  ],
- "lib/sales/read.ts:234-235": [
+ "lib/sales/read.ts:235-236": [
   "    contribution: noCosts ? null : won(contribution),",
   "    net_profit: noCosts ? null : won(contribution - t.adCost),"
  ],

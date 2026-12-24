@@ -10,6 +10,11 @@ export const CONNECTIONS_PAGE_SIZE = 20
 export const HISTORY_PAGE_SIZE = 20
 /** 개요 탭 기간 — 직접 고르기 한도(기간 다시 수집과 같은 31일) */
 export const OVERVIEW_MAX_DAYS = 31
+/** 개요 탭 미리 고르기 — 오늘까지(「최근 N일」 · R-357) */
+export const overviewPresets = (today: string) => ({
+  d7: { from: addDays(today, -6), to: today },
+  d30: { from: addDays(today, -29), to: today },
+})
 
 export const CONN_STATES = [
   "paused",

@@ -11,6 +11,8 @@ import {
   vatExcl,
 } from "../../lib/sales/query"
 import { ADAPTERS } from "../../lib/collect/sources.mjs"
+import { mergeWatermark } from "../../lib/collect/queue.mjs"
+import { capByFetch } from "../../lib/collect/time.mjs"
 import { reflectedThrough } from "../../lib/sales/read"
 import { recentWindow } from "../../lib/collect/time.mjs"
 
@@ -195,6 +197,97 @@ describe("「○○까지 반영됨」(REQ-30)", () => {
       expect(day <= "2026-12-09", `${day} ← ${JSON.stringify(w)}`).toBe(true)
     },
   )
+  // R-353: 규칙(doneDay) 앞에 적힌 받는 중인 날(2026-12-24 06시 예약이 12-24를 적음)이 「뒤로 물리지 않는」 합치기로 남아
+  // 18시에 받은 반쪽 날이 다음 날 새벽에 「반영 기준 12.24 · 정상」으로 보였다 → 읽을 때 · 합칠 때 마지막 성공 때의 진행 중인 날 앞까지로 누름
+  it("R-353 저장된 기간 끝이 마지막 성공 때 진행 중이던 날이면 그 앞날까지(날짜 · 시각 꼴) · 매체 G의 UTC 전날은 그대로", () => {
+    const TODAY2 = "2026-12-25"
+    // 한국 12-24 06:00에 받은 기록이 12-24를 적은 채 남음(그 뒤 18시 수집은 12-23을 적었으나 합치기가 12-24를 지킴)
+    expect(
+      reflectedThrough(
+        {
+          last_window_to: "2026-12-24",
+          last_success_at: "2026-12-24T09:00:00.000Z",
+        },
+        TODAY2,
+      ),
+    ).toBe("2026-12-23")
+    // C: [since, until) — 한국 12-24 18:00에 끝난 시각
+    expect(
+      reflectedThrough(
+        {
+          last_window_to: "2026-12-24T09:00:00.000Z",
+          last_success_at: "2026-12-24T09:00:00.000Z",
+        },
+        TODAY2,
+      ),
+    ).toBe("2026-12-23")
+    // 06시 수집이 12-24를 다 받은 뒤는 12-24
+    expect(
+      reflectedThrough(
+        {
+          last_window_to: "2026-12-24",
+          last_success_at: "2026-12-24T21:00:00.000Z",
+        },
+        TODAY2,
+      ),
+    ).toBe("2026-12-24")
+    // 매체 G: 한국 12-24 18:00(UTC 12-24 09:00)에 받은 바른 값은 UTC 전날 12-23 — 낮추지 않음
+    expect(capByFetch("2026-12-23", "2026-12-24T09:00:00.000Z")).toBe(
+      "2026-12-23",
+    )
+    expect(capByFetch("2026-12-24", undefined)).toBe("2026-12-24")
+  })
+
+  it("R-353 합치기(mergeWatermark)는 옛 값을 그때 진행 중이던 날 앞까지 누른 뒤 견줌 — 새 값(12-23)이 남음", async () => {
+    /** @type {Record<string, unknown> | null} */
+    let written = null
+    const tx = /** @type {any} */ ({
+      $queryRaw: async () => [
+        {
+          w: {
+            last_window_to: "2026-12-24",
+            last_success_at: "2026-12-23T21:00:00.000Z", // 한국 12-24 06:00
+          },
+        },
+      ],
+      $executeRaw: async (
+        /** @type {TemplateStringsArray} */ _s,
+        /** @type {string} */ json,
+      ) => {
+        written = JSON.parse(json)
+        return 1
+      },
+    })
+    await mergeWatermark(tx, "00000000-0000-0000-0000-000000000000", {
+      last_window_to: "2026-12-23",
+      last_success_at: "2026-12-24T09:00:00.000Z",
+    })
+    expect(written).toEqual({
+      last_window_to: "2026-12-23",
+      last_success_at: "2026-12-24T09:00:00.000Z",
+    })
+    // 바른 옛 값(다시 수집이 옛 기간을 받아도)은 그대로 지킴(8-J)
+    await mergeWatermark(
+      /** @type {any} */ ({
+        ...tx,
+        $queryRaw: async () => [
+          {
+            w: {
+              last_window_to: "2026-12-20",
+              last_success_at: "2026-12-21T09:00:00.000Z",
+            },
+          },
+        ],
+      }),
+      "00000000-0000-0000-0000-000000000000",
+      {
+        last_window_to: "2026-12-10",
+        last_success_at: "2026-12-22T09:00:00.000Z",
+      },
+    )
+    expect(/** @type {any} */ (written)?.last_window_to).toBe("2026-12-20")
+  })
+
   it("매체 G는 UTC 날짜 — 한국 06시(UTC 전날 21시)에 받은 UTC 오늘은 잠정이라 빠짐", () => {
     const now = Date.parse("2026-12-10T21:00:00Z") // 한국 12-11 06:00 · UTC 12-10
     const a = ADAPTERS["ad-g"]

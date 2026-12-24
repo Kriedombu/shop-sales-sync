@@ -48,6 +48,7 @@ import {
   comparePeriod,
   pendingOf,
   presetsOf,
+  reflectedOfSources,
   SALES_TABLES,
   ratio2,
   toSearch,
@@ -71,6 +72,11 @@ import { AgentDrawer, type AskSample } from "./agent/drawer"
 import { TilePicker } from "./tile-picker"
 
 const C = COPY.screens.sales
+/**
+ * 머리 동작의 차례 — 본 화면과 불러오는 자리(SalesLoading)가 같은 목록을 쓴다(R-356: 불러오는 자리에 「내보내기」가 빠져
+ * 셋째 「질문하기」가 「더보기」로 접히지 않고 따로 보였다 — 그 뒤 질문하기를 더보기로 옮긴 판과 달라 보임)
+ */
+const HEADER_ACTIONS = ["export", "pick", "ask"] as const
 const U = COPY.unit
 const F = C.filter
 const T = C.tiles
@@ -859,23 +865,12 @@ export function SalesView({
     warn && data.hasAny !== false ? <Stack key="w">{warn}</Stack> : null,
   ].filter(Boolean)
 
-  // 「반영 기준」 줄 — 곳 표를 다 읽었을 때만(일부만이면 틀린 기준이 됨). 늦은 곳은 멈춘 곳을 빼고(그건 경고 띠에)
+  // 「반영 기준」 줄 — 곳 표를 다 읽었을 때만(일부만이면 틀린 기준이 됨). 머리 「○○까지 반영」과 같은 날(곳마다 다 받은 날 가운데
+  // 가장 이른 날 · R-354 — 고치기 전에는 가장 늦은 날을 적고 늦은 곳을 괄호로 달아 한 화면에 반영 기준이 둘로 보였다)
   const allSources = data.channels.ok && data.ads.ok
-  const reflectedDays = sources
-    .map((r) => r.reflected)
-    .filter((x): x is string => x !== null)
-    .sort()
-  const latest = allSources ? (reflectedDays.at(-1) ?? null) : null
-  const behind = latest
-    ? sources
-        .filter(
-          (r) =>
-            r.status !== "failed" &&
-            r.reflected !== null &&
-            r.reflected < latest,
-        )
-        .map((r) => `${r.name} ${shortDay(r.reflected as string, today)}`)
-    : []
+  const reflectedNow = reflectedOfSources(sources)
+  const earliest = allSources ? reflectedNow.earliest : null
+  const { latest, slowest } = reflectedNow
 
   const header = {
     title: C.title,
@@ -924,23 +919,24 @@ export function SalesView({
       )
     },
   }
-  const actions = [
-    exportAction,
-    {
+  const byKey = {
+    export: exportAction,
+    pick: {
       label: C.pick.open,
       onPress: (o: HTMLElement | null) => {
         opener.current = o
         setPicking(true)
       },
     },
-    {
+    ask: {
       label: C.ask.open,
       onPress: (o: HTMLElement | null) => {
         opener.current = o
         setAsking(true)
       },
     },
-  ]
+  }
+  const actions = HEADER_ACTIONS.map((k) => byKey[k])
   const overlays = (
     <>
       <TilePicker
@@ -1073,13 +1069,16 @@ export function SalesView({
                     label: C.status.lastSuccess,
                     value: s.lastSuccessAt ?? C.status.never,
                   },
-                  ...(latest
+                  ...(earliest
                     ? [
                         {
                           label: C.status.reflected,
                           value: C.status.reflectedValue(
-                            monthDay(latest, today),
-                            behind,
+                            monthDay(earliest, today),
+                            slowest,
+                            latest && latest > earliest
+                              ? shortDay(latest, today)
+                              : null,
                           ),
                         },
                       ]
@@ -1215,11 +1214,21 @@ export function SalesLoading({
           ? `${period.period}(${C.days(period.days)})`
           : undefined,
       }}
-      // 불러오는 동안은 잠깐 못 씀(kui 규칙 29) — 자리가 흔들리지 않게 단추는 그대로
-      secondaryActions={[
-        { label: C.pick.open, onPress: () => {}, isDisabled: true },
-        { label: C.ask.open, onPress: () => {}, isDisabled: true },
-      ]}
+      // 불러오는 동안은 잠깐 못 씀(kui 규칙 29) — 자리가 흔들리지 않게 본 화면과 같은 단추 · 같은 차례(HEADER_ACTIONS · R-356)
+      secondaryActions={HEADER_ACTIONS.map((k) =>
+        k === "export"
+          ? {
+              label: C.export.open,
+              menu: [],
+              onAction: () => {},
+              isDisabled: true,
+            }
+          : {
+              label: k === "pick" ? C.pick.open : C.ask.open,
+              onPress: () => {},
+              isDisabled: true,
+            },
+      )}
     >
       <Skeleton shape="line" width="60%" />
       <StatTiles label={T.label} tiles={[]} isLoading skeletonTiles={8} />

@@ -826,18 +826,20 @@ describe("파일로 넣는 곳(결정 8-6 ① · REQ-27 · T-59 · E36 · E37)",
     expect((await put(d1)).ok).toBe(true)
     expect((await wm(acc)).last_window_to).toBe(d2)
     // API 곳: 수집이 끝날 때(finish)도 같음 — 옛 기간은 물리지 않고 새 기간은 나아감 · 다른 칸(마지막 성공 시각)은 고침
+    // 기간 끝 날은 다음 날(한국 09:00)에 받은 꼴 — 수집기는 받은 날(진행 중)을 기간 끝으로 적지 않는다(doneDay · R-353)
     const p = await accountId(URL_A, "b1", "mall-p")
+    const at = (/** @type {string} */ to) => `${addDays(to, 1)}T00:00:00.000Z`
     const done = async (/** @type {string} */ to) => {
       const j = await running(p, "recollect")
       await finish(db, ctx("w1"), j, {
-        last_success_at: `${to}T00:00:00.000Z`,
+        last_success_at: at(to),
         last_window_to: to,
       })
     }
     await done(d2)
     await done(d1)
     expect(await wm(p)).toEqual({
-      last_success_at: `${d1}T00:00:00.000Z`,
+      last_success_at: at(d1),
       last_window_to: d2,
     })
     await done(today)

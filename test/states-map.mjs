@@ -996,7 +996,7 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/recon?state=rejected",
-        texts: ["기간은 90일까지 고를 수 있습니다", "지난 30일로 되돌렸습니다"],
+        texts: ["기간은 90일까지 고를 수 있습니다", "최근 30일로 되돌렸습니다"],
       },
     ],
   },

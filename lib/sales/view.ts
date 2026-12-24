@@ -11,6 +11,7 @@ import {
   daysBetween,
   kstToday,
   parseSalesQuery,
+  reflectedOfSources,
   type ParseError,
   type Params,
   type SalesQuery,
@@ -365,14 +366,11 @@ export async function loadSales(
     ),
   ])
 
-  // 「○○까지 반영됨」 — 받은 적 있는 곳 가운데 가장 이른 날(다 받은 날까지만 믿을 수 있음)
-  const reflectedDays = [
+  // 「○○까지 반영됨」 — 받은 적 있는 곳 가운데 가장 이른 날(다 받은 날까지만 믿을 수 있음 · 수집 상태 칸과 같은 함수 — R-354)
+  const { earliest } = reflectedOfSources([
     ...(channels.ok ? channels.data : []),
     ...(ads.ok ? ads.data : []),
-  ]
-    .map((r) => r.reflected)
-    .filter((x): x is string => x !== null)
-    .sort()
+  ])
 
   return {
     today,
@@ -382,7 +380,7 @@ export async function loadSales(
     hasAny,
     periodText: periodTextOf(query.from, query.to, today),
     days: daysBetween(query.from, query.to),
-    reflected: reflectedDays[0] ?? null,
+    reflected: earliest,
     tiles,
     filters,
     summary,

@@ -5,6 +5,7 @@
 // - 세션의 DB만 읽는다(고객사 인자 없음)
 // 금액은 BigInt(원). 부가세 제외 · 비율 · 증감은 lib/sales/query.ts의 정수 도우미로 만든다
 import { Prisma, type PrismaClient } from "@prisma/client"
+import { capByFetch } from "../collect/time.mjs"
 import {
   addDays,
   changePct,
@@ -468,7 +469,8 @@ export async function brands(
  * 곳 이름이 아니라 watermark의 꼴로 읽는다(곳 이름 목록이면 새 곳이 빠짐 — 정산서 L이 「아직 받지 않음」으로 보인 R-324):
  * - 날짜 `last_window_to`(끝 포함 — P · O · G · M · 정산서 P · O · 은행 K)
  * - 시각 `last_window_to`([since, until) 끝 뺌 — C · 정산서 C) → 그 시각 바로 앞의 한국 날짜
- * - 기간 끝 없이 수정 시각으로 받는 곳(L · 정산서 L)은 마지막 성공 시각의 한국 날짜까지
+ * - 기간 끝 없이 수정 시각으로 받는 곳(L · 정산서 L의 옛 기록)은 마지막 성공 시각의 한국 날짜 앞날까지(그날은 받는 중 — R-353)
+ * - 모두 마지막 성공 시각에 진행 중이던 날 앞까지로 누름(lib/collect/time.mjs capByFetch — R-353)
  * 그날이 오늘 이후(아직 진행 중)면 어제. 받은 적 없으면 null. 모든 어댑터의 watermark가 날짜를 내는지 test/unit/sales-query.test.mjs가 본다
  */
 export function reflectedThrough(
@@ -476,7 +478,8 @@ export function reflectedThrough(
   today: string,
 ): string | null {
   const w = watermark ?? {}
-  const end = w.last_window_to
+  // 마지막 성공 때 진행 중이던 날 앞까지만(R-353 — 규칙 앞에 적힌 값 · 옛 L 기록의 「받은 날」도 여기서 전날로)
+  const end = capByFetch(w.last_window_to, w.last_success_at)
   const kst = (t: number) =>
     new Date(t + 9 * 3600_000).toISOString().slice(0, 10)
   let day: string | null = null
@@ -486,7 +489,7 @@ export function reflectedThrough(
     if (!Number.isNaN(t)) day = kst(t - 1)
   } else if (end == null && typeof w.last_success_at === "string") {
     const t = Date.parse(w.last_success_at)
-    if (!Number.isNaN(t)) day = kst(t)
+    if (!Number.isNaN(t)) day = addDays(kst(t), -1)
   }
   if (!day) return null
   const yesterday = addDays(today, -1)

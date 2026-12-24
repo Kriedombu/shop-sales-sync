@@ -28,9 +28,9 @@ import {
   type StatusTone,
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
-import { addDays } from "@/lib/collect/time.mjs"
 import {
   DETAIL_TABS,
+  overviewPresets,
   type DetailTab as Tab,
   type HistoryFilter,
   type OverviewPeriod,
@@ -351,8 +351,7 @@ function OverviewTab({
   const router = useRouter()
   const path = usePathname()
   const { period, today, days } = data
-  const d7 = { from: addDays(today, -6), to: today }
-  const d30 = { from: addDays(today, -29), to: today }
+  const { d7, d30 } = overviewPresets(today)
   const base = `/connections/${conn.id}`
   const fileEmpty = conn.file && !conn.hasFileRows
   const total = "error" in days ? 0 : days.reduce((n, d) => n + d.jobs, 0)

@@ -217,6 +217,27 @@ export function changePct(cur: bigint, prev: bigint | null): string | null {
 }
 
 /**
+ * 반영 기준 — 곳마다 다 받은 마지막 날 가운데 가장 이른 날(머리 「○○까지 반영」 · 잠정 띠 · 수집 상태 칸이 함께 씀 · R-354).
+ * 둘이 따로 세던 때 머리는 가장 이른 날, 수집 상태 칸은 가장 늦은 날을 적어 한 화면에 반영 기준이 둘로 보였다.
+ * slowest: 가장 이른 날인 곳 이름(곳마다 날이 다를 때만) · latest: 가장 늦은 날
+ */
+export function reflectedOfSources(
+  rows: readonly { name: string; reflected: string | null }[],
+): { earliest: string | null; latest: string | null; slowest: string[] } {
+  const days = rows
+    .map((r) => r.reflected)
+    .filter((x): x is string => x !== null)
+    .sort()
+  const earliest = days[0] ?? null
+  const latest = days.at(-1) ?? null
+  const slowest =
+    earliest !== null && latest !== null && latest > earliest
+      ? rows.filter((r) => r.reflected === earliest).map((r) => r.name)
+      : []
+  return { earliest, latest, slowest }
+}
+
+/**
  * 고른 기간이 반영 기준(다 받은 마지막 날) 뒤에 걸치는지 — 머리 띠 · 칸 증감 · 일별 표 「잠정」이 함께 씀
  * none: 다 받음 · tail: 뒤쪽만 받는 중 · all: 기간 전체가 받는 중(오늘 하루 · 0 – 06시의 「어제」 — R-330의 빈틈 R-341)
  */
