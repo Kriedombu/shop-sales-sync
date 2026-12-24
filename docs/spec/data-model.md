@@ -105,7 +105,7 @@
 | `webhook_delivery` 웹훅 보낸 기록 | `notification_id` · `endpoint_id` · `status`(`pending` · `sent` · `failed`) · `attempts` · `last_error null` · `sent_at null`                                                                                    | (`notification_id`, `endpoint_id`) 기본 키 |
 
 - 알림 줄은 **일이 일어난 트랜잭션 안에서** `INSERT … ON CONFLICT (idem_key) DO NOTHING`으로 쌓습니다 — 트랜잭션이 되돌려지면 알림도 없고(헛알림 0), 같은 일을 두 번 세어도 한 줄(T-65)
-  - `idem_key`: `job_failed_final:<작업>:<그 작업의 몇 번째 끝내 실패>`(시도 횟수는 다시 돌리기가 0으로 되돌려 겹침) · `source_auto_paused:<계정>:<멈춘 시각>` · `anomaly:<지표>:<브랜드>:<날>` · `report_daily:<날>` · `report_weekly:<ISO 주>`
+  - `idem_key`: `job_failed_final:<작업>:<시도>`(다시 돌리기는 시도를 0으로 되돌리므로 같은 작업의 다시 끝내 실패는 같은 키 — 겹쳐 보내지 않음 · T-65) · `source_auto_paused:<계정>:<멈춘 시각>` · `anomaly:<지표>:<브랜드>:<날>` · `report_daily:<날>` · `report_weekly:<ISO 주>`
   - 꺼 둔 종류(`notification_rule.enabled = false`)는 쌓지 않습니다
 - **이상 감지**(REQ-28): 한 실행이 집계를 고친 뒤 어제(한국 날짜)의 지표(매출 · 광고비 · ROAS)를 앞 7일 평균과 견줘 `|변화율| ≥ pct`이면 한 줄(T-60). 앞 7일에 빈 날이 있으면 견주지 않습니다
 - **정기 보고**(REQ-23): 예약 실행이 정한 시각(`hour` · 한국 시각) 뒤 첫 실행에서 한 번(키가 날 · 주라서 두 번째 실행은 0줄 · T-55). 본문은 어제 지표 넷과 수집 상태 요약

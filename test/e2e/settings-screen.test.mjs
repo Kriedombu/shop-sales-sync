@@ -375,6 +375,43 @@ describe("뒤로 · 앞으로로 돌아오면 다시 받음(이월 장부 C-030)
   )
 })
 
+describe("다른 탭에서 계정이 바뀜(팩토리 결함 꼴 계정-10 ② · R-337)", () => {
+  it(
+    "탭 A(고객사 A 비용) · 탭 B에서 고객사 B로 로그인 → 탭 A가 새로 읽어 고객사 B · 탭 B 로그아웃 → 탭 A는 로그인으로",
+    async () => {
+      const a = await as("demo-a", "/settings/costs")
+      await seen(a, "고객사 A")
+      const b = await openPage(a.browserContext())
+      await b.setViewport({ width: 1280, height: 900 })
+      // 로그아웃 없이 다른 계정으로 로그인(로그인 화면의 체험 단추와 같은 요청) → 탭 B가 새 세션의 화면을 엶
+      await b.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
+      await b.evaluate(() =>
+        fetch("/api/session", {
+          method: "POST",
+          body: new URLSearchParams({ account: "demo-b" }),
+          redirect: "manual",
+        }),
+      )
+      await b.goto(`${srv.base}/`, { waitUntil: "networkidle0" })
+      await seen(b, "고객사 B")
+      // 탭 A: 옛 고객사 화면 그대로 두면 저장이 고객사 B로 간다 — 새로 읽어 고객사 B
+      await seen(a, "고객사 B")
+      expect(await a.evaluate(() => document.body.innerText)).not.toContain(
+        "고객사 A",
+      )
+      // 탭 B 로그아웃 → 탭 A는 로그인으로
+      await b.click('button[data-slot="admin-user"]')
+      await aria(b, "로그아웃", "menuitem").click()
+      await b.waitForFunction(() => location.pathname === "/login")
+      await a.waitForFunction(() => location.pathname === "/login", {
+        timeout: 30000,
+      })
+      await a.browserContext().close()
+    },
+    LONG,
+  )
+})
+
 describe("권한 없음(조회자 — E26)", () => {
   it(
     "비용 · 목표: 문구 · 표 읽기 전용 · 파일 넣기 비활성 · 목표 저장 비활성 / 멤버: 초대 비활성 · 행 메뉴 비활성",

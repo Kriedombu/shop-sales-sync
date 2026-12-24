@@ -12,6 +12,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!s) return children
   return (
     <AppShell
+      sessionKey={`${s.tenant}:${s.operatorId}`}
       operatorName={s.operatorName}
       tenantLabel={`${COPY.frame.tenant(s.tenant)} · ${COPY.demoBadge}`}
       isViewer={s.role !== "admin"}

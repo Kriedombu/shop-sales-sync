@@ -7,10 +7,9 @@
 // 감싸개는 훅이 아니라 router를 못 쓴다 → 이벤트를 내고, 셸(app/(app)/shell.tsx)의 useSessionEnded()가 로그인으로 보낸다
 import { unstable_rethrow, useRouter } from "next/navigation"
 import { useEffect } from "react"
+import { SESSION_ENDED } from "./session-events"
 import { COPY } from "@/app/copy"
 import type { ActionResult } from "@/lib/auth/guard"
-
-const SESSION_ENDED = "sss:session-ended"
 
 /** 셸에서 한 번 — 세션 끝남 이벤트를 받으면 로그인으로(돌아올 주소는 지금 화면: 경로 + 조건) */
 export function useSessionEnded() {

@@ -33,6 +33,7 @@ import { useUnread } from "@/lib/client/notes-read"
 import { BackScroll } from "@/lib/client/back-scroll"
 import { COPY } from "@/app/copy"
 import { useSessionEnded } from "@/lib/client/safe-action"
+import { useSessionTabs } from "@/lib/client/session-tabs"
 import { unreadText } from "@/lib/data/notifications-query"
 
 const S = COPY.screens
@@ -174,6 +175,7 @@ export function FaultBand({
 }
 
 export default function AppShell({
+  sessionKey,
   operatorName,
   tenantLabel,
   isViewer = false,
@@ -182,6 +184,8 @@ export default function AppShell({
   now,
   children,
 }: {
+  /** 이 탭의 세션 열쇠(고객사:담당자) — 다른 탭에서 바뀌면 따라감(R-337) */
+  sessionKey: string
   operatorName: string
   tenantLabel: string
   isViewer?: boolean
@@ -196,6 +200,7 @@ export default function AppShell({
   const pathname = usePathname()
   const logout = useRef<HTMLFormElement>(null)
   useSessionEnded()
+  const leaving = useSessionTabs(sessionKey)
   const shown = useUnread(unread)
   return (
     <NextNavLocation>
@@ -212,7 +217,10 @@ export default function AppShell({
             [
               {
                 label: COPY.home.logout,
-                onPress: () => logout.current?.requestSubmit(),
+                onPress: () => {
+                  leaving()
+                  logout.current?.requestSubmit()
+                },
               },
             ],
           ],
