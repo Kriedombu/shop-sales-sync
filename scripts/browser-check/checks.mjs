@@ -1970,11 +1970,24 @@ export const CHECKS = [
       await b.getByRole("menuitem", { name: "로그아웃" }).click()
       await b.waitForURL(/\/login/, { timeout: 10000 })
       await a.bringToFront()
-      await a
+      // 갈래 둘(R-338): ① 탭 알림(R-337 — BroadcastChannel)을 받은 첫 탭은 누르기 전에 로그인 화면으로 감
+      // ② 알림이 없는 브라우저(BroadcastChannel 없음)는 옛 화면이 남음 → 「지금 수집」을 눌러 행동 때 거절(R-312)을 봄
+      const run = a
         .getByRole("button", { name: "지금 수집" })
         .filter({ visible: true })
         .first()
-        .click()
+      const first = await until(
+        async () => {
+          if (new URL(a.url()).pathname === "/login") return "login"
+          if (await run.isVisible().catch(() => false)) return "screen"
+          return null
+        },
+        { timeout: 10000 },
+      )
+      if (first === "screen") {
+        // 알림이 늦게 와 누르기 직전에 로그인으로 갈 수 있음 — 그때도 갈래 ①
+        await run.click({ timeout: 5000 }).catch(() => {})
+      }
       const said = await until(
         async () => {
           if (new URL(a.url()).pathname === "/login")
@@ -1987,7 +2000,11 @@ export const CHECKS = [
       t.rec(
         "L 다른 탭에서 로그아웃",
         said ? "통과" : "결함",
-        `다른 탭에서 로그아웃한 뒤 첫 탭에서 「지금 수집」 → ${said ?? "로그인 안내 없음"}`,
+        first === "screen"
+          ? `다른 탭에서 로그아웃한 뒤 첫 탭에 옛 화면이 남음(탭 알림 없음) → 「지금 수집」 → ${said ?? "로그인 안내 없음"}`
+          : first === "login"
+            ? `다른 탭에서 로그아웃한 뒤 첫 탭이 누르기 전에 ${said ?? "로그인 안내 없음"}(탭 알림)`
+            : `다른 탭에서 로그아웃한 뒤 첫 탭이 10초 동안 로그인 화면도 옛 화면도 아님 → ${said ?? "로그인 안내 없음"}`,
       )
       await ctx.close()
     },

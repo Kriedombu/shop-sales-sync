@@ -207,3 +207,68 @@ describe("점검은 목록을 기다린 뒤 있음 · 없음을 정함(R-323)", 
     ).toEqual([])
   })
 })
+
+/**
+ * 위반: 한 페이지에서 로그아웃한 뒤, 다른 페이지가 로그인 화면으로 갔는지 보지 않고 곧바로 누름(R-338).
+ * 셸은 다른 탭의 로그아웃을 알림으로 받아 남은 탭을 로그인으로 보낸다(R-337) — 옛 화면 단추를 기다리면 「확인 못 함」.
+ * 점검 하나(`id: "…"` 마디)마다: 「로그아웃」 메뉴를 누른 페이지 X 뒤에 다른 페이지 Y의 누름(`.click(`)이 있으면, 그 사이에 `"/login"` 갈래가 있어야 함
+ * @param {string} src
+ */
+export function logoutOtherTabViolations(src) {
+  return src
+    .split(/\n\s*\{\n\s*id: "/)
+    .slice(1)
+    .flatMap((block) => {
+      const id = block.slice(0, block.indexOf('"'))
+      const out = block.match(
+        /await (\w+)\.getByRole\("menuitem", \{ name: "로그아웃" \}\)\.click\(\)/,
+      )
+      if (!out || out.index === undefined) return []
+      const after = block.slice(out.index + out[0].length)
+      // 다른 페이지(Y)의 누름: `await Y` 로 시작하는 문장(다음 `await`까지 — 여러 줄 사슬)에 `.click(`이 있음
+      const starts = [...after.matchAll(/await (\w+)/g)]
+      const other = starts.find(
+        (m, i) =>
+          m[1] !== out[1] &&
+          after
+            .slice(m.index ?? 0, starts[i + 1]?.index ?? after.length)
+            .includes(".click("),
+      )
+      if (!other) return []
+      return after.slice(0, other.index).includes('"/login"') ? [] : [id]
+    })
+}
+
+describe("다른 탭 로그아웃 뒤 점검은 로그인 화면 갈래를 먼저 봄(R-338)", () => {
+  it("점검 파일에 그 꼴이 없음", () => {
+    expect(
+      logoutOtherTabViolations(
+        readFileSync(join(BC_DIR, "checks.mjs"), "utf8"),
+      ),
+    ).toEqual([])
+  })
+  it("검사가 옛 꼴을 잡음(위반 주입)", () => {
+    const head = `  {
+    id: "L 견본",
+    async run(t) {
+      await b.getByRole("menuitem", { name: "로그아웃" }).click()
+      await b.waitForURL(/\\/login/, { timeout: 10000 })
+`
+    const old = `${head}      await a
+        .getByRole("button", { name: "지금 수집" })
+        .first()
+        .click()
+    },
+  },`
+    const ok = `${head}      if (new URL(a.url()).pathname === "/login") return
+      await a.getByRole("button", { name: "지금 수집" }).click()
+    },
+  },`
+    const same = `${head}      await b.getByRole("link", { name: "로그인" }).click()
+    },
+  },`
+    expect(logoutOtherTabViolations(`[\n${old}\n]`)).toEqual(["L 견본"])
+    expect(logoutOtherTabViolations(`[\n${ok}\n]`)).toEqual([])
+    expect(logoutOtherTabViolations(`[\n${same}\n]`)).toEqual([])
+  })
+})

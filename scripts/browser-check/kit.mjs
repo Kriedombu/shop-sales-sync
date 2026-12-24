@@ -79,6 +79,17 @@ export function kit({ browser, base, engine, errors }) {
             ? route.abort()
             : route.continue(),
       )
+    // no-bc: BroadcastChannel을 지움 — 탭 알림(R-337)이 없는 브라우저처럼. 점검 「L 다른 탭에서 로그아웃」이 갈래 ②(행동 때 거절)로 가는지(R-338)
+    if (inject.includes("no-bc"))
+      await ctx.addInitScript(() => {
+        delete (/** @type {any} */ (window).BroadcastChannel)
+      })
+    // drop-action: 서버 동작 요청(next-action 머리) · 화면 받기(rsc 머리)를 모두 끊음 — no-bc와 함께 로그인 안내가 나지 않는 앱 결함을 흉내(R-338 빨강 확인)
+    if (inject.includes("drop-action"))
+      await ctx.route("**/*", (route) => {
+        const h = route.request().headers()
+        return h["next-action"] || h["rsc"] ? route.abort() : route.continue()
+      })
     // no-early: 수화 전 누름 재생(app/early-press.tsx)을 끔 — 점검 14 「늦게 붙음」이 빨강을 내는지
     if (inject.includes("no-early"))
       await ctx.addInitScript(() => {
