@@ -109,6 +109,26 @@ export function kit({ browser, base, engine, errors }) {
           document.head.append(st)
         }),
       )
+    // wrap · misalign: 단추 글을 좁혀 꺾고 · 첫 단추를 3px 내림 — 점검 18 「모양」이 빨강을 내는지(C-027)
+    if (inject.includes("wrap") || inject.includes("misalign"))
+      await ctx.addInitScript(
+        (/** @type {{ wrap: boolean, misalign: boolean }} */ o) =>
+          document.addEventListener("DOMContentLoaded", () => {
+            const st = document.createElement("style")
+            st.textContent =
+              (o.wrap
+                ? "main button { max-width: 3em !important; white-space: normal !important; }"
+                : "") +
+              (o.misalign
+                ? "main button { position: relative !important; top: 3px !important; }"
+                : "")
+            document.head.append(st)
+          }),
+        {
+          wrap: inject.includes("wrap"),
+          misalign: inject.includes("misalign"),
+        },
+      )
     return ctx
   }
 

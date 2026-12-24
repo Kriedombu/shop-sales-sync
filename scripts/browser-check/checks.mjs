@@ -3,7 +3,9 @@
 // 판정: 통과 · 결함 · 관찰(사람 눈 · 엔진 흉내의 한계 — 종료 코드에 들지 않음) · 확인 못 함(점검이 돌지 못함 — 종료 코드 1).
 // 기준(시간 · 폭)은 앞 회차 점검(백엔드 잎 docs/브라우저-점검-W7.md)과 같게 — 뒤로 · 앞으로 1.5초 · 스크롤 80px · 가로 넘침 1px
 import { q } from "../../test/collect-kit.mjs"
+import { writeFileSync } from "node:fs"
 import { fmt, pathOf, rawGoto, short, squash, until } from "./kit.mjs"
+import { shapeScan } from "./shape.mjs"
 
 /** @typedef {ReturnType<import("./kit.mjs").kit> & { engine: string, base: string, out: string, rec: (id: string, v: import("./limits.mjs").Verdict, d: string) => void, devices: Record<string, any>, url: string, data: { conn: string, file: string, job: string, invite: string, inbox: string } }} T */
 
@@ -1480,6 +1482,65 @@ export const CHECKS = [
       await ctx.close()
     },
   })),
+
+  // ── 18 모양 — 꺾임 · 같은 줄 세로 가운데 · 같은 목적지(이월 장부 C-027 · 넘침은 12) ──
+  {
+    id: "18 모양",
+    /** @param {T} t */
+    async run(t) {
+      /** @type {string[]} */
+      const wraps = []
+      /** @type {string[]} */
+      const misaligned = []
+      /** @type {string[]} */
+      const rows = []
+      const list = [...screens(t.data), ...openScreens(t.data)]
+      for (const width of [360, 768, 1280]) {
+        const ctx = await t.newCtx({ viewport: { width, height: 800 } })
+        await t.login(ctx)
+        const page = await t.newPage(ctx)
+        for (const s of list) {
+          await page.goto(s)
+          await settle(page)
+          const r = await page.evaluate(shapeScan)
+          if (r.wraps.length)
+            wraps.push(`${s} @${width} ${r.wraps.slice(0, 3).join(", ")}`)
+          if (r.misaligned.length)
+            misaligned.push(
+              `${s} @${width} ${r.misaligned.slice(0, 3).join(", ")}`,
+            )
+          if (width === 1280)
+            for (const g of r.targets)
+              rows.push(`| ${s} | ${g.href} | ${g.shapes.join("<br>")} |`)
+        }
+        await ctx.close()
+      }
+      t.rec(
+        "18 모양 — 한 줄이어야 할 것이 꺾임",
+        wraps.length ? "결함" : "통과",
+        wraps.length
+          ? `꺾임 ${wraps.length}곳: ${wraps.slice(0, 6).join(" / ")}`
+          : `화면 ${list.length}곳 × 폭 셋 꺾임 없음`,
+      )
+      t.rec(
+        "18 모양 — 같은 줄 세로 가운데 1px",
+        misaligned.length ? "결함" : "통과",
+        misaligned.length
+          ? `어긋남 ${misaligned.length}곳: ${misaligned.slice(0, 6).join(" / ")}`
+          : `화면 ${list.length}곳 × 폭 셋 어긋남 없음`,
+      )
+      const file = `same-target-${t.engine}.md`
+      writeFileSync(
+        `${t.out}/${file}`,
+        `# 같은 목적지 목록(${t.engine} · 폭 1280 · 사람 판정 — 이월 장부 C-027)\n\n| 화면 | 목적지 | 모양(태그[슬롯]「글」 @자리) |\n| ---- | ---- | ---- |\n${rows.join("\n")}\n`,
+      )
+      t.rec(
+        "18 모양 — 같은 목적지 목록",
+        "관찰",
+        `${rows.length}묶음 — ${file}(사람 판정)`,
+      )
+    },
+  },
 
   // ── 13 다크 모드 · 고대비 · 움직임 줄이기 ──
   {
