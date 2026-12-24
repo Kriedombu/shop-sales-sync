@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { describe, expect, it } from "vitest"
 import { aiModeCheck, envNames } from "../../scripts/deploy/ai-mode.mjs"
+import { ownProposal } from "../../lib/agent/config.mjs"
 import { systemPrompt } from "../../lib/agent/loop"
 import {
   aiMode,
@@ -351,5 +352,14 @@ describe("배포 환경 값 검사 — 공개 배포의 실제 AI 모드 값 거
       line: expect.stringContaining("AI_MODE"),
     })
     expect(aiModeCheck(envNames(ls(["ANTHROPIC_API_KEY"]))).ok).toBe(false)
+  })
+})
+
+describe("실행 머리 배지가 따르는 제안(R-332 — 목록과 같은 기준)", () => {
+  it("이 실행이 만든 첫 제안 · 다시 보인 다른 실행의 제안은 세지 않음 · 없으면 undefined", () => {
+    const other = { id: "p-old", runId: "r-old", status: "expired" }
+    const mine = { id: "p-new", runId: "r-1", status: "executed" }
+    expect(ownProposal({ id: "r-1", proposals: [other, mine] })).toBe(mine)
+    expect(ownProposal({ id: "r-1", proposals: [other] })).toBeUndefined()
   })
 })

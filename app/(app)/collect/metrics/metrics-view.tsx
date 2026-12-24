@@ -320,6 +320,7 @@ export function MetricsView({ data }: { data: MetricsData }) {
             noJobs
           ) : (
             <Stack gap="item">
+              <small>{M.jobsChart.jobsCaption}</small>
               <Bars
                 name={M.jobsChart.jobs}
                 isInteger
@@ -330,6 +331,7 @@ export function MetricsView({ data }: { data: MetricsData }) {
                   value: d.jobs,
                 }))}
               />
+              <small>{M.jobsChart.failedCaption(m.total.failed)}</small>
               <Bars
                 name={M.jobsChart.failed}
                 isInteger

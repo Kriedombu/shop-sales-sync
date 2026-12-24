@@ -12,7 +12,7 @@ import {
   it,
 } from "vitest"
 import { enqueue } from "../../lib/collect/queue.mjs"
-import { addDays, kstDay } from "../../lib/collect/time.mjs"
+import { addDays, kstDay, kstStart } from "../../lib/collect/time.mjs"
 import {
   connectionDays,
   CONNECTIONS_PAGE_SIZE,
@@ -45,8 +45,11 @@ const s = { db }
 const admin = { db, operatorId: "demo-a", tenant: "a" }
 let seq = 0
 const rid = () => `conn-r-${++seq}`
-const NOW = Date.now()
+// 기준 시각은 오늘 한국 12:00으로 고정 — 「데이터 늦음」은 한국 08:00 전후로 기준 날이 달라서(돌리는 시각에 따라 결과가 바뀌지 않게 — R-310 꼴)
+const NOW = kstStart(kstDay(Date.now())) + 12 * 3600_000
 const TODAY = kstDay(NOW)
+/** 같은 날 한국 07:00 — 06시 예약 뒤 여유 안이라 그저께까지면 정상 */
+const MORNING = kstStart(TODAY) + 7 * 3600_000
 const all = connFilterOf({})
 
 beforeAll(() => {
@@ -152,6 +155,9 @@ describe("연결 목록 · 상세(SC-6)", () => {
       state: "late",
       reflected: addDays(TODAY, -2),
     })
+    // 아침(08:00 전)에는 반영 기준이 끝난 날까지라 그저께가 정상 — 늦음이 아님(블랙박스 채점 1회차 · 반쪽 날 빼기)
+    const morning = await listConnections(s, all, MORNING)
+    expect(morning.rows.find((x) => x.id === id.pLate)?.state).toBe("ok")
     expect(by[id.oFail]).toMatchObject({
       state: "failed",
       lastError: "auth_invalid",

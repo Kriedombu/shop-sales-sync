@@ -68,6 +68,25 @@ describe("문구 검사", () => {
       expect(styleViolations(one(f, `const c = ${good}`)), good).toEqual([])
   })
 
+  it("② 조사 — 괄호 조사 · 값 뒤 고정 조사는 빨강, 도우미로 고르면 초록(블랙박스 채점 1회차)", () => {
+    const f = "app/copy.ts"
+    for (const bad of [
+      "(who) => `${who}이(가) 승인`",
+      "(name) => `${name}을(를) 뺍니다.`",
+      "(what) => `${what}은 관리자에게 부탁하십시오.`",
+      "(next) => `${next}으로 줄입니다.`",
+      "(tab) => `${tab}를 불러오지 못했습니다`",
+    ])
+      expect(styleViolations(one(f, `const c = ${bad}`)), bad).toHaveLength(1)
+    for (const good of [
+      "(who) => `${who}${iGa(who)} 승인`",
+      "(n) => `${n}원으로 줄입니다.`",
+      "(n) => `${n}이상`",
+      '"고객사 A가 승인"',
+    ])
+      expect(styleViolations(one(f, `const c = ${good}`)), good).toEqual([])
+  })
+
   it("② 모델 지시문 표시가 붙은 선언과 개발자 글은 뺌 — 표시가 없으면 빨강", () => {
     const f = "lib/agent/x.ts"
     const prompt = 'export function sys() {\n  return ["너는 도우미다."]\n}'

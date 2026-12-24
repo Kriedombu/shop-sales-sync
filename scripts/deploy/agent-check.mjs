@@ -5,7 +5,7 @@
 //   A3 급증을 묻고 → 제안 카드 → 「승인」 → 확인 창 「승인하고 실행」 → 카드 결과 글
 //   A4 DB: 승인한 카드의 제안(이번 실행의 제안 가운데 누른 단추가 든 카드) executed · 매체 예산(모의 매체 표) = 제안 금액 · 이번 실행 모두 mode=mock · 토큰 0 · 응답 어디에도 키 꼴(sk-ant-) 없음
 //   A5 기록 한 건 서랍(/agent/<ID> → /agent?run=)에 질문 → 모델 왕복 → 도구 → 답 · 제안 → 결정 → 실행이 시간 순서로
-// 남는 것: 이 실행 기록 · 바뀐 모의 예산 · 매체 G 어제 광고비의 급증(F13은 「바뀜으로 남음」 — 데모 자료). 사고 스위치는 한 번 쓰고 꺼진다
+// 남는 것: 이 실행 기록 · 매체 G 어제 광고비의 급증(F13은 「바뀜으로 남음」 — 데모 자료). 승인으로 바뀐 모의 예산은 판정 뒤 처음 값으로 되돌린다(D-058). 사고 스위치는 한 번 쓰고 꺼진다
 import puppeteer from "puppeteer"
 import { press, pressAction } from "../../test/e2e/press.mjs"
 
@@ -223,6 +223,22 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
         ? `승인한 카드 ${p.campaign_id} · 상태 ${after?.s} · 매체 예산 ${after?.budget} · 제안 ${p.won}`
         : "누른 카드의 제안을 찾지 못함",
     )
+    // 판정 뒤 그 캠페인의 모의 예산을 데모 처음 값(시드)으로 되돌린다 — 줄을 지우면 모의 매체가 시드 값을 낸다(lib/mock/handlers.mjs budgetNow).
+    // 되돌리지 않으면 배포 확인마다 예산이 제안 비율만큼 줄어 쌓인다(블랙박스 1회차 — 광고비 150만 원대에 예산 15만 원대 · D-058)
+    if (p) {
+      const reset = await db(
+        `DELETE FROM mock.budget b USING agent_proposal p, source_credential c
+          WHERE p.id = $1::uuid AND c.account_id = p.account_id
+            AND b.client_id = c.client_id AND b.campaign_id = p.campaign_id
+          RETURNING b.campaign_id`,
+        [p.id],
+      )
+      check(
+        "A4 모의 예산 처음 값으로 되돌림",
+        reset.length === 1,
+        `지운 줄 ${reset.length}`,
+      )
+    }
     const runs = await db(
       `SELECT mode::text, input_tokens, output_tokens FROM agent_run WHERE started_at >= $1`,
       [startedAt],

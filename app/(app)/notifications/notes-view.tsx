@@ -215,7 +215,9 @@ export function NotesView({
                 </ButtonLink>
               </span>
             ) : null}
-            <small>{N.keep(data.all, NOTES_KEEP)}</small>
+            {data.all > NOTES_KEEP ? (
+              <small>{N.keep(data.all, NOTES_KEEP)}</small>
+            ) : null}
           </Stack>
         )}
       </ListPage>

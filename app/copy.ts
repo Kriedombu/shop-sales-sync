@@ -1,9 +1,28 @@
 // 화면 문구는 이 파일 하나에 모은다(합니다체 · 전달문 5-2절 10번)
-/** 주격 조사 — 끝 글자에 받침이 있으면 「이」 · 없거나 한글이 아니면 「가」(ROAS → 로아스) */
-const iGa = (w: string) => {
-  const c = w.charCodeAt(w.length - 1) - 0xac00
-  return c >= 0 && c <= 11171 && c % 28 !== 0 ? "이" : "가"
+/**
+ * 값 뒤 조사(블랙박스 채점 1회차 — 「담당자이(가)」 · 「빼기은」 · 「매체 M가」). 끝소리를 읽는 법으로 고른다:
+ * 한글은 받침 · 로마자는 읽는 이름(L 엘 · M 엠 · N 엔 · R 알만 받침) · 숫자는 읽는 소리(0 영 · 1 일 · 3 삼 · 6 육 · 7 칠 · 8 팔).
+ * 끝의 괄호 덧말(「모의몰 O(정산일 기준)」)과 공백 · 문장 부호는 건너뛴다. 받침 없음 0 · 받침 1 · ㄹ 받침 2
+ */
+const coda = (w: string): 0 | 1 | 2 => {
+  const t = w.replace(/\([^()]*\)\s*$/, "").replace(/[\s.,·…"'」』)\]]+$/, "")
+  const ch = t.at(-1) ?? ""
+  const c = ch.charCodeAt(0) - 0xac00
+  if (c >= 0 && c <= 11171) return c % 28 === 0 ? 0 : c % 28 === 8 ? 2 : 1
+  if (/[LR]/i.test(ch) || /[178]/.test(ch)) return 2
+  if (/[MN]/i.test(ch) || /[036]/.test(ch)) return 1
+  return 0
 }
+/** 주격 「이 / 가」 */
+const iGa = (w: string) => (coda(w) ? "이" : "가")
+/** 목적격 「을 / 를」 */
+const eulReul = (w: string) => (coda(w) ? "을" : "를")
+/** 보조사 「은 / 는」 */
+const eunNeun = (w: string) => (coda(w) ? "은" : "는")
+/** 「과 / 와」 */
+const waGwa = (w: string) => (coda(w) ? "과" : "와")
+/** 「으로 / 로」 — ㄹ 받침은 「로」 */
+const euro = (w: string) => (coda(w) === 1 ? "으로" : "로")
 
 export const COPY = {
   appName: "매출 · 광고비 통합",
@@ -110,8 +129,9 @@ export const COPY = {
       none: "고른 종류의 알림이 없습니다",
       more: (shown: number, total: number) =>
         `더 보기(${total}개 중 ${shown}개 보임)`,
+      /** 알림이 보이는 상한보다 많을 때만(지우지 않음 — 보관 기간은 README 「하지 않는 것」) */
       keep: (all: number, keep: number) =>
-        `보관: 최근 ${all.toLocaleString("ko-KR")}개 중 ${keep}개까지`,
+        `알림 ${all.toLocaleString("ko-KR")}개 가운데 최근 ${keep}개만 보입니다`,
       error: "알림을 불러오지 못했습니다",
       loading: "알림을 불러오는 중",
       settings: "알림 설정",
@@ -164,7 +184,7 @@ export const COPY = {
         failure: "끝내 실패 알림",
         failureHelp: "작업이 끝내 실패하면 바로 알립니다",
         autoPaused: "자동 멈춤 알림",
-        autoPausedHelp: "연결이 연속 실패로 자동으로 멈추면 바로 알립니다",
+        autoPausedHelp: "연결이 연속 끝내 실패로 자동으로 멈추면 바로 알립니다",
         recon: "입금 불일치 알림",
         reconHelp:
           "예약 수집 뒤 입금 대조에서 새로 불일치 건이 생기면 한 번 알립니다(같은 건은 다시 알리지 않음)",
@@ -329,8 +349,16 @@ export const COPY = {
               : `지난 ${days}일`,
         up: (pct: string, than: string) => `▲ ${pct}% ${than}보다`,
         down: (pct: string, than: string) => `▼ ${pct}% ${than}보다`,
-        flat: (than: string) => `${than}과 같음`,
+        flat: (than: string) => `${than}${waGwa(than)} 같음`,
         noCompare: "비교 기간: — (데이터 없음)",
+        /** 이번 기간에 받은 줄이 없을 때 칸의 까닭(README 시나리오 ① 「왜 비었는지를 칸마다」 · 블랙박스 채점 1회차 「0원 ▼100%」) */
+        empty: {
+          notYet: (through: string) =>
+            `반영 전 — ${through}까지 반영했습니다. 그 뒤 날은 다음 수집에 받습니다`,
+          failed:
+            "수집 실패 — 이 기간을 받지 못했습니다. 수집 로그에서 확인하십시오",
+          none: "데이터 없음 — 이 기간에 받은 매출 · 광고비가 없습니다",
+        },
         noAd: "광고비가 없습니다",
         simpleNote:
           "원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.",
@@ -421,6 +449,15 @@ export const COPY = {
         failed: "끝내 실패",
       },
       provisional: "잠정",
+      /** 그 곳의 반영 기준이 고른 기간 끝보다 앞 — 정상이어도 기간 뒤쪽은 아직 받지 않음 */
+      notYet: "반영 전",
+      /** 고른 기간 뒤쪽이 반영 기준보다 늦을 때 머리 띠(반쪽 날을 다 받은 날처럼 견주지 않게 — 블랙박스 채점 1회차) */
+      partial: {
+        title: (through: string) =>
+          `${through}까지 반영했습니다 — 그 뒤 날은 잠정입니다`,
+        description:
+          "그 뒤 날은 아직 다 받지 않은 값이라 다음 수집에서 바뀔 수 있습니다. 전날과 견준 증감도 잠정입니다.",
+      },
       none: "—",
       channels: {
         title: "채널별",
@@ -794,7 +831,7 @@ export const COPY = {
       errorHelp: "잠시 뒤 다시 시도하십시오. 다른 칸은 그대로 볼 수 있습니다.",
       viewerTitle: "관리자만 할 수 있습니다",
       viewerDescription: (what: string) =>
-        `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
+        `조회자로 보고 있습니다. ${what}${eunNeun(what)} 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
       none: "—",
     },
     costs: {
@@ -853,7 +890,7 @@ export const COPY = {
       empty: "아직 넣은 비용이 없습니다",
       emptyHelp: (target: string) =>
         `${target}마다 값과 적용 시작일을 넣고 저장하십시오. 엑셀 · CSV 파일로 한꺼번에 넣을 수도 있습니다.`,
-      error: (tab: string) => `${tab}를 불러오지 못했습니다`,
+      error: (tab: string) => `${tab}${eulReul(tab)} 불러오지 못했습니다`,
       file: {
         button: "엑셀 · CSV로 넣기",
         label: (tab: string) => `${tab} 엑셀 · CSV로 넣기`,
@@ -861,7 +898,7 @@ export const COPY = {
         help: "첫 줄 머리: 대상 · 값 · 적용 시작일(YYYY-MM-DD) — 내보낸 파일 꼴 그대로 넣을 수 있습니다.",
         export: "내보내기",
         exportLabel: (tab: string) => `${tab} 내보내기`,
-        exportItem: (format: string) => `${format}로 내려받기`,
+        exportItem: (format: string) => `${format}${euro(format)} 내려받기`,
         pending: "파일을 읽고 넣는 중…",
         done: (n: number) => `파일에서 ${n}줄을 넣었습니다.`,
         failed: "파일을 넣지 못했습니다 — 하나도 넣지 않았습니다",
@@ -980,7 +1017,8 @@ export const COPY = {
       toViewer: "조회자로 바꾸기",
       toAdmin: "관리자로 바꾸기",
       remove: "멤버에서 빼기",
-      removeTitle: (name: string) => `${name}을(를) 멤버에서 빼시겠습니까?`,
+      removeTitle: (name: string) =>
+        `${name}${eulReul(name)} 멤버에서 빼시겠습니까?`,
       removeNotes: [
         "그 멤버의 세션이 모두 끝나 바로 로그아웃됩니다.",
         "다시 들어오려면 새 초대 링크가 필요합니다.",
@@ -988,12 +1026,12 @@ export const COPY = {
       removeAction: "빼기",
       changed: "바꿨습니다",
       changedRole: (name: string, role: string) =>
-        `바꿨습니다 — ${name}은(는) 이제 ${role}입니다.`,
+        `바꿨습니다 — ${name}${eunNeun(name)} 이제 ${role}입니다.`,
       removed: (name: string) =>
-        `바꿨습니다 — ${name}을(를) 멤버에서 뺐습니다.`,
+        `바꿨습니다 — ${name}${eulReul(name)} 멤버에서 뺐습니다.`,
       failed: "바꾸지 못했습니다",
       lastAdminHelp: (name: string) =>
-        `${name}은(는) 마지막 관리자입니다. 다른 멤버를 관리자로 바꾼 뒤 다시 하십시오.`,
+        `${name}${eunNeun(name)} 마지막 관리자입니다. 다른 멤버를 관리자로 바꾼 뒤 다시 하십시오.`,
       pending: {
         title: "대기 중 초대",
         description:
@@ -1423,13 +1461,14 @@ export const COPY = {
         proposed: "제안 예산",
         daily: "일 예산",
         sentence: (cur: string, next: string) =>
-          `일 예산을 ${cur}에서 ${next}으로 줄이자고 제안합니다.`,
+          `일 예산을 ${cur}에서 ${next}${euro(next)} 줄이자고 제안합니다.`,
         yesterday: "어제 광고비",
         avg7: "앞 7일 평균",
         ratio: "배수",
         vsNow: (pct: string) => `지금보다 ${pct}`,
         window: (from: string, to: string) => `${from} – ${to} 기준`,
-        saves: (v: string) => `하루 광고비 ${v} 절감`,
+        // 예산을 줄인 폭 — 모의 광고비는 예산에 묶이지 않아(명세 api.md 결정 12-8 ①) 「광고비 절감」을 약속하지 않음(블랙박스 채점 1회차)
+        saves: (v: string) => `일 예산 ${v} 줄임`,
         reasonLabel: "AI가 쓴 까닭",
         detail: "근거 자세히 — 기록 보기",
         rejectSend: "거절하기",
@@ -1459,13 +1498,14 @@ export const COPY = {
           expired: "만료",
         },
         done: (who: string, at: string, before: string, after: string) =>
-          `${who}이(가) ${at}에 승인 · 매체 예산 ${before} → ${after}`,
-        rejectedBy: (who: string, at: string) => `${who}이(가) ${at}에 거절`,
+          `${who}${iGa(who)} ${at}에 승인 · 매체 예산 ${before} → ${after}`,
+        rejectedBy: (who: string, at: string) =>
+          `${who}${iGa(who)} ${at}에 거절`,
         already: "이미 처리된 제안입니다",
       },
       confirm: {
         title: "예산을 바꾸시겠습니까?",
-        warn: "매체 예산이 바로 바뀝니다. 앞으로의 광고비에만 걸리고 지난 광고비는 바뀌지 않습니다",
+        warn: "매체 예산이 바로 바뀝니다. 지난 광고비는 바뀌지 않습니다",
         action: "승인하고 실행",
         pending: "실행하는 중",
         cancel: "취소",
@@ -1478,7 +1518,7 @@ export const COPY = {
       },
       result: {
         executed: (after: string) =>
-          `승인했습니다. 매체 예산을 ${after}으로 바꿨습니다`,
+          `승인했습니다. 매체 예산을 ${after}${euro(after)} 바꿨습니다`,
         rejected: "거절했습니다",
         media_error: "매체가 예산을 바꾸지 못했습니다",
         budget_changed: "제안 뒤 예산이 바뀌어 실행하지 않았습니다",
@@ -1641,7 +1681,7 @@ export const COPY = {
       rangeRejected: {
         title: "기간은 90일까지 고를 수 있습니다",
         description: (from: string, to: string) =>
-          `${from} - ${to}를 골랐습니다. 지난 30일로 되돌렸습니다.`,
+          `${from} - ${to}${eulReul(to)} 골랐습니다. 지난 30일로 되돌렸습니다.`,
       },
       empty: {
         title: "아직 대조할 입금이 없습니다",
@@ -1896,13 +1936,19 @@ export const COPY = {
         tookHint: "작업 시작 → 끝",
       },
       footnote:
-        "실패 = 끝내 실패한 작업 · 걸린 시간 = 작업 시작부터 끝까지 · 사람 취소는 셈에서 뺌 · p95(95번째 백분위) = 100개 가운데 95번째로 오래 걸린 작업",
+        "실패 = 지금 끝내 실패 상태인 작업(다시 돌려 끝난 작업은 끝남으로 셈 · 사이 재시도는 셈하지 않음) · 걸린 시간 = 작업 시작부터 끝까지 · 사람 취소는 셈에서 뺌 · p95(95번째 백분위) = 100개 가운데 95번째로 오래 걸린 작업",
       jobsChart: {
         title: "날별 작업 수",
         summary: (total: number, n: number) =>
           `끝난 작업 ${total.toLocaleString("ko-KR")}개 가운데 끝내 실패 ${n.toLocaleString("ko-KR")}개`,
         jobs: "작업 수",
         failed: "끝내 실패",
+        /** 두 막대 위 이름표(누적 막대 부품이 없어 둘로 나눈 근사 — K-14 · 블랙박스 채점 1회차 「둘째 그래프에 제목 없음」) */
+        jobsCaption: "위: 날별 끝난 작업 수",
+        failedCaption: (n: number) =>
+          n === 0
+            ? "아래: 그중 끝내 실패 — 이 기간에 없습니다"
+            : `아래: 그중 끝내 실패(빨강) — ${n.toLocaleString("ko-KR")}개`,
       },
       tookChart: {
         title: "날별 걸린 시간",
@@ -2010,7 +2056,7 @@ export const COPY = {
       viewer: {
         title: "관리자만 할 수 있습니다",
         description: (what: string) =>
-          `조회자로 보고 있습니다. ${what}은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
+          `조회자로 보고 있습니다. ${what}${eunNeun(what)} 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기는 할 수 있습니다.`,
       },
       viewerList: "연결 추가 · 파일 올리기 · 다시 연결",
       addFlow: {
@@ -2186,7 +2232,7 @@ export const COPY = {
           "저장하면 인증 거절로 멈춘 작업이 멈춘 곳부터 이어 받습니다.",
         testFirst: "저장하기 전에 시험 연결이 맞아야 합니다",
         auth: (source: string) =>
-          `인증 정보가 맞지 않습니다 — ${source}이(가) 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으십시오`,
+          `인증 정보가 맞지 않습니다 — ${source}${iGa(source)} 거절했습니다. 비밀을 다시 만들었다면 새 값을 넣으십시오`,
         unreachable: "모의 서버에 닿지 못했습니다",
         unreachableHelp:
           "잠시 뒤 다시 시험하십시오. 넣은 값은 그대로 있습니다.",
@@ -2359,7 +2405,7 @@ export const COPY = {
           "예약 · 지금 수집에서 이 연결을 건너뜁니다. 다시 켜면 멈춘 곳부터 이어 받습니다.",
         resumed: "다시 켰습니다",
         resumedHelp:
-          "연속 실패를 0으로 돌렸습니다. 다음 예약부터 멈춘 곳부터 이어 받습니다.",
+          "연속 끝내 실패를 0으로 돌렸습니다. 다음 예약부터 멈춘 곳부터 이어 받습니다.",
         pausedBand: (at: string) =>
           `멈춘 연결입니다 — ${at}부터 예약 · 지금 수집에서 건너뜁니다`,
         pausedBandHelp: "다시 켜면 멈춘 곳부터 이어 받습니다.",
@@ -2398,12 +2444,12 @@ export const COPY = {
           chartEmpty: "이 기간에 받은 작업이 없습니다",
           chartError: "최근 실행을 불러오지 못했습니다",
           tiles: "요약 — 칸을 누르면 자세한 탭",
-          fails: "연속 실패",
+          fails: "연속 끝내 실패",
           failsUnit: "번",
           reflected: "반영 기준",
           next: "다음 수집",
           auto: "자동 멈춤",
-          autoValue: (n: number) => `연속 ${n}번 실패`,
+          autoValue: (n: number) => `연속 ${n}번 끝내 실패하면`,
           nextPaused: "멈춤 — 건너뜀",
           nextFile: "파일 올릴 때",
           autoFile: "파일 곳은 없음",

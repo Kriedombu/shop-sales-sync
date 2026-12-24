@@ -132,10 +132,10 @@ async function settle(db: PrismaClient, runId?: string) {
   await db.$executeRaw`
     UPDATE agent_run SET status = 'failed', error_type = 'timeout', finished_at = clock_timestamp()
     WHERE status = 'running' AND started_at < clock_timestamp() - make_interval(secs => ${STALE_SEC}::float8) ${one}`
-  const oneP = runId ? Prisma.sql`AND run_id = ${runId}::uuid` : Prisma.empty
+  // 제안 만료는 실행 하나로 좁히지 않는다 — 서랍이 다시 보인 다른 실행의 제안도 함께 보이므로(목록 · 서랍이 같은 상태)
   await db.$executeRaw`
     UPDATE agent_proposal SET status = 'expired'
-    WHERE status = 'pending' AND expires_at <= clock_timestamp() ${oneP}`
+    WHERE status = 'pending' AND expires_at <= clock_timestamp()`
 }
 
 type ProposalRow = {

@@ -25,6 +25,7 @@ import {
 } from "kriedombu-ui"
 import { COPY } from "@/app/copy"
 import type { ProposalView, RunView, StepView } from "@/lib/agent/runs"
+import { ownProposal } from "@/lib/agent/config.mjs"
 import { at, man } from "./format"
 import { PROPOSAL_BADGE, ProposalCard, RecheckBar } from "./proposal-card"
 
@@ -290,9 +291,9 @@ export function timeline(
 
 function Body({ run, role }: { run: RunView; role: "admin" | "viewer" }) {
   const router = useRouter()
-  const badge = run.proposals.length
-    ? PROPOSAL_BADGE[run.proposals[0].status]
-    : RUN_BADGE[run.status]
+  // 목록(lib/agent/history.ts)과 같은 기준 — 이 실행이 만든 첫 제안 · 없으면 실행 상태(다시 보인 다른 실행의 제안은 세지 않음 — 블랙박스 채점 1회차)
+  const own = ownProposal(run)
+  const badge = own ? PROPOSAL_BADGE[own.status] : RUN_BADGE[run.status]
   const took =
     run.finishedAt === null
       ? "—"

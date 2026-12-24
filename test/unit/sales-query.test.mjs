@@ -12,6 +12,13 @@ import {
 } from "../../lib/sales/query"
 import { ADAPTERS } from "../../lib/collect/sources.mjs"
 import { reflectedThrough } from "../../lib/sales/read"
+import { recentWindow } from "../../lib/collect/time.mjs"
+
+/** 예약 실행과 같은 기간(오늘을 넣은 7일) @param {number} now */
+const recentWindowJob = (now) => {
+  const w = recentWindow(now, 7)
+  return { window_from: w.from, window_to: w.to }
+}
 
 const TODAY = "2026-12-19"
 
@@ -169,4 +176,36 @@ describe("「○○까지 반영됨」(REQ-30)", () => {
       ).toBe(true)
     },
   )
+
+  // 블랙박스 채점 1회차: 18시 예약이 오늘을 넣은 기간을 받고 그날을 반영 기준으로 적어, 자정 뒤 반쪽 날이 「어제까지 반영」으로 보였다
+  // → 받은 때에 진행 중인 날(그 곳 날짜 기준 오늘 · 매체 G는 UTC)은 반영 기준에 넣지 않음(lib/collect/time.mjs doneDay · doneUntil)
+  it.each(Object.keys(ADAPTERS))(
+    "%s: 오늘을 넣은 기간을 18시에 받아도 반영 기준은 어제까지(반쪽 날 빼기)",
+    (code) => {
+      const now = Date.parse("2026-12-10T09:00:00Z") // 한국 12-10 18:00
+      const job = {
+        ...recentWindowJob(now),
+        kind: "cron",
+      }
+      const account = /** @type {any} */ ({ watermark: {} })
+      const a = ADAPTERS[/** @type {keyof typeof ADAPTERS} */ (code)]
+      const w = a.watermark(a.start(job, account, now), now)
+      // 자정이 지난 다음 날 새벽에 읽어도 12-10은 반영 기준이 아님
+      const day = String(reflectedThrough(w, "2026-12-11"))
+      expect(day <= "2026-12-09", `${day} ← ${JSON.stringify(w)}`).toBe(true)
+    },
+  )
+  it("매체 G는 UTC 날짜 — 한국 06시(UTC 전날 21시)에 받은 UTC 오늘은 잠정이라 빠짐", () => {
+    const now = Date.parse("2026-12-10T21:00:00Z") // 한국 12-11 06:00 · UTC 12-10
+    const a = ADAPTERS["ad-g"]
+    const w = a.watermark(
+      a.start(
+        { ...recentWindowJob(now), kind: "cron" },
+        /** @type {any} */ ({ watermark: {} }),
+        now,
+      ),
+      now,
+    )
+    expect(w.last_window_to).toBe("2026-12-09")
+  })
 })

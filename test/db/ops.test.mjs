@@ -578,7 +578,7 @@ describe("다시 돌리기 · 확인함(SC-4 · 결정 8-1 ① · E39)", () => {
     )
   })
 
-  it("다시 돌리기: 재시도 0 · 대기 · 「깨웠다」 rerun · 다시 끝내 실패하면 확인함이 비워짐(다시 셈)", async () => {
+  it("다시 돌리기: 재시도 0 · 대기 · 「깨웠다」 rerun · 다시 끝내 실패하면 확인함이 비워짐(다시 셈) · 알림 하나 더", async () => {
     const j = await failedJob(await accountId(URL_A, "b1", "mall-p"))
     await ackJob(admin, rid(), { jobId: j.id })
     const r = await rerunJob(admin, "ops-rerun", { jobId: j.id })
@@ -608,6 +608,8 @@ describe("다시 돌리기 · 확인함(SC-4 · 결정 8-1 ① · E39)", () => {
       acked_at: null,
     })
     expect(await actions()).toEqual({ "job.ack": 1, "job.rerun": 1 })
+    // 다시 돌린 뒤의 끝내 실패도 알림 하나 더(시도 횟수가 0부터 다시라 키가 겹쳐 빠지던 결함 — 블랙박스 채점 1회차 대조)
+    expect(await notes()).toEqual({ job_failed_final: 2 })
   })
 
   it("판 충돌 확인함 두 번: already · 기록 한 줄 · 모르는 ID는 NOT_FOUND", async () => {

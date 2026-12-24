@@ -604,6 +604,40 @@ describe("T-85 · E44 · E50 같은 캠페인 대기 제안 · 질문 속 지시
     await rejectProposal(admin, "t85-clean", { proposalId: p.proposalId })
   })
 
+  it("다시 보인 다른 실행의 제안도 만료 시각이 지나면 이 실행 서랍에서 만료(목록과 같은 상태 · 블랙박스 1회차 R-332)", async () => {
+    const p = await propose()
+    const runId = await newRun()
+    await runTool(
+      { db, runId, today: TODAY, http, now: Date.now },
+      "propose_budget_change",
+      {
+        source: "ad-g",
+        campaign: CAMPAIGN,
+        proposedWon: p.proposedWon,
+        reason: "다시",
+      },
+    )
+    // 실행 고리가 남기는 도구 단계(서랍은 이 단계의 proposalId로 다시 보인 제안을 모음 — lib/agent/runs.ts readRun)
+    await q(
+      URL_A,
+      `INSERT INTO agent_step (run_id, seq, kind, tool, input, output, is_error, started_at, duration_ms)
+       VALUES ($1::uuid, 1, 'tool', 'propose_budget_change', '{}'::jsonb, $2::jsonb, false, now(), 0)`,
+      [runId, JSON.stringify({ proposalId: p.proposalId, existing: true })],
+    )
+    await q(
+      URL_A,
+      "UPDATE agent_proposal SET expires_at = now() - interval '1 second' WHERE id = $1::uuid",
+      [p.proposalId],
+    )
+    const v = await readRun(db, runId)
+    if (!v.ok) throw new Error("기록을 못 읽음")
+    const shown = v.data.proposals.find((x) => x.id === p.proposalId)
+    expect(shown && [shown.runId === runId, shown.status]).toEqual([
+      false,
+      "expired",
+    ])
+  })
+
   it("범위 밖 금액 → 오류 글(범위를 알려 고쳐 부를 수 있게) · 제안 0건", async () => {
     const runId = await newRun()
     const cur = /** @type {number} */ (await budget())

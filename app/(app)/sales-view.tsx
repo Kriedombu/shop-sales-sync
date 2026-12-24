@@ -139,10 +139,24 @@ const STATE_TONE: Record<
 const StateBadge = ({ s }: { s: SourceState }) => (
   <StatusBadge tone={STATE_TONE[s]}>{C.states[s]}</StatusBadge>
 )
+const NotYet = () => <StatusBadge tone="info">{C.notYet}</StatusBadge>
+/** 상태 칸 — 정상이어도 반영 기준이 고른 기간 끝보다 앞이면 「반영 전」(README 시나리오 ① 빈 까닭) */
+const sourceState = (
+  r: { status: SourceState; reflected: string | null },
+  to: string,
+) =>
+  r.status === "ok" && r.reflected !== null && r.reflected < to ? (
+    <NotYet />
+  ) : (
+    <StateBadge s={r.status} />
+  )
 /** 상태 열의 폭 — 가장 긴 배지에 맞춤 */
-const STATE_FIT = (Object.keys(STATE_TONE) as SourceState[]).map((s) => (
-  <StateBadge key={s} s={s} />
-))
+const STATE_FIT = [
+  ...(Object.keys(STATE_TONE) as SourceState[]).map((s) => (
+    <StateBadge key={s} s={s} />
+  )),
+  <NotYet key="not-yet" />,
+]
 const Provisional = () => <StatusBadge tone="info">{C.provisional}</StatusBadge>
 
 const MONEY: readonly TileId[] = [
@@ -283,8 +297,24 @@ function tileOf(
   q: SalesQuery,
   days: number,
   role: SalesViewData["role"],
+  reach: { reflected: string | null; failed: boolean; today: string },
 ): StatTile {
   const label = T.names[id]
+  // 이번 기간에 받은 줄이 없으면 0원 · ▼100% 대신 「—」와 까닭 하나(README 시나리오 ① · 블랙박스 채점 1회차)
+  if (!s.hasData && id !== "target") {
+    const why =
+      reach.reflected !== null && q.from > reach.reflected
+        ? reach.failed
+          ? T.empty.failed
+          : T.empty.notYet(shortDay(reach.reflected, reach.today))
+        : T.empty.none
+    const hint = <span>{why}</span>
+    const href = TILE_HREF[id]
+    // 빈 글 값은 「—」(kui StatTile) · 숫자 칸은 null → 「—」
+    return MONEY.includes(id)
+      ? { id, label, value: null, unit: U.won, hint, href }
+      : { id, label, value: "", hint, href }
+  }
   if (id === "target") {
     const t = targetTile(s, role)
     return {
@@ -354,7 +384,7 @@ function tileOf(
 type Row<V> = V & { id: string }
 
 /** 채널별 — 명세 열(채널 · 매출 · 주문 수 · 마지막 수집 · 반영 기준 · 상태) · 시안 B 꼴(곳 기준 표시 · 「12.17」) */
-const chCols = (today: string): Column<Row<ChannelView>>[] => [
+const chCols = (today: string, to: string): Column<Row<ChannelView>>[] => [
   {
     id: "name",
     label: C.channels.cols.name,
@@ -388,12 +418,12 @@ const chCols = (today: string): Column<Row<ChannelView>>[] => [
   {
     id: "state",
     label: C.channels.cols.state,
-    cell: (r) => <StateBadge s={r.status} />,
+    cell: (r) => sourceState(r, to),
     fit: STATE_FIT,
   },
 ]
 
-const adCols = (today: string): Column<Row<AdView>>[] => [
+const adCols = (today: string, to: string): Column<Row<AdView>>[] => [
   {
     id: "name",
     label: C.ads.cols.name,
@@ -446,7 +476,7 @@ const adCols = (today: string): Column<Row<AdView>>[] => [
   {
     id: "state",
     label: C.ads.cols.state,
-    cell: (r) => <StateBadge s={r.status} />,
+    cell: (r) => sourceState(r, to),
     fit: STATE_FIT,
   },
 ]
@@ -760,6 +790,17 @@ export function SalesView({
         description={C.export.pngFailedHelp}
       />
     ) : null,
+    // 고른 기간 끝이 반영 기준보다 늦고 앞쪽은 받은 때 — 반쪽 날을 다 받은 날처럼 견주지 않게(블랙박스 채점 1회차)
+    data.reflected !== null &&
+    q.to > data.reflected &&
+    q.from <= data.reflected ? (
+      <Alert
+        key="partial"
+        tone="info"
+        title={C.partial.title(shortDay(data.reflected, today))}
+        description={C.partial.description}
+      />
+    ) : null,
     data.queryError ? (
       <Alert
         key="q"
@@ -919,7 +960,11 @@ export function SalesView({
           label={T.label}
           formatValue={num}
           tiles={data.tiles.map((t) =>
-            tileOf(t.id, s, q, data.days, data.role),
+            tileOf(t.id, s, q, data.days, data.role, {
+              reflected: data.reflected,
+              failed: (st?.failed ?? 0) > 0,
+              today,
+            }),
           )}
         />
       ))}
@@ -1012,7 +1057,7 @@ export function SalesView({
           <DataTable
             label={C.channels.label}
             variant="flush"
-            columns={chCols(today)}
+            columns={chCols(today, q.to)}
             rows={
               withId(
                 rows,
@@ -1028,7 +1073,7 @@ export function SalesView({
           <DataTable
             label={C.ads.label}
             variant="flush"
-            columns={adCols(today)}
+            columns={adCols(today, q.to)}
             rows={withId(rows, (r) => r.source)}
             minWidth={820}
           />

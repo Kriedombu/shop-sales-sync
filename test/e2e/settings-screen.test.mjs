@@ -318,11 +318,11 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
       await admin.reload({ waitUntil: "networkidle0" })
       await aria(admin, "『바뀔 담당』 행 메뉴", "button").click()
       await aria(admin, "관리자로 바꾸기", "menuitem").click()
-      await seen(admin, "바꿨습니다 — 바뀔 담당은(는) 이제 관리자입니다.")
+      await seen(admin, "바꿨습니다 — 바뀔 담당은 이제 관리자입니다.")
       await aria(admin, "『바뀔 담당』 행 메뉴", "button").click()
       await aria(admin, "멤버에서 빼기", "menuitem").click()
       await aria(admin, "빼기", "button").click()
-      await seen(admin, "바꿨습니다 — 바뀔 담당을(를) 멤버에서 뺐습니다.")
+      await seen(admin, "바꿨습니다 — 바뀔 담당을 멤버에서 뺐습니다.")
       // 뺀 멤버의 세션은 다음 요청부터 로그인으로
       await guest.goto(`${srv.base}/settings/members`, {
         waitUntil: "networkidle0",
