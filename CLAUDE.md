@@ -60,7 +60,7 @@
 
   꼴: `verify:fast` · `verify:db` · `verify:e2e` · `verify:repeat <횟수> <시험 파일…>`(새 · 고친 시험은 10번) · `verify:browser`(세 엔진 점검)
 
-- 사람이 돌리는 다른 실행기: `pnpm perf` · `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before|after|agent|cron`(예약 시각 ±59분은 피함) · `pnpm supabase:setup` · `pnpm check:supabase` · `pnpm agent:live`(키 필요) · `pnpm sql:plans` · `pnpm repro:all`
+- 사람이 돌리는 다른 실행기: `pnpm perf` · `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before|after|agent|cron`(예약 시각 ±59분은 피함) · `pnpm supabase:setup` · `pnpm check:supabase` · `pnpm agent:live`(키 필요) · `pnpm sql:plans` · `pnpm sql:hand`(공개 DB 읽기만 — 화면과 견줄 숫자) · `pnpm repro:all`
 - 새로 받은 레포에서: `pnpm install` → `pnpm hooks:install` → `git config guard.listPath <레포 밖 금지어 파일>`
 
 ## 멈춤 (그 일만 멈추고 나머지는 계속)

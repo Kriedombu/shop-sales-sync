@@ -306,6 +306,46 @@ describe("agent-live.sh — 키 비밀 파일이 없으면 시작 전 확인에�
   })
 })
 
+describe("sql/hand.sh — 사람용 SQL 검산 실행기(pnpm sql:hand)", () => {
+  it("DB 비밀 파일이 없으면 시작 전 확인에서 멈춤 — 읽기는 돌지 않음 · 종료 2", () => {
+    const out = mkdtempSync(join(TMP, "hand-"))
+    const bin = fakeBin({ node: "echo 돌면-안-됨; exit 0" })
+    const r = bash("bash scripts/sql/hand.sh", {
+      SSS_SUPABASE_ENV: join(out, "no-such.env"),
+      SQL_HAND_OUT_DIR: out,
+      HOME: out,
+      PATH: `${bin}:${process.env.PATH}`,
+    })
+    const sum = readFileSync(join(out, "sql-hand.txt"), "utf8")
+    expect(r.status).toBe(2)
+    expect(sum.split("\n")[0]).toMatch(/^판정: 중단 — 시작 전 확인/)
+    expect(sum).toContain("DB 비밀 파일이 없음")
+    expect(sum).not.toContain("돌면-안-됨")
+    expect(sum).toMatch(/트리 [0-9a-f]{12}/)
+  })
+  it("읽기의 판정 줄을 맨 위로 · 종료 코드 그대로 · 연결 문자열 꼴은 가림", () => {
+    const out = mkdtempSync(join(TMP, "hand-"))
+    const env = join(out, "fake.env")
+    writeFileSync(env, "")
+    const bin = fakeBin({
+      node: "echo '고객사 A'; echo '  읽지 못함 — postgresql://db-host/x-only'; echo '판정: 결함 — ① 0이 아닌 칸 1'; exit 1",
+    })
+    const r = bash("bash scripts/sql/hand.sh", {
+      SSS_SUPABASE_ENV: env,
+      SQL_HAND_OUT_DIR: out,
+      HOME: out,
+      PATH: `${bin}:${process.env.PATH}`,
+    })
+    const sum = readFileSync(join(out, "sql-hand.txt"), "utf8")
+    expect(r.status).toBe(1)
+    expect(sum.split("\n")[0]).toMatch(
+      /^판정: 결함 — ① 0이 아닌 칸 1 · 모두 \d+초$/,
+    )
+    expect(sum).toContain("postgres://…(가림)")
+    expect(sum).not.toContain("db-host")
+  })
+})
+
 describe("verify-run.sh — 사람이 멈춤(Ctrl-C)이면 단계를 끊고 「중단」 (R-084)", () => {
   it("터미널 묶음에 SIGINT → 곧 끝남 · 요약 머리 「중단 — guard」 · 손주 sleep까지 끊김 · 뒤 단계 안 돎", async () => {
     const out = mkdtempSync(join(TMP, "out-"))
@@ -371,12 +411,13 @@ describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고
     if (!src.includes("$(fingerprint)")) bad.push("트리 지문 없음")
     return bad
   }
-  it("verify-run.sh · shots-run.sh · agent-live.sh · perf/run.sh", () => {
+  it("verify-run.sh · shots-run.sh · agent-live.sh · perf/run.sh · sql/hand.sh", () => {
     for (const f of [
       "scripts/verify-run.sh",
       "scripts/shots-run.sh",
       "scripts/agent-live.sh",
       "scripts/perf/run.sh",
+      "scripts/sql/hand.sh",
     ])
       expect(problems(readFileSync(join(ROOT, f), "utf8")), f).toEqual([])
   })
