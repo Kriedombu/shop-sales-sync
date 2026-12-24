@@ -138,3 +138,54 @@ export function fakeRow(id, amount = 1000) {
     body: { id, amount },
   }
 }
+
+/**
+ * 겹침 강제(팩토리 결함 꼴 게이트-38 · 재현 R-081 · R-336): 다른 연결이 잠금을 먼저 쥐고, start()가 부른 일들 가운데 waiters개 이상이
+ * 그 잠금에 막힌 것(pg_blocking_pids — 사슬째)을 본 뒤 푼다. 그냥 Promise.all로 부르면 앞 트랜잭션이 먼저 끝나 잠금이 없어도 초록이 난다.
+ * 코드에서 잠금을 빼면 막히는 쪽이 생기지 않아 15초 뒤 던진다(위반 주입이 빨강)
+ * @template T
+ * @param {string} url
+ * @param {{ sql: string, params?: unknown[] }} hold 잠금을 쥐는 문장(BEGIN 뒤에 돎)
+ * @param {number} waiters
+ * @param {() => Promise<T>} start
+ * @returns {Promise<T>}
+ */
+export async function withHeldLock(url, hold, waiters, start) {
+  const holder = await pgConnect(url, "sss-hold")
+  /** @type {Promise<T> | undefined} */
+  let pending
+  try {
+    await holder.query("BEGIN")
+    await holder.query(hold.sql, hold.params ?? [])
+    const pid = (await holder.query("SELECT pg_backend_pid() AS p")).rows[0].p
+    pending = start()
+    // 기다리는 동안 먼저 실패해도 처리되지 않은 거절로 남지 않게(결과는 아래에서 다시 기다림)
+    pending.catch(() => {})
+    const end = Date.now() + 15000
+    for (;;) {
+      const { rows } = await holder.query(
+        // 사슬째 셈 — 같은 행을 기다리는 둘째는 첫째 뒤에 줄을 선다(pg_blocking_pids가 첫째를 가리킴)
+        `WITH RECURSIVE b AS (
+           SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+           UNION SELECT a.pid FROM pg_stat_activity a JOIN b ON b.pid = ANY(pg_blocking_pids(a.pid)))
+         SELECT count(*)::int AS n FROM b`,
+        [pid],
+      )
+      if (rows[0].n >= waiters) break
+      if (Date.now() > end) {
+        const act = await holder.query(
+          "SELECT pid, datname AS d, usename AS u, application_name AS app, state, wait_event_type AS w, wait_event AS e, (SELECT current_database()) AS me FROM pg_stat_activity WHERE pid <> $1",
+          [pid],
+        )
+        throw new Error(
+          `잠금에 막힌 쪽 ${rows[0].n} < ${waiters} — 코드가 이 잠금을 쓰지 않거나 겹쳐 부르지 못함 · 다른 연결 ${JSON.stringify(act.rows)}`,
+        )
+      }
+      await new Promise((r) => setTimeout(r, 50))
+    }
+  } finally {
+    await holder.query("COMMIT").catch(() => {})
+    await holder.end()
+  }
+  return /** @type {Promise<T>} */ (pending)
+}

@@ -13,7 +13,7 @@ import { readRun, startRun } from "../../lib/agent/runs"
 import { findSpikes } from "../../lib/agent/spikes.mjs"
 import { runTool } from "../../lib/agent/tools"
 import { totals } from "../../lib/sales/read"
-import { accountId, newDb, q } from "../collect-kit.mjs"
+import { accountId, newDb, q, withHeldLock } from "../collect-kit.mjs"
 import { seedSales } from "../sales-seed.mjs"
 
 /** @type {Record<string, string>} */
@@ -21,6 +21,8 @@ const env = inject("tenantEnv")
 const URL_A = env.DATABASE_URL_A
 const db = newDb(URL_A, "sss-agent")
 const dbB = newDb(env.DATABASE_URL_B, "sss-agent-b")
+/** 겹치는 질문은 다른 함수 실행 · 다른 연결에서 온다 — 한 클라이언트는 연결 하나로 줄을 세워 DB에서 겹치지 않음(R-081) */
+const db2 = newDb(URL_A, "sss-agent-2")
 const admin = { db, operatorId: "demo-a", tenant: "a" }
 const DAY = "2025-03-20"
 const KEY = "T80-"
@@ -88,6 +90,7 @@ afterAll(async () => {
   await clean()
   await db.$disconnect()
   await dbB.$disconnect()
+  await db2.$disconnect()
 })
 
 describe("T-80 광고비 급증 찾기 = 기준(앞 7일 평균 × 2.5 · 1만 원 이상)", () => {
@@ -573,10 +576,29 @@ describe("E49 너무 길게 · 너무 자주 묻기 → 실행 0건", () => {
       URL_A,
       "UPDATE agent_run SET started_at = started_at - interval '2 minutes' WHERE operator_id = 'demo-a'",
     )
-    const rs = await Promise.all(
-      Array.from({ length: 8 }, (_, i) =>
-        startRun(admin, `e49-${i}`, { question: `질문 ${i}` }, "mock", null),
-      ),
+    // 다른 연결이 질문 잠금(lib/agent/runs.ts)을 쥐고 두 클라이언트가 모두 막힌 뒤 풂 — 그냥 겹쳐 부르면 앞 트랜잭션이 먼저 끝나 잠금 없이도 통과(게이트-38)
+    // 클라이언트를 먼저 붙임 — 첫 연결은 잠금을 쥔 동안 붙지 않았다(R-081 관찰)
+    await db.$queryRaw`SELECT 1`
+    await db2.$queryRaw`SELECT 1`
+    const rs = await withHeldLock(
+      URL_A,
+      {
+        sql: "SELECT pg_advisory_xact_lock(hashtext($1))",
+        params: ["agent-ask|demo-a"],
+      },
+      2,
+      () =>
+        Promise.all(
+          Array.from({ length: 8 }, (_, i) =>
+            startRun(
+              i % 2 ? { ...admin, db: db2 } : admin,
+              `e49-${i}`,
+              { question: `질문 ${i}` },
+              "mock",
+              null,
+            ),
+          ),
+        ),
     )
     expect(rs.filter((r) => r.ok)).toHaveLength(5)
     expect(rs.filter((r) => !r.ok)).toEqual(

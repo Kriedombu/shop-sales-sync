@@ -31,7 +31,7 @@ import {
   reconnectSource,
   testConnection,
 } from "../../lib/ops/sources"
-import { recomputeRecon } from "../../lib/recon/recompute.mjs"
+import { RECON_LOCK, recomputeRecon } from "../../lib/recon/recompute.mjs"
 import { OPEN_STATUSES } from "../../lib/recon/rules.mjs"
 import { runReconChecks } from "../../scripts/deploy/recon-check.mjs"
 import {
@@ -41,6 +41,7 @@ import {
   resetQueue,
   resetSettings,
   windowAgo,
+  withHeldLock,
 } from "../collect-kit.mjs"
 import { mockServer } from "../mock-http.mjs"
 
@@ -297,8 +298,18 @@ describe("입금 대조(뒤 순서 13)", () => {
       (await q(URL_A, "SELECT count(*)::int AS n FROM raw_record"))[0].n,
     ).toBe(raw)
     expect(await fingerprint()).toEqual(before)
-    // 두 연결이 동시에(대조 잠금으로 차례 · E52)
-    await Promise.all([recomputeRecon(db), recomputeRecon(db2)])
+    // 두 연결이 동시에(대조 잠금으로 차례 · E52) — 다른 연결이 대조 잠금을 쥐고 둘 다 막힌 뒤 풂(그냥 겹쳐 부르면 앞이 먼저 끝나 잠금 없이도 통과 · 게이트-38)
+    await db.$queryRaw`SELECT 1`
+    await db2.$queryRaw`SELECT 1`
+    await withHeldLock(
+      URL_A,
+      {
+        sql: "SELECT pg_advisory_xact_lock(hashtext($1))",
+        params: [RECON_LOCK],
+      },
+      2,
+      () => Promise.all([recomputeRecon(db), recomputeRecon(db2)]),
+    )
     expect(await fingerprint()).toEqual(before)
     expect(await eventCount()).toBe(events)
   }, 120_000)
