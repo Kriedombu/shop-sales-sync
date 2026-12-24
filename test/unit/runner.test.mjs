@@ -328,7 +328,7 @@ describe("sql/hand.sh — 사람용 SQL 검산 실행기(pnpm sql:hand)", () => 
     const env = join(out, "fake.env")
     writeFileSync(env, "")
     const bin = fakeBin({
-      node: "echo '고객사 A'; echo '  읽지 못함 — postgresql://db-host/x-only'; echo '판정: 결함 — ① 0이 아닌 칸 1'; exit 1",
+      node: 'case "$*" in *screen.mjs*) echo 돌면-안-됨; exit 0;; esac; echo "고객사 A"; echo "  읽지 못함 — postgresql://db-host/x-only"; echo "판정: 결함 — ① 0이 아닌 칸 1"; exit 1',
     })
     const r = bash("bash scripts/sql/hand.sh", {
       SSS_SUPABASE_ENV: env,
@@ -343,6 +343,28 @@ describe("sql/hand.sh — 사람용 SQL 검산 실행기(pnpm sql:hand)", () => 
     )
     expect(sum).toContain("postgres://…(가림)")
     expect(sum).not.toContain("db-host")
+    expect(sum).not.toContain("돌면-안-됨") // SQL ①이 결함이면 화면 비교는 돌지 않음
+  })
+  it("SQL ① 통과 뒤 화면 비교를 돌려 그 판정을 맨 위로 · 화면 비교에 SQL 글 파일을 넘김 · 종료 코드는 화면 비교의 것", () => {
+    const out = mkdtempSync(join(TMP, "hand-"))
+    const env = join(out, "fake.env")
+    writeFileSync(env, "")
+    const bin = fakeBin({
+      node: 'case "$*" in *screen.mjs*) grep -q "기준 한국 날짜" "$2" && echo "받은 글 있음"; echo "  ✗ ② 매출 — SQL 1 · 화면 2"; echo "판정: 결함 — 화면 ②③④ 다른 칸 1 · 못 읽은 고객사 0"; exit 1;; esac; echo "기준 한국 날짜 2026-12-24"; echo "판정: 통과 — ① 0이 아닌 칸 0"; exit 0',
+    })
+    const r = bash("bash scripts/sql/hand.sh", {
+      SSS_SUPABASE_ENV: env,
+      SQL_HAND_OUT_DIR: out,
+      HOME: out,
+      PATH: `${bin}:${process.env.PATH}`,
+    })
+    const sum = readFileSync(join(out, "sql-hand.txt"), "utf8")
+    expect(r.status).toBe(1)
+    expect(sum.split("\n")[0]).toMatch(
+      /^판정: 결함 — SQL ① 통과 · 화면 ②③④ 다른 칸 1 · 못 읽은 고객사 0 · 모두 \d+초$/,
+    )
+    expect(sum).toContain("받은 글 있음")
+    expect(sum).toContain("✗ ② 매출")
   })
 })
 

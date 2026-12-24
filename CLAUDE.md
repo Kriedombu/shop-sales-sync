@@ -55,12 +55,12 @@
 
 ## 명령
 
-- 빠른 확인(세션이 돌려도 됨): `pnpm guard` · `pnpm spec:check` · `pnpm typecheck` · `pnpm lint` · `pnpm format:check` · `pnpm kui:check` · `pnpm copy:check`(화면 글은 `app/copy.ts` 한 곳 · 합니다체 — 결정 D-056) · `pnpm test:unit` · 시험 파일 하나 · `node scripts/demo-video.mjs`(공개 주소 녹화 — 앞뒤로 공개 데모를 되돌림)
+- 빠른 확인(세션이 돌려도 됨): `pnpm guard` · `pnpm spec:check` · `pnpm typecheck` · `pnpm lint` · `pnpm format:check` · `pnpm kui:check` · `pnpm copy:check`(화면 글은 `app/copy.ts` 한 곳 · 합니다체 — 결정 D-056) · `pnpm test:unit` · 시험 파일 하나 · `node scripts/demo-video.mjs`(공개 주소 녹화 — 앞뒤로 공개 데모를 되돌림) · `pnpm sql:screen`(`.test-tmp/sql-hand.txt`의 숫자를 공개 주소 화면과 견줌 — 읽기만 · 같은 날만)
 - **게이트 전체는 사람이 돌린다**(결정 D-035) — 세션은 「터미널에 이 한 줄을 붙여 넣는다」와 함께 `cd <이 레포의 전체 경로> && pnpm verify` 한 줄을 코드 블록으로 내고(경로는 보고에서 실제 값으로 — 레포 파일에는 홈 절대 경로를 쓰지 않음), 요약 `.test-tmp/verify-<꼴>.txt`만 읽는다
 
   꼴: `verify:fast` · `verify:db` · `verify:e2e` · `verify:repeat <횟수> <시험 파일…>`(새 · 고친 시험은 10번) · `verify:browser`(세 엔진 점검)
 
-- 사람이 돌리는 다른 실행기: `pnpm perf` · `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before|after|agent|cron`(예약 시각 ±59분은 피함) · `pnpm supabase:setup` · `pnpm check:supabase` · `pnpm agent:live`(키 필요) · `pnpm sql:plans` · `pnpm sql:hand`(공개 DB 읽기만 — 화면과 견줄 숫자) · `pnpm repro:all`
+- 사람이 돌리는 다른 실행기: `pnpm perf` · `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before|after|agent|cron`(예약 시각 ±59분은 피함) · `pnpm supabase:setup` · `pnpm check:supabase` · `pnpm agent:live`(키 필요) · `pnpm sql:plans` · `pnpm sql:hand`(공개 DB 읽기만 → 이어서 공개 주소 화면과 칸마다 견줌) · `pnpm repro:all`
 - 새로 받은 레포에서: `pnpm install` → `pnpm hooks:install` → `git config guard.listPath <레포 밖 금지어 파일>`
 
 ## 멈춤 (그 일만 멈추고 나머지는 계속)

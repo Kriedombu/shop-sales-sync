@@ -202,7 +202,7 @@ async function main() {
     }
   }
   console.log(
-    `\n판정: ${missing ? "확인 못 함" : bad ? "결함" : "통과"} — ① 0이 아닌 칸 ${bad} · 읽지 못한 고객사 ${missing}. ②③④는 화면 숫자와 사람이 견줌`,
+    `\n판정: ${missing ? "확인 못 함" : bad ? "결함" : "통과"} — ① 0이 아닌 칸 ${bad} · 읽지 못한 고객사 ${missing}. ②③④는 이어서 화면과 견줌(scripts/sql/screen.mjs)`,
   )
   process.exitCode = missing ? 2 : bad ? 1 : 0
 }

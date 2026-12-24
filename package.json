@@ -38,6 +38,7 @@
     "repro:all": "bash scripts/repro/run.sh all",
     "sql:plans": "bash scripts/sql/plans.sh",
     "sql:hand": "bash scripts/sql/hand.sh",
+    "sql:screen": "node scripts/sql/screen.mjs",
     "perf": "bash scripts/perf/run.sh",
     "agent:live": "bash scripts/agent-live.sh",
     "deploy:env": "bash scripts/deploy/run.sh env",
