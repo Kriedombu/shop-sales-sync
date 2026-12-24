@@ -66,7 +66,8 @@ main() {
   echo "$VERDICT"
   echo "결과 파일: $OUT"
   local NOTIFY="$HOME/.claude/hooks/notify-done.sh"
-  [ -x "$NOTIFY" ] && "$NOTIFY" "sql:hand" "$OUT"
+  # pnpm release 안에서는 끔(실행 한 번에 알림 한 번 — release가 끝에 알림)
+  [ -z "${SSS_NO_NOTIFY:-}" ] && [ -x "$NOTIFY" ] && "$NOTIFY" "sql:hand" "$OUT"
   return "$CODE"
 }
 main "$@"

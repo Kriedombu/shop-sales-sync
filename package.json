@@ -41,6 +41,7 @@
     "sql:screen": "node scripts/sql/screen.mjs",
     "perf": "bash scripts/perf/run.sh",
     "agent:live": "bash scripts/agent-live.sh",
+    "release": "bash scripts/release-run.sh",
     "deploy:env": "bash scripts/deploy/run.sh env",
     "deploy:prod": "bash scripts/deploy/run.sh prod",
     "check:deploy": "bash scripts/deploy/run.sh check",

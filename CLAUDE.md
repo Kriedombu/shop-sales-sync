@@ -60,6 +60,7 @@
 
   꼴: `verify:fast` · `verify:db` · `verify:e2e` · `verify:repeat <횟수> <시험 파일…>`(새 · 고친 시험은 10번) · `verify:browser`(세 엔진 점검)
 
+- 다시 배포는 한 줄: `pnpm release [--repeat <횟수> <시험 파일…>]`(결정 D-062 — 게이트 → [되풀이] → 예약 앞뒤 59분 기다림 → 배포 전 확인 → 배포 → 배포 뒤 확인 → SQL 검산 · 앞 단계 실패면 멈춤 · 같은 트리에서 통과한 게이트는 건너뜀 · 요약 `.test-tmp/release.txt`)
 - 사람이 돌리는 다른 실행기: `pnpm perf` · `pnpm deploy:env` · `pnpm deploy:prod` · `pnpm check:deploy before|after|agent|cron`(예약 시각 ±59분은 피함) · `pnpm supabase:setup` · `pnpm check:supabase` · `pnpm agent:live`(키 필요) · `pnpm sql:plans` · `pnpm sql:hand`(공개 DB 읽기만 → 이어서 공개 주소 화면과 칸마다 견줌) · `pnpm repro:all`
 - 새로 받은 레포에서: `pnpm install` → `pnpm hooks:install` → `git config guard.listPath <레포 밖 금지어 파일>`
 

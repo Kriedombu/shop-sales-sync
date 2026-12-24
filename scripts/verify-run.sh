@@ -194,7 +194,8 @@ echo "$VERDICT"
 } > "$OUT.new" && mv "$OUT.new" "$OUT"
 echo "결과 파일: $OUT"
 NOTIFY="$HOME/.claude/hooks/notify-done.sh"
-[ -x "$NOTIFY" ] && "$NOTIFY" "verify:$MODE" "$OUT"
+# pnpm release 안에서는 끔(실행 한 번에 알림 한 번 — release가 끝에 알림)
+[ -z "${SSS_NO_NOTIFY:-}" ] && [ -x "$NOTIFY" ] && "$NOTIFY" "verify:$MODE" "$OUT"
 exit "$STATUS"
 }
 main "$@"
