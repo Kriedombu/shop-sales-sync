@@ -13,6 +13,9 @@ import type { Table } from "./file"
 export const RUNS_EXPORT_MAX_DAYS = 92
 
 const T = COPY.screens.collect.table
+const J = COPY.screens.job
+const E = COPY.screens.events.cols
+const X = COPY.exports
 
 export function checkRange(
   from: string | null,
@@ -43,6 +46,7 @@ function summaryRow(r: RunRow): (string | number | null)[] {
       null,
       null,
       null,
+      null,
       T.states.action,
       T.actionText(r.who, T.action[r.kind], r.target),
     ]
@@ -57,6 +61,7 @@ function summaryRow(r: RunRow): (string | number | null)[] {
     r.deduped,
     r.stale,
     r.retries,
+    r.pastFinal,
     sec(r.tookMs),
     T.states[r.state],
     null,
@@ -64,37 +69,38 @@ function summaryRow(r: RunRow): (string | number | null)[] {
 }
 
 const SUMMARY_HEADERS = [
-  "시작(UTC)",
-  "ID",
-  "계기",
-  "누가",
-  "작업",
-  "가져옴",
-  "새로",
-  "중복",
-  "옛 판",
-  "실패 횟수",
-  "소요(초)",
-  "상태",
-  "사람 행동",
+  X.utc(T.cols.started),
+  X.id,
+  T.cols.trigger,
+  X.who,
+  T.cols.jobs,
+  T.cols.fetched,
+  T.cols.inserted,
+  T.cols.deduped,
+  T.cols.stale,
+  T.cols.retries,
+  T.cols.pastFinal,
+  X.seconds(T.cols.took),
+  T.cols.state,
+  X.action,
 ]
 
 const JOB_HEADERS = [
-  "실행 ID",
-  "실행 시작(UTC)",
-  "계기",
-  "작업 ID",
-  "곳",
-  "브랜드",
-  "상태",
-  "가져옴",
-  "새로",
-  "중복",
-  "옛 판",
-  "시도",
-  "오류 종류",
-  "시작(UTC)",
-  "끝(UTC)",
+  X.runId,
+  X.utc(X.runStarted),
+  T.cols.trigger,
+  E.job,
+  X.source,
+  X.brand,
+  T.cols.state,
+  T.cols.fetched,
+  T.cols.inserted,
+  T.cols.deduped,
+  T.cols.stale,
+  J.summary.attempts,
+  X.errorKind,
+  X.utc(J.summary.started),
+  X.utc(J.summary.finished),
 ]
 
 const JOB_STATE: Record<string, string> = {
@@ -177,16 +183,16 @@ export async function runsTable(
 }
 
 const EVENT_HEADERS = [
-  "발생 시각(UTC)",
-  "요청 ID",
-  "고객사 ID",
-  "작업 ID",
-  "임대 번호",
-  "사건",
-  "오류 유형",
-  "실패 횟수",
-  "복구 시각(UTC)",
-  "내용(JSON)",
+  X.utc(E.at),
+  E.request,
+  X.tenantId,
+  E.job,
+  E.lease,
+  E.type,
+  E.error,
+  E.attempts,
+  X.utc(E.recovered),
+  X.detailJson,
 ]
 
 /** 사건 줄(결정 8-5 ①) — 추적 칸 아홉 그대로 + 내용. 화면과 같은 거르기 · 오래된 것이 위 */

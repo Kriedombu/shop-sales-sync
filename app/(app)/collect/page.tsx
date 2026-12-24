@@ -68,6 +68,7 @@ function viewOf(r: RunRow): RunView {
     deduped: r.deduped,
     stale: r.stale,
     retries: r.retries,
+    pastFinal: r.pastFinal,
     took:
       r.state === "running" || r.state === "wait"
         ? T.runningTook(tookText(r.tookMs))

@@ -1,5 +1,6 @@
 // SC-8 알림 — 화면(클라이언트)과 서버가 함께 쓰는 순수 값 · 주소 거르기(DB · Prisma를 가져오지 않음)
 // DB 읽기는 lib/data/notifications.ts(이 파일을 다시 내보냄)
+import { COPY } from "../../app/copy"
 
 /** 알림함에 보이는 최근 알림 수(명세 SC-8.1 「최근 50개까지」) */
 export const NOTES_KEEP = 50
@@ -65,6 +66,62 @@ export type NoteRow = {
   href: string
   createdAt: string
   unread: boolean
+}
+
+/** 읽을 때 본 그 알림 대상의 지금 상태(종류에 맞는 칸만 값 · 대상이 없으면 null) */
+export type NoteState = {
+  /** 끝내 실패 알림의 작업: job_status · 끝내 실패에 확인함이 있으면 acked */
+  job_state: string | null
+  /** 자동 멈춤 알림의 연결이 아직 멈춰 있나 */
+  paused: boolean | null
+  /** 입금 불일치 알림의 건 가운데 아직 맞지 않는 수 */
+  open_cases: number | null
+}
+
+/** 저장한 본문의 첫 문장(사실 — 「오류 유형 … · 시도 N번」 등) */
+const factOf = (body: string) => {
+  const i = body.indexOf(". ")
+  return i < 0 ? body.replace(/\.?$/, ".") : body.slice(0, i + 1)
+}
+
+/**
+ * 화면의 알림 본문 = 저장한 사실 + 지금 상태로 고른 안내(app/copy.ts · R-347).
+ * 저장한 본문은 웹훅으로 보낸 글이라 그대로 두고, 안내(「…하십시오」)만 읽을 때 다시 고른다 —
+ * 그 뒤 다시 돌려 끝난 작업 · 다시 켠 연결 · 처리한 입금 건에 지난 안내가 남지 않고, 안내 글을 고치면 옛 줄도 따른다
+ */
+export function noteBody(
+  kind: NoteKind,
+  body: string,
+  subject: unknown,
+  st: NoteState,
+): string {
+  const N = COPY.screens.notes.now
+  const fact = factOf(body)
+  if (kind === "job_failed_final") {
+    const s = st.job_state
+    const tail =
+      s === null
+        ? N.jobGone
+        : s === "done"
+          ? N.jobDone
+          : s === "acked"
+            ? N.jobAcked
+            : s === "cancelled"
+              ? N.jobCancelled
+              : s === "failed_final"
+                ? N.jobOpen
+                : N.jobRunning
+    return `${fact} ${tail}`
+  }
+  if (kind === "source_auto_paused")
+    return `${fact} ${st.paused === false ? N.pausedResumed : st.paused === null ? N.pausedGone : N.pausedOpen}`
+  if (kind === "recon_mismatch") {
+    const x = (subject ?? {}) as { caseIds?: unknown }
+    const n = Array.isArray(x.caseIds) ? x.caseIds.length : 0
+    const left = st.open_cases ?? 0
+    return `${fact} ${left === 0 ? N.reconDone : N.reconOpen(left, n)}`
+  }
+  return body
 }
 
 /** 알림 종류 → 거르기 갈래 */

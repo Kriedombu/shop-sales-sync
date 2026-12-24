@@ -173,6 +173,33 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     expect({ amt: String(a101.sales), n: Number(a101.orders) }).toEqual(re)
   })
 
+  it("T-57 캠페인 · 상품 거르기는 한쪽에만 걸려 섞은 지표(ROAS · 간이 손익 · 순이익)를 내지 않음 · 매체 보고 ROAS는 냄(R-349)", async () => {
+    const p = { from: "2026-12-01", to: "2026-12-02" }
+    const whole = await summary(db, query(p))
+    const camp = await summary(db, query({ ...p, campaign: "G1-C1" }))
+    const prod = await summary(db, query({ ...p, product: "A1-01" }))
+    expect([whole.oneSided, camp.oneSided, prod.oneSided]).toEqual([
+      null,
+      "campaign",
+      "product",
+    ])
+    for (const s of [camp, prod])
+      for (const k of /** @type {const} */ ([
+        "roas",
+        "simple_profit",
+        "net_profit",
+      ]))
+        expect(s.metrics[k], k).toEqual({ value: null, change: null })
+    // 거른 쪽은 걸리고 다른 쪽은 전체 그대로(그래서 섞지 않음)
+    expect(camp.metrics.ad_cost.value).toBe(2000n)
+    expect(camp.metrics.sales.value).toBe(whole.metrics.sales.value)
+    expect(prod.metrics.sales.value).toBe(6000n)
+    expect(prod.metrics.ad_cost.value).toBe(whole.metrics.ad_cost.value)
+    // 매체 보고 ROAS는 캠페인의 보고 전환 ÷ 캠페인 광고비라 그대로 냄
+    expect(camp.metrics.reported_roas.value).toBe("4.00")
+    expect(whole.metrics.roas.value).not.toBeNull()
+  })
+
   it("상품별 표: 매출 큰 것부터 · 상품 정보 없음은 맨 끝 · 상품별 합 = 채널 합 (T-52)", async () => {
     const qq = query({ from: "2026-12-01", to: "2026-12-02" })
     const rows = await products(db, qq)
@@ -315,6 +342,59 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     ).toEqual([
       ["2026-12-01", 33000n, 0n, "2026-11-29"],
       ["2026-12-02", 7000n, 8000n, "2026-11-30"],
+    ])
+  })
+
+  it("T-54 추이 주 · 월 묶음의 비교 칸 = 이번 칸의 같은 자리 · 같은 날 수(R-346 — 순번 짝짓기면 6일 주가 1일과 짝)", async () => {
+    const day = 86400000
+    const back = (/** @type {string} */ d, /** @type {number} */ n) =>
+      new Date(Date.parse(`${d}T00:00:00Z`) - n * day)
+        .toISOString()
+        .slice(0, 10)
+    const len = (/** @type {string} */ a, /** @type {string} */ b) =>
+      (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / day + 1
+    const yearBack = (/** @type {string} */ d) =>
+      `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`
+    // 화요일에 시작해 첫 주가 6일 · 비교 기간은 일요일에 시작(공개 화면에서 본 꼴) · 월 묶음 · 지난해
+    const periods = [
+      { from: "2026-11-24", to: "2026-12-02" },
+      { from: "2026-11-29", to: "2026-12-02" },
+      { from: "2026-11-03", to: "2026-12-02" },
+    ]
+    for (const p of periods)
+      for (const group of ["week", "month"])
+        for (const compare of ["prev", "yoy"]) {
+          const rows = await trend(db, query({ ...p, group, compare }), TODAY)
+          const n = len(p.from, p.to)
+          for (const r of rows) {
+            const at = `${JSON.stringify(p)} ${group} ${compare} ${r.bucket}`
+            expect(r.compareFrom, at).not.toBeNull()
+            const want =
+              compare === "prev"
+                ? [back(r.from, n), back(r.to, n)]
+                : [yearBack(r.from), yearBack(r.to)]
+            expect([r.compareFrom, r.compareTo], at).toEqual(want)
+            expect(len(r.compareFrom ?? "", r.compareTo ?? ""), at).toBe(
+              len(r.from, r.to),
+            )
+          }
+        }
+    // 값도 옮긴 자리의 합: 11-29(일) – 12-02 주 묶음 · 바로 앞 4일(11-25 – 11-28)
+    const wk = await trend(
+      db,
+      query({ from: "2026-11-29", to: "2026-12-02", group: "week" }),
+      TODAY,
+    )
+    const daily = await trend(
+      db,
+      query({ from: "2026-11-25", to: "2026-11-28", compare: "none" }),
+      TODAY,
+    )
+    const at = (/** @type {string} */ d) =>
+      daily.find((r) => r.bucket === d)?.sales ?? 0n
+    expect(wk.map((r) => [r.bucket, r.compareSales])).toEqual([
+      ["2026-11-23", at("2026-11-25")],
+      ["2026-11-30", at("2026-11-26") + at("2026-11-27") + at("2026-11-28")],
     ])
   })
 })

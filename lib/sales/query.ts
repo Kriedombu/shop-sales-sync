@@ -115,6 +115,17 @@ export function parseSalesQuery(
   }
 }
 
+/**
+ * 한쪽에만 걸리는 거르기(R-349): 캠페인은 광고비에만(매출을 캠페인에 나눌 수 없음) · 상품은 매출에만(광고비를 상품에 나눌 수 없음).
+ * 켜져 있으면 매출과 광고비를 섞은 지표(MIXED_METRICS)는 내지 않는다 — 내면 「전체 매출 ÷ 캠페인 하나의 광고비」가 됨
+ */
+export function oneSidedOf(
+  q: Pick<SalesQuery, "campaign" | "product">,
+): "campaign" | "product" | null {
+  return q.campaign ? "campaign" : q.product ? "product" : null
+}
+export const MIXED_METRICS = ["roas", "simple_profit", "net_profit"] as const
+
 /** 비교 기간: 바로 앞 같은 길이 · 지난해 같은 날짜(2월 29일은 28일) · 없음 */
 export function comparePeriod(
   q: Pick<SalesQuery, "from" | "to" | "compare">,

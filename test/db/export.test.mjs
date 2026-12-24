@@ -5,7 +5,7 @@
 // - 행동 기록 export 한 줄
 import { readSheet } from "read-excel-file/node"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
-import { sourceName } from "../../app/copy"
+import { COPY, sourceName } from "../../app/copy"
 import { toCsv, toXlsx } from "../../lib/export/file"
 import { costTable, SALES_TABLES, salesTable } from "../../lib/export/sales"
 import { parseSalesQuery } from "../../lib/sales/query"
@@ -120,6 +120,20 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
       t.rows.reduce((x, r) => x + Number(r[2]), 0)
     expect(sum(week)).toBe(sum(day))
     expect(week.rows.length).toBeLessThan(day.rows.length)
+  })
+
+  it("T-57 캠페인 · 상품으로 거른 일별 파일은 ROAS 칸을 비움 · 거르지 않으면 냄(R-349 — 화면 일별 표와 같음)", async () => {
+    const roasAt = (/** @type {{ headers: readonly string[] }} */ t) =>
+      t.headers.indexOf(COPY.screens.sales.daily.cols.roas)
+    const whole = await salesTable(admin, "daily", Q, TODAY)
+    expect(whole.rows.some((r) => r[roasAt(whole)] !== null)).toBe(true)
+    for (const over of [{ campaign: "G1-C1" }, { product: "A1-01" }]) {
+      const t = await salesTable(admin, "daily", { ...Q, ...over }, TODAY)
+      expect(
+        t.rows.every((r) => r[roasAt(t)] === null),
+        JSON.stringify(over),
+      ).toBe(true)
+    }
   })
 
   it("CSV · 엑셀로 쓴 뒤 다시 읽어도 같은 칸(BOM · 머리 · 줄)", async () => {

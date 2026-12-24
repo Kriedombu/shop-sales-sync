@@ -5,7 +5,7 @@
 //   A3 급증을 묻고 → 제안 카드 → 「승인」 → 확인 창 「승인하고 실행」 → 카드 결과 글
 //   A4 DB: 승인한 카드의 제안(이번 실행의 제안 가운데 누른 단추가 든 카드) executed · 매체 예산(모의 매체 표) = 제안 금액 · 이번 실행 모두 mode=mock · 토큰 0 · 응답 어디에도 키 꼴(sk-ant-) 없음
 //   A5 기록 한 건 서랍(/agent/<ID> → /agent?run=)에 질문 → 모델 왕복 → 도구 → 답 · 제안 → 결정 → 실행이 시간 순서로
-// 남는 것: 이 실행 기록 · 매체 G 어제 광고비의 급증(F13은 「바뀜으로 남음」 — 데모 자료). 승인으로 바뀐 모의 예산은 판정 뒤 처음 값으로 되돌린다(D-058). 사고 스위치는 한 번 쓰고 꺼진다
+// 남는 것: 이 실행 기록 · 매체 G 어제 광고비의 급증(F13은 「바뀜으로 남음」 — 데모 자료). 승인으로 바뀐 모의 예산은 판정 뒤 처음 값으로 되돌리고(D-058) 그 일을 제안 결과에 남긴다(R-348). 사고 스위치는 한 번 쓰고 꺼진다
 import puppeteer from "puppeteer"
 import { press, pressAction } from "../../test/e2e/press.mjs"
 
@@ -233,10 +233,18 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
           RETURNING b.campaign_id`,
         [p.id],
       )
+      // 되돌린 일을 그 제안의 결과에 남긴다 — 기록 화면이 「되돌렸습니다」를 보임(R-348 — 남기지 않으면 기록은 바꾼 값 · 다음 제안의 「지금 예산」은 처음 값으로 어긋나 보임)
+      const marked = await db(
+        `UPDATE agent_proposal
+            SET result = coalesce(result, '{}'::jsonb)
+              || jsonb_build_object('restored', jsonb_build_object('at', clock_timestamp(), 'by', 'deploy-check'))
+          WHERE id = $1::uuid AND status = 'executed' RETURNING id`,
+        [p.id],
+      )
       check(
-        "A4 모의 예산 처음 값으로 되돌림",
-        reset.length === 1,
-        `지운 줄 ${reset.length}`,
+        "A4 모의 예산 처음 값으로 되돌림 · 제안 결과에 남김",
+        reset.length === 1 && marked.length === 1,
+        `지운 줄 ${reset.length} · 남긴 제안 ${marked.length}`,
       )
     }
     const runs = await db(
@@ -279,6 +287,12 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
       "A5 기록 서랍 시간 순서",
       moved && shown && inOrder,
       `주소 ${moved ? "/agent?run=" : "넘김 없음"} · 매체 요청 ID ${shown ? "보임" : "없음"} · 차례 ${order.join(" ")}`,
+    )
+    // 되돌린 일이 기록 서랍에 보임(R-348)
+    check(
+      "A5 기록 서랍에 처음 값으로 되돌림이 보임",
+      await seen("데모 처음 값으로 되돌렸습니다", 15000),
+      "「배포 뒤 확인이 시험으로 실행한 제안입니다 — … 데모 처음 값으로 되돌렸습니다」",
     )
   } finally {
     await browser.close()

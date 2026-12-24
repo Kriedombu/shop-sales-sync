@@ -86,6 +86,7 @@ export default async function ChecksPreview({
             deduped: 58,
             stale: 0,
             retries: 0,
+            pastFinal: 0,
             took: "3분 12초",
             state: "ok",
             open: 0,

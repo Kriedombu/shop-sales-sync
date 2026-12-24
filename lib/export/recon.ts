@@ -11,23 +11,25 @@ import {
 import type { Table } from "./file"
 
 const R = COPY.screens.recon
+const X = COPY.exports
+const RX = X.recon
 
 const HEADERS = [
-  "건 ID",
-  "정산서 예정일",
-  "판매 곳",
-  "브랜드",
-  "정산 기간 시작",
-  "정산 기간 끝",
-  "정산서 수",
-  "지급액",
-  "입금일",
-  "입금 수",
-  "입금액",
-  "입금자 표기",
-  "차액",
-  "상태",
-  "처리함",
+  RX.id,
+  R.cols.payDate,
+  RX.mall,
+  X.brand,
+  RX.periodFrom,
+  RX.periodTo,
+  RX.statements,
+  R.cols.expected,
+  R.cols.receivedOn,
+  RX.txns,
+  R.cols.received,
+  R.cols.counterparty,
+  R.cols.diff,
+  R.cols.status,
+  R.tabs.resolved,
 ] as const
 
 /** 상태 글(화면 상태 칸과 같은 이름 — 처리함은 따로 칸) */

@@ -290,6 +290,7 @@ const hist = (i: number, o: Partial<HistoryView> = {}): HistoryView => ({
   inserted: 12 + i,
   deduped: 1272 - i * 8,
   error: null,
+  past: null,
   ...o,
 })
 

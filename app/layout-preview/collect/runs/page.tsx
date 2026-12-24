@@ -37,6 +37,7 @@ const run = (
   deduped: 58 + i,
   stale: i % 4 === 1 ? 3 : 0,
   retries: 0,
+  pastFinal: 0,
   took: `3분 ${String(12 + i).padStart(2, "0")}초`,
   state: "ok",
   open: 0,
@@ -63,6 +64,8 @@ const BASE: RunView[] = [
   run(1, { state: "partial", retries: 4, took: "8분 01초" }),
   run(2, { trigger: "기간 다시 수집 — 김운영", state: "fail", retries: 3 }),
   run(3, { state: "wait", retries: 1, took: "도는 중 · 12분 4초", open: 1 }),
+  // 끝내 실패한 뒤 다시 돌려 끝난 실행(R-350)
+  run(6, { retries: 0, pastFinal: 1 }),
   run(4, { trigger: "처음부터 다시 받기 — 김운영", state: "cancelled" }),
   run(5),
 ]

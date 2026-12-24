@@ -10,6 +10,8 @@ import {
   changePct,
   comparePeriod,
   daysBetween,
+  MIXED_METRICS,
+  oneSidedOf,
   ratio2,
   trendPeriod,
   vatExcl,
@@ -197,6 +199,8 @@ export type Summary = {
   hasData: boolean
   /** 비용을 하나도 넣지 않음(공헌이익 · 순이익 · 손익분기 칸 대신 SC-7 링크) */
   noCosts: boolean
+  /** 한쪽에만 걸리는 거르기(캠페인 · 상품) — 섞은 지표는 null(R-349) */
+  oneSided: "campaign" | "product" | null
   metrics: Record<
     | "sales"
     | "ad_cost"
@@ -260,10 +264,15 @@ export async function summary(
   const cur = metricValues(t, q.vat, noCosts)
   const prev = c && c.rows > 0 ? metricValues(c, q.vat, noCosts) : null
   const keys = Object.keys(cur) as (keyof typeof cur)[]
+  const oneSided = oneSidedOf(q)
+  const mixed = (k: string) =>
+    oneSided !== null && (MIXED_METRICS as readonly string[]).includes(k)
   const metrics = Object.fromEntries(
     keys.map((k) => [
       k,
-      { value: cur[k], change: prev ? diff(cur[k], prev[k]) : null },
+      mixed(k)
+        ? { value: null, change: null }
+        : { value: cur[k], change: prev ? diff(cur[k], prev[k]) : null },
     ]),
   ) as Summary["metrics"]
   const won = (v: bigint) => (q.vat === "excl" ? vatExcl(v) : v)
@@ -272,6 +281,7 @@ export async function summary(
     compare: cmp,
     hasData: t.rows > 0,
     noCosts,
+    oneSided,
     metrics,
     costs: {
       cogs: won(t.cogs),
@@ -299,18 +309,32 @@ export type TrendRow = {
   compareTo: string | null
 }
 
-const bucketOf = (group: SalesQuery["group"]) =>
+/** 묶음 열쇠 — `day`는 묶을 날(비교 기간이면 이번 기간으로 옮긴 날 · R-346) */
+const bucketOf = (group: SalesQuery["group"], day: Prisma.Sql) =>
   group === "week"
-    ? Prisma.sql`date_trunc('week', d)::date`
+    ? Prisma.sql`date_trunc('week', ${day})::date`
     : group === "month"
-      ? Prisma.sql`date_trunc('month', d)::date`
-      : Prisma.sql`d`
+      ? Prisma.sql`date_trunc('month', ${day})::date`
+      : Prisma.sql`(${day})::date`
+
+/**
+ * 비교 기간의 날을 이번 기간의 같은 자리 날로 옮김 — 바로 앞 같은 길이는 n일 뒤 · 지난해 같은 날짜는 1년 뒤.
+ * 옮긴 날로 묶어야 주 · 월 칸 경계가 이번 기간과 같아 같은 길이끼리 짝지어진다(R-346 — 비교 기간을
+ * 따로 달력 주로 묶어 순번으로 짝지으면 6일 주가 1일 칸과 짝지어짐).
+ */
+const shiftedDay = (q: SalesQuery, p: Period, cmp: Period | null) =>
+  !cmp
+    ? Prisma.sql`d`
+    : q.compare === "yoy"
+      ? Prisma.sql`(d + interval '1 year')::date`
+      : Prisma.sql`(d + ${daysBetween(cmp.from, p.from) - 1}::int)`
 
 async function trendRaw(
   db: PrismaClient,
   q: SalesQuery,
   p: Period,
   today: string,
+  day: Prisma.Sql = Prisma.sql`d`,
 ) {
   const rows: {
     bucket: string
@@ -324,13 +348,23 @@ async function trendRaw(
       s AS (SELECT d, sum(amt)::bigint AS sales FROM (${salesRows(q, p)}) x GROUP BY d),
       a AS (SELECT d, sum(amt)::bigint AS ad, bool_or(provisional) AS provisional
             FROM (${adRows(q, p)}) y GROUP BY d)
-      SELECT ${bucketOf(q.group)}::text AS bucket, min(d)::text AS "from", max(d)::text AS "to",
+      SELECT ${bucketOf(q.group, day)}::text AS bucket, min(d)::text AS "from", max(d)::text AS "to",
         coalesce(sum(s.sales), 0)::bigint AS sales, coalesce(sum(a.ad), 0)::bigint AS ad,
         coalesce(bool_or(a.provisional), false) OR max(d) >= ${today}::date AS provisional
       FROM days LEFT JOIN s USING (d) LEFT JOIN a USING (d)
       GROUP BY 1 ORDER BY 1`
   return rows
 }
+
+const pairOf = (
+  c: { from: string; to: string; sales: bigint; ad: bigint } | undefined,
+  won: (v: bigint) => bigint,
+) => ({
+  compareSales: c ? won(c.sales) : null,
+  compareAdCost: c ? won(c.ad) : null,
+  compareFrom: c?.from ?? null,
+  compareTo: c?.to ?? null,
+})
 
 /** 일 · 주(월요일 시작) · 월 추이 — 기간 밖의 날은 넣지 않음 · 비교 기간을 같은 자리로 겹침 */
 export async function trend(
@@ -342,20 +376,21 @@ export async function trend(
   const cmp = comparePeriod({ ...q, ...p })
   const [cur, prev] = await Promise.all([
     trendRaw(db, q, p, today),
-    cmp ? trendRaw(db, q, cmp, today) : Promise.resolve(null),
+    cmp
+      ? trendRaw(db, q, cmp, today, shiftedDay(q, p, cmp))
+      : Promise.resolve(null),
   ])
   const won = (v: bigint) => (q.vat === "excl" ? vatExcl(v) : v)
-  return cur.map((r, i) => ({
+  // 순번이 아니라 묶음 열쇠로 짝지음(R-346)
+  const byBucket = new Map((prev ?? []).map((r) => [r.bucket, r]))
+  return cur.map((r) => ({
     bucket: r.bucket,
     from: r.from,
     to: r.to,
     sales: won(r.sales),
     adCost: won(r.ad),
     provisional: r.provisional,
-    compareSales: prev?.[i] ? won(prev[i].sales) : null,
-    compareAdCost: prev?.[i] ? won(prev[i].ad) : null,
-    compareFrom: prev?.[i]?.from ?? null,
-    compareTo: prev?.[i]?.to ?? null,
+    ...pairOf(byBucket.get(r.bucket), won),
   }))
 }
 

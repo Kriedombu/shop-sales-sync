@@ -57,6 +57,8 @@ export type RunView =
       deduped: number
       stale: number
       retries: number
+      /** 다시 돌리기 전에 끝내 실패한 횟수(R-350) */
+      pastFinal: number
       took: string
       state: RunState
       open: number

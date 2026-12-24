@@ -135,6 +135,23 @@ export const COPY = {
       error: "알림을 불러오지 못했습니다",
       loading: "알림을 불러오는 중",
       settings: "알림 설정",
+      /** 알림 본문 뒤 안내 — 읽을 때 대상의 지금 상태로 고름(R-347 · lib/data/notifications-query.ts noteBody) */
+      now: {
+        jobOpen: "수집 기록에서 다시 돌리거나 확인함을 누르십시오.",
+        jobRunning: "지금 다시 돌리는 중입니다.",
+        jobDone: "그 뒤 다시 돌려 끝났습니다. 할 일이 없습니다.",
+        jobAcked: "확인함을 남겼습니다. 할 일이 없습니다.",
+        jobCancelled: "그 뒤 작업을 취소했습니다.",
+        jobGone: "작업 기록이 남아 있지 않습니다.",
+        pausedOpen: "연결 설정에서 다시 켜십시오.",
+        pausedResumed: "그 뒤 다시 켰습니다. 할 일이 없습니다.",
+        pausedGone: "연결이 남아 있지 않습니다.",
+        reconOpen: (left: number, n: number) =>
+          left >= n
+            ? "입금 대조에서 확인하십시오."
+            : `${n}건 가운데 ${left}건이 아직 맞지 않습니다. 입금 대조에서 확인하십시오.`,
+        reconDone: "모두 처리했습니다. 할 일이 없습니다.",
+      },
     },
     notify: {
       title: "알림 · 보고",
@@ -360,6 +377,17 @@ export const COPY = {
           none: "데이터 없음 — 이 기간에 받은 매출 · 광고비가 없습니다",
         },
         noAd: "광고비가 없습니다",
+        /** 한쪽에만 걸리는 거르기(R-349) — 섞은 칸(ROAS · 간이 손익 · 순이익)과 거르지 않은 쪽 칸의 한 줄 */
+        oneSided: {
+          campaign: (tile: string) =>
+            `캠페인으로 거르면 매출을 캠페인별로 나눌 수 없어 ${tile}${eulReul(tile)} 내지 않습니다`,
+          product: (tile: string) =>
+            `상품으로 거르면 광고비를 상품별로 나눌 수 없어 ${tile}${eulReul(tile)} 내지 않습니다`,
+          salesWhole:
+            "캠페인 거르기는 광고비에만 걸립니다. 매출은 고른 브랜드 전체입니다.",
+          adWhole:
+            "상품 거르기는 매출에만 걸립니다. 광고비는 고른 브랜드 전체입니다.",
+        },
         simpleNote:
           "원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.",
         // 칸 이름을 받음 — 비용이 드는 칸 셋(순이익 · 공헌이익 · 손익분기 ROAS)이 한 글을 나눠 쓰면 칸 이름과 어긋남(R-339)
@@ -658,10 +686,14 @@ export const COPY = {
           deduped: "중복",
           stale: "옛 판",
           retries: "실패 횟수",
+          /** 다시 돌리기 전에 끝내 실패한 횟수(R-350 — 내보내기 머리 · 칸 덧글) */
+          pastFinal: "앞서 끝내 실패",
           took: "소요",
           state: "상태",
           menu: "더보기",
         },
+        /** 실패 횟수 칸 · 연결 기록 상태 칸의 덧글(R-350) */
+        pastFinal: (n: number) => `앞서 끝내 실패 ${n}번`,
         triggerFilter: {
           label: "계기",
           all: "계기 전체",
@@ -1516,6 +1548,9 @@ export const COPY = {
         rejectSend: "거절하기",
         rejectCancel: "취소",
         requestId: (id: string) => `요청 ID ${id}`,
+        /** 배포 뒤 확인이 시험으로 실행한 뒤 모의 예산을 데모 처음 값으로 되돌림(R-348 — 기록과 지금 예산이 어긋나 보이지 않게) */
+        restored: (at: string) =>
+          `배포 뒤 확인이 시험으로 실행한 제안입니다 — ${at}에 매체 예산을 데모 처음 값으로 되돌렸습니다`,
         alreadyNote: "다른 관리자가 먼저 처리했거나 24시간이 지났습니다.",
         mediaErrorNote:
           "매체 예산은 그대로입니다. 잠시 뒤 다시 물어 새 제안을 받으십시오.",
@@ -2572,6 +2607,35 @@ export const COPY = {
     notFound: "찾을 수 없습니다.",
     allPaused:
       "고른 연결이 모두 멈춰 있어 수집하지 않았습니다. 연결 설정에서 다시 켜십시오.",
+  },
+  /**
+   * 내보내기 파일 머리 가운데 화면 칸에 없는 것(R-351). 화면 칸과 같은 머리는 그 화면의 cols를 쓴다 —
+   * 손으로 적은 머리는 화면 글을 고칠 때 따라가지 않음(실행 요약 「새로」가 화면 「신규」로 바뀐 뒤에도 남았음)
+   */
+  exports: {
+    utc: (label: string) => `${label}(UTC)`,
+    seconds: (label: string) => `${label}(초)`,
+    won: (label: string) => `${label}(원)`,
+    id: "ID",
+    who: "누가",
+    action: "사람 행동",
+    runId: "실행 ID",
+    runStarted: "실행 시작",
+    source: "곳",
+    brand: "브랜드",
+    errorKind: "오류 종류",
+    tenantId: "고객사 ID",
+    detailJson: "내용(JSON)",
+    from: "시작일",
+    to: "끝일",
+    recon: {
+      id: "건 ID",
+      mall: "판매 곳",
+      periodFrom: "정산 기간 시작",
+      periodTo: "정산 기간 끝",
+      statements: "정산서 수",
+      txns: "입금 수",
+    },
   },
 } as const
 

@@ -13,7 +13,9 @@ import {
   it,
 } from "vitest"
 import { JobCancelled } from "../../lib/collect/errors.mjs"
+import { historyFilterOf, listHistory } from "../../lib/data/connections"
 import { getJobDetail } from "../../lib/data/job"
+import { listRuns, RUN_FILTER_ALL } from "../../lib/data/runs"
 import {
   claim,
   enqueue,
@@ -32,6 +34,7 @@ import {
   WEBHOOK_MAX_ATTEMPTS,
 } from "../../lib/notify/after-run.mjs"
 import { notify } from "../../lib/notify/notify.mjs"
+import { COPY } from "../../app/copy"
 import {
   listNotes,
   notifySettings,
@@ -599,6 +602,17 @@ describe("다시 돌리기 · 확인함(SC-4 · 결정 8-1 ① · E39)", () => {
     const d = await getJobDetail(admin, j.id)
     expect(d?.attempts).toBe(0)
     expect(d?.pastFinal).toEqual({ n: 1, lastError: "auth_invalid" })
+    // 실행 목록 · 연결 기록도 같은 수를 보임(R-350 — 「실패 횟수 0 · 정상」으로 실패가 사라져 보였음)
+    const acc = await accountId(URL_A, "b1", "mall-p")
+    const pastOf = async () => [
+      (await listRuns(admin, RUN_FILTER_ALL)).rows.flatMap((x) =>
+        x.type === "run" && x.jobId === j.id ? [x.pastFinal] : [],
+      )[0],
+      (await listHistory(admin, acc, historyFilterOf({}))).rows.find(
+        (x) => x.jobId === j.id,
+      )?.pastFinal,
+    ]
+    expect(await pastOf()).toEqual([1, 1])
     expect(
       await q(
         URL_A,
@@ -612,6 +626,8 @@ describe("다시 돌리기 · 확인함(SC-4 · 결정 8-1 ① · E39)", () => {
       st: "failed_final",
       acked_at: null,
     })
+    // 지금 끝내 실패인 그 실패는 「앞서」에 넣지 않음 — 사건 둘 − 지금 하나
+    expect(await pastOf()).toEqual([1, 1])
     expect(await actions()).toEqual({ "job.ack": 1, "job.rerun": 1 })
     // 같은 작업이 다시 끝내 실패해도 알림은 겹쳐 보내지 않음(T-65 · REQ-33 — 블랙박스 1회차가 「둘째 알림 없음」을 짚었으나 명세대로 · 협업 BB-17)
     expect(await notes()).toEqual({ job_failed_final: 1 })
@@ -1063,6 +1079,120 @@ describe("알림 쌓기 · 설정 · 읽음(결정 8-4 ① · T-65 · E35)", () 
     expect([none.rows.length, none.total, none.all, none.unread]).toEqual([
       0, 0, 55, 0,
     ])
+  })
+
+  it("SC-8 알림 본문 뒤 안내는 대상의 지금 상태로 고름 · 옛 글(해요체)도 따름(R-347)", async () => {
+    await cleanRest()
+    await q(URL_A, "DELETE FROM notification")
+    const acc = await accountId(URL_A, "b1", "mall-p")
+    const [{ id: JOB }] = await q(
+      URL_A,
+      `INSERT INTO collect_job (account_id, kind, dedupe_key, window_from, window_to, status, created_at)
+       VALUES ($1, 'manual', 'r347', now() - interval '1 day', now(), 'failed_final', now()) RETURNING id::text`,
+      [acc],
+    )
+    const cases = await q(
+      URL_A,
+      `INSERT INTO recon_case (case_key, status) VALUES ('r347-1', 'missing'), ('r347-2', 'amount_diff')
+       RETURNING id::text`,
+    )
+    const ids = cases.map((/** @type {{ id: string }} */ r) => r.id)
+    try {
+      await db.$transaction(async (tx) => {
+        await notify(tx, {
+          kind: "job_failed_final",
+          idemKey: "r347-job",
+          subject: { job: JOB, account: acc, error_type: "auth_invalid" },
+          title: "t-job",
+          // 합니다체로 바꾸기 전에 쌓인 글(공개 DB에 남은 꼴)
+          body: "오류 유형 auth_invalid · 시도 1번. 수집 기록에서 다시 돌리거나 확인함을 누르세요.",
+        })
+        await notify(tx, {
+          kind: "source_auto_paused",
+          idemKey: "r347-paused",
+          subject: { account: acc, job: JOB },
+          title: "t-paused",
+          body: "3번 잇달아 끝내 실패해 수집을 멈췄습니다(기준 3번). 연결 설정에서 다시 켜십시오.",
+        })
+        await notify(tx, {
+          kind: "recon_mismatch",
+          idemKey: "r347-recon",
+          subject: { caseIds: ids },
+          title: "t-recon",
+          body: "새로 불일치가 된 입금 대조 건 2건 · 차액 합 1,000원. 입금 대조에서 확인하십시오.",
+        })
+      })
+      const N = COPY.screens.notes.now
+      const bodies = async () =>
+        Object.fromEntries(
+          (await listNotes(admin, { filter: "all", shown: 15 })).rows.map(
+            (r) => [r.title, r.body],
+          ),
+        )
+      await q(
+        URL_A,
+        "UPDATE source_account SET paused_at = now() WHERE id = $1",
+        [acc],
+      )
+      expect(await bodies()).toEqual({
+        "t-job": `오류 유형 auth_invalid · 시도 1번. ${N.jobOpen}`,
+        "t-paused": `3번 잇달아 끝내 실패해 수집을 멈췄습니다(기준 3번). ${N.pausedOpen}`,
+        "t-recon": `새로 불일치가 된 입금 대조 건 2건 · 차액 합 1,000원. ${N.reconOpen(2, 2)}`,
+      })
+      // 확인함 → 다시 돌려 끝남 · 다시 켬 · 한 건 처리 → 모두 처리
+      await q(
+        URL_A,
+        "UPDATE collect_job SET acked_at = now(), acked_by = 'demo-a' WHERE id = $1::uuid",
+        [JOB],
+      )
+      await q(
+        URL_A,
+        "UPDATE source_account SET paused_at = NULL WHERE id = $1",
+        [acc],
+      )
+      await q(
+        URL_A,
+        "UPDATE recon_case SET resolved_at = now(), resolved_by = 'demo-a', resolve_reason = 'other' WHERE id = $1::uuid",
+        [ids[0]],
+      )
+      let b = await bodies()
+      expect([
+        b["t-job"].endsWith(N.jobAcked),
+        b["t-paused"].endsWith(N.pausedResumed),
+        b["t-recon"],
+      ]).toEqual([
+        true,
+        true,
+        `새로 불일치가 된 입금 대조 건 2건 · 차액 합 1,000원. ${N.reconOpen(1, 2)}`,
+      ])
+      await q(
+        URL_A,
+        "UPDATE collect_job SET status = 'done' WHERE id = $1::uuid",
+        [JOB],
+      )
+      await q(
+        URL_A,
+        "UPDATE recon_case SET status = 'matched' WHERE id = $1::uuid",
+        [ids[1]],
+      )
+      b = await bodies()
+      expect([b["t-job"], b["t-recon"]]).toEqual([
+        `오류 유형 auth_invalid · 시도 1번. ${N.jobDone}`,
+        `새로 불일치가 된 입금 대조 건 2건 · 차액 합 1,000원. ${N.reconDone}`,
+      ])
+      // 화면에 「…세요」 · 지난 안내가 남지 않음
+      expect(
+        Object.values(b).some((t) => /세요\.?$|누르십시오\.$/.test(t)),
+      ).toBe(false)
+    } finally {
+      await q(URL_A, "DELETE FROM notification")
+      await q(URL_A, "DELETE FROM recon_case WHERE case_key LIKE 'r347-%'")
+      await q(
+        URL_A,
+        "UPDATE source_account SET paused_at = NULL WHERE id = $1",
+        [acc],
+      )
+    }
   })
 
   it("SC-8 설정 읽기 — 기본값 · 웹훅 · 보내지 못한 수(켠 받는 곳만)", async () => {

@@ -92,6 +92,7 @@ function sample(state: string | undefined): SalesViewData {
     summary: ok({
       hasData: true,
       noCosts: noCost,
+      oneSided: null,
       compare: { from: addDays(q.from, -days), to: addDays(q.from, -1) },
       metrics: {
         sales: { value: sales, change: "8.4" },

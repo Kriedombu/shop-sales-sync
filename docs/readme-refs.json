@@ -291,7 +291,7 @@
   "  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0",
   "  runAfter(s, requestId)"
  ],
- "lib/sales/view.ts:193-193": [
+ "lib/sales/view.ts:195-195": [
   "const STALE_MS = 24 * 3600_000"
  ],
  "lib/collect/queue.mjs:56-56": [
@@ -390,33 +390,33 @@
  "lib/collect/config.mjs:40-40": [
   "export const INCREMENTAL_REWIND_MS = 5 * 60_000"
  ],
- "lib/sales/read.ts:229-229": [
+ "lib/sales/read.ts:233-233": [
   "    simple_profit: won(t.sales - t.adCost),"
  ],
- "app/copy.ts:363-364": [
+ "app/copy.ts:391-392": [
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
- "app/(app)/sales-view.tsx:346-346": [
+ "app/(app)/sales-view.tsx:356-356": [
   "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
  ],
- "lib/sales/read.ts:228-228": [
+ "lib/sales/read.ts:232-232": [
   "    roas: ratio2(t.sales, t.adCost),"
  ],
- "lib/sales/read.ts:224-224": [
+ "lib/sales/read.ts:228-228": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
- "app/copy.ts:557-557": [
+ "app/copy.ts:585-585": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
- "app/(app)/sales-view.tsx:347-351": [
+ "app/(app)/sales-view.tsx:357-361": [
   "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
   "      .filter((k) => s.missing[k])",
   "      .map((k) => T.costNames[k])",
   "    if (miss.length) lines.push(T.missing(miss.join(\" · \")))",
   "  }"
  ],
- "lib/sales/read.ts:230-231": [
+ "lib/sales/read.ts:234-235": [
   "    contribution: noCosts ? null : won(contribution),",
   "    net_profit: noCosts ? null : won(contribution - t.adCost),"
  ],

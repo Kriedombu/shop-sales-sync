@@ -43,6 +43,8 @@ import {
 import { COPY, sourceName } from "@/app/copy"
 import {
   MAX_DAYS,
+  MIXED_METRICS,
+  oneSidedOf,
   comparePeriod,
   pendingOf,
   presetsOf,
@@ -329,7 +331,11 @@ function tileOf(
   const m = s.metrics[id as MetricId]
   const lines: string[] = []
   const missingCosts = s.noCosts && COST_TILES.includes(id)
-  if (missingCosts)
+  // 한쪽에만 걸리는 거르기: 섞은 칸은 「—」와 까닭 · 거르지 않은 쪽 칸은 「전체」라고 밝힘(R-349)
+  const mixed =
+    s.oneSided !== null && (MIXED_METRICS as readonly string[]).includes(id)
+  if (mixed && s.oneSided) lines.push(T.oneSided[s.oneSided](label))
+  else if (missingCosts)
     lines.push(role === "admin" ? T.noCosts(label) : T.noCostsViewer(label))
   else {
     const ch = changeText(m.change, q, days)
@@ -341,8 +347,12 @@ function tileOf(
           : C.partial.change(ch),
       )
   }
-  if (id === "roas" && m.value === null) lines.push(T.noAd)
-  if (id === "simple_profit") lines.push(T.simpleNote)
+  if (id === "sales" && s.oneSided === "campaign")
+    lines.push(T.oneSided.salesWhole)
+  if (id === "ad_cost" && s.oneSided === "product")
+    lines.push(T.oneSided.adWhole)
+  if (id === "roas" && m.value === null && !mixed) lines.push(T.noAd)
+  if (id === "simple_profit" && !mixed) lines.push(T.simpleNote)
   if ((id === "net_profit" || id === "contribution") && !s.noCosts) {
     const miss = (["cogs", "fee", "shipping"] as const)
       .filter((k) => s.missing[k])
@@ -532,6 +542,7 @@ function dailyCols(
   group: SalesQuery["group"],
   compare: string | null,
   reflected: string | null,
+  oneSided: "campaign" | "product" | null,
 ): Column<Row<TrendView>>[] {
   const cols: Column<Row<TrendView>>[] = [
     {
@@ -571,7 +582,9 @@ function dailyCols(
     {
       id: "roas",
       label: C.daily.cols.roas,
-      cell: (r) => times(ratio2(BigInt(r.sales), BigInt(r.adCost))),
+      // 한쪽에만 걸리는 거르기면 섞은 비율을 내지 않음(R-349)
+      cell: (r) =>
+        oneSided ? C.none : times(ratio2(BigInt(r.sales), BigInt(r.adCost))),
       isNumeric: true,
     },
   ]
@@ -1159,7 +1172,7 @@ export function SalesView({
           <DataTable
             label={C.daily.label(C.daily.groups[q.group])}
             variant="flush"
-            columns={dailyCols(q.group, cmp, data.reflected)}
+            columns={dailyCols(q.group, cmp, data.reflected, oneSidedOf(q))}
             rows={withId(rows, (r) => r.range)}
             minWidth={cmp ? 620 : 480}
           />

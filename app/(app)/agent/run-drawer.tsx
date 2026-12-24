@@ -188,7 +188,10 @@ function decisionEntries(p: ProposalView): Entry[] {
       at: p.executedAt ?? p.decidedAt,
       summary:
         p.status === "executed"
-          ? A.result.executed(man(r.after ?? p.proposedWon))
+          ? [
+              A.result.executed(man(r.after ?? p.proposedWon)),
+              ...(r.restored ? [A.proposal.restored(at(r.restored.at))] : []),
+            ].join(" · ")
           : p.status === "failed"
             ? p.errorType === "budget_changed"
               ? A.result.budget_changed

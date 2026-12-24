@@ -5,7 +5,12 @@
 // 서버에서만 부른다(세션의 DB)
 import { COPY, sourceName } from "../../app/copy"
 import type { Session } from "../auth/session-core"
-import { ratio2, type SalesQuery, type SalesTable } from "../sales/query"
+import {
+  oneSidedOf,
+  ratio2,
+  type SalesQuery,
+  type SalesTable,
+} from "../sales/query"
 import {
   tableAds,
   tableChannels,
@@ -34,7 +39,13 @@ export async function salesTable(
     const k = C.channels.cols
     return {
       sheet: C.channels.title,
-      headers: [k.name, `${k.sales}(원)`, k.orders, k.reflected, k.state],
+      headers: [
+        k.name,
+        COPY.exports.won(k.sales),
+        k.orders,
+        k.reflected,
+        k.state,
+      ],
       rows: rows.map((r): Cell[] => [
         sourceName(r),
         r.sales,
@@ -51,7 +62,7 @@ export async function salesTable(
       sheet: C.ads.title,
       headers: [
         k.name,
-        `${k.spend}(원)`,
+        COPY.exports.won(k.spend),
         k.imp,
         k.clicks,
         k.reported,
@@ -76,7 +87,7 @@ export async function salesTable(
     const k = C.products.cols
     return {
       sheet: C.products.title,
-      headers: [k.name, `${k.sales}(원)`, k.orders, k.qty],
+      headers: [k.name, COPY.exports.won(k.sales), k.orders, k.qty],
       // 「상품 정보 없음」 줄은 화면과 같은 이름 · 수량 빈칸(화면 「—」) — 빈 이름 · 0으로 나가던 것(R-340)
       rows: rows.map((r): Cell[] =>
         r.key === "none"
@@ -91,14 +102,18 @@ export async function salesTable(
   return {
     sheet: C.daily.title.replaceAll(" · ", ""),
     headers: [
-      "시작일",
-      "끝일",
-      `${k.sales}(원)`,
-      `${k.spend}(원)`,
+      COPY.exports.from,
+      COPY.exports.to,
+      COPY.exports.won(k.sales),
+      COPY.exports.won(k.spend),
       k.roas,
       C.provisional,
       ...(compare
-        ? [k.compareFrom, k.compareTo, `${k.compareSales(compare)}(원)`]
+        ? [
+            k.compareFrom,
+            k.compareTo,
+            COPY.exports.won(k.compareSales(compare)),
+          ]
         : []),
     ],
     rows: rows.map((r): Cell[] => [
@@ -106,7 +121,8 @@ export async function salesTable(
       r.to,
       r.sales,
       r.adCost,
-      ratio2(BigInt(r.sales), BigInt(r.adCost)),
+      // 한쪽에만 걸리는 거르기면 섞은 비율을 내지 않음(R-349 · 화면 일별 표와 같음)
+      oneSidedOf(q) ? null : ratio2(BigInt(r.sales), BigInt(r.adCost)),
       yes(r.provisional),
       ...(compare ? [r.compareFrom, r.compareTo, r.compareSales] : []),
     ]),

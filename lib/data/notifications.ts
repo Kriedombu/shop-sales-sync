@@ -4,10 +4,12 @@
 import type { Session } from "../auth/session-core"
 import {
   NOTES_KEEP,
+  noteBody,
   noteGroup,
   noteHref,
   type NoteKind,
   type NoteRow,
+  type NoteState,
   type NotesQuery,
   type NotifySettings,
 } from "./notifications-query"
@@ -22,7 +24,7 @@ type Raw = {
   subject: unknown
   created_at: Date
   unread: boolean
-}
+} & NoteState
 
 export type NotesPage = {
   rows: NoteRow[]
@@ -40,7 +42,18 @@ export async function listNotes(
 ): Promise<NotesPage> {
   const raw = await s.db.$queryRaw<Raw[]>`
     SELECT n.id::text, n.kind::text AS kind, n.title, n.body, n.subject, n.created_at,
-      NOT EXISTS (SELECT 1 FROM notification_read r WHERE r.notification_id = n.id AND r.operator_id = ${s.operatorId}) AS unread
+      NOT EXISTS (SELECT 1 FROM notification_read r WHERE r.notification_id = n.id AND r.operator_id = ${s.operatorId}) AS unread,
+      -- 지금 상태(R-347 — 저장한 안내 글은 그 뒤 다시 돌림 · 다시 켬 · 처리를 따르지 않음)
+      CASE WHEN n.kind = 'job_failed_final' THEN
+        (SELECT CASE WHEN j.status = 'failed_final' AND j.acked_at IS NOT NULL THEN 'acked' ELSE j.status::text END
+         FROM collect_job j WHERE j.id::text = n.subject->>'job') END AS job_state,
+      CASE WHEN n.kind = 'source_auto_paused' THEN
+        (SELECT a.paused_at IS NOT NULL FROM source_account a WHERE a.id::text = n.subject->>'account') END AS paused,
+      CASE WHEN n.kind = 'recon_mismatch' AND jsonb_typeof(n.subject->'caseIds') = 'array' THEN
+        (SELECT count(*)::int FROM recon_case c
+         WHERE c.id::text IN (SELECT jsonb_array_elements_text(n.subject->'caseIds'))
+           AND c.resolved_at IS NULL
+           AND c.status IN ('missing', 'amount_diff', 'duplicate', 'ambiguous', 'no_statement')) END AS open_cases
     FROM notification n ORDER BY n.created_at DESC, n.id DESC LIMIT ${NOTES_KEEP}`
   const [{ n }] = await s.db.$queryRaw<{ n: number }[]>`
     SELECT count(*)::int AS n FROM notification`
@@ -56,7 +69,7 @@ export async function listNotes(
       id: r.id,
       kind: r.kind,
       title: r.title,
-      body: r.body,
+      body: noteBody(r.kind, r.body, r.subject, r),
       href: noteHref(r.kind, r.subject),
       createdAt: r.created_at.toISOString(),
       unread: r.unread,

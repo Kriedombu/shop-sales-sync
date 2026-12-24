@@ -160,7 +160,16 @@ export function RunsBlock({
     {
       id: "retries",
       label: T.cols.retries,
-      cell: (r) => num(r, "retries"),
+      // 다시 돌려 끝난 실행도 앞선 끝내 실패를 보임(R-350)
+      cell: (r) =>
+        r.type === "run" && r.pastFinal > 0 ? (
+          <Stack gap="none">
+            {num(r, "retries")}
+            <small>{T.pastFinal(r.pastFinal)}</small>
+          </Stack>
+        ) : (
+          num(r, "retries")
+        ),
       isNumeric: true,
     },
     {

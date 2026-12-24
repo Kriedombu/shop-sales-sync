@@ -9,7 +9,7 @@ import type { Session } from "../auth/session-core"
 import { BRAND_NAME } from "../db/brand.mjs"
 import { isUuid } from "../ops/common"
 import { reflectedThrough } from "../sales/read"
-import { nextSchedule } from "./runs"
+import { nextSchedule, PAST_FINAL_SQL } from "./runs"
 
 import {
   CONNECTIONS_PAGE_SIZE,
@@ -313,6 +313,8 @@ export type HistoryRow = {
   inserted: number
   deduped: number
   errorType: string | null
+  /** 다시 돌리기 전에 끝내 실패한 횟수(R-350) */
+  pastFinal: number
 }
 
 /** 기록 탭 — 이 연결의 작업(실행마다 한 줄 · 새 것이 위 · 20줄씩 · SC-3을 이 연결로 거른 것) */
@@ -345,11 +347,12 @@ export async function listHistory(
       inserted: number
       deduped: number
       last_error_type: string | null
+      past_final: number
     }[]
   >(
     `SELECT j.id::text, j.created_at AS at, j.status::text, j.kind::text, o.display_name AS who,
        (extract(epoch FROM (coalesce(j.finished_at, clock_timestamp()) - coalesce(j.started_at, j.created_at))) * 1000)::bigint AS took,
-       j.fetched, j.inserted, j.deduped, j.last_error_type
+       j.fetched, j.inserted, j.deduped, j.last_error_type, ${PAST_FINAL_SQL}::int AS past_final
      FROM collect_job j
      JOIN trigger_log t ON t.id = j.trigger_id
      LEFT JOIN operator o ON o.id = t.operator_id
@@ -371,6 +374,7 @@ export async function listHistory(
       inserted: r.inserted,
       deduped: r.deduped,
       errorType: r.status === "failed_final" ? r.last_error_type : null,
+      pastFinal: r.past_final,
     })),
     total,
     page,

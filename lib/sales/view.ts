@@ -56,6 +56,8 @@ export type TargetView = {
 export type SummaryView = {
   hasData: boolean
   noCosts: boolean
+  /** 한쪽에만 걸리는 거르기(R-349) — 섞은 지표 칸은 「—」와 까닭 */
+  oneSided: "campaign" | "product" | null
   compare: { from: string; to: string } | null
   metrics: Record<MetricId, MetricView>
   missing: { cogs: boolean; fee: boolean; shipping: boolean }
@@ -320,6 +322,7 @@ export async function loadSales(
         ([sm, tg]): SummaryView => ({
           hasData: sm.hasData,
           noCosts: sm.noCosts,
+          oneSided: sm.oneSided,
           compare: sm.compare,
           metrics: Object.fromEntries(
             Object.entries(sm.metrics).map(([k, v]) => [k, toMetric(v)]),

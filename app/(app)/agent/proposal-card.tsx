@@ -105,6 +105,7 @@ function Outcome({ p }: { p: ProposalView }) {
         description={[
           P.done(p.decidedBy ?? "—", at(p.decidedAt), man(before), man(after)),
           ...(r.mediaRequestId ? [P.requestId(r.mediaRequestId)] : []),
+          ...(r.restored ? [P.restored(at(r.restored.at))] : []),
         ].join(" · ")}
       />
     )

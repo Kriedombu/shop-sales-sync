@@ -102,6 +102,11 @@ const COLS: Column<HistoryView>[] = [
             <TextLink href={`/collect/jobs/${r.id}`}>{H.events}</TextLink>
           </small>
         </Stack>
+      ) : r.past ? (
+        <Stack gap="none">
+          {badge(r)}
+          <small>{r.past}</small>
+        </Stack>
       ) : (
         badge(r)
       ),

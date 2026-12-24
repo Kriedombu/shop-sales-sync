@@ -123,6 +123,8 @@ export type HistoryView = {
   deduped: number
   /** 끝내 실패면 까닭 한 줄 */
   error: string | null
+  /** 다시 돌리기 전에 끝내 실패한 횟수가 있으면 「앞서 끝내 실패 n번」(R-350) */
+  past: string | null
 }
 
 const T = COPY.screens.collect.table
@@ -143,6 +145,7 @@ export function historyViewOf(r: HistoryRow): HistoryView {
     inserted: r.inserted,
     deduped: r.deduped,
     error: r.errorType ? (J.fix[r.errorType] ?? J.fix.other).title : null,
+    past: r.pastFinal > 0 ? T.pastFinal(r.pastFinal) : null,
   }
 }
 

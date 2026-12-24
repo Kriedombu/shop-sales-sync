@@ -100,6 +100,8 @@ export type ProposalView = {
     after?: number
     mediaRequestId?: string | null
     error?: string
+    /** 배포 뒤 확인이 실행한 뒤 모의 예산을 처음 값으로 되돌린 시각(scripts/deploy/agent-check.mjs · R-348) */
+    restored?: { at: string; by: string }
   } | null
   errorType: "budget_changed" | "media_error" | "media_unreachable" | null
 }
