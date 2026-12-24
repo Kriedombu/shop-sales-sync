@@ -334,6 +334,47 @@ describe("S9 멤버 · 역할 · 초대(SC-9 · T-79 · D-023)", () => {
   )
 })
 
+/** 보이는 옆 메뉴 링크로 이동(화면 안 이동) @param {import("puppeteer").Page} page @param {string} href */
+async function navTo(page, href) {
+  await page.evaluate((h) => {
+    /** @type {HTMLElement[]} */
+    const links = [...document.querySelectorAll(`nav a[href="${h}"]`)].map(
+      (x) => /** @type {HTMLElement} */ (x),
+    )
+    const a = links.find((x) => x.offsetParent !== null)
+    if (!a) throw new Error(`옆 메뉴에 ${h} 없음`)
+    a.click()
+  }, href)
+  await page.waitForFunction((h) => location.pathname === h, {}, href)
+}
+
+describe("뒤로 · 앞으로로 돌아오면 다시 받음(이월 장부 C-030)", () => {
+  it(
+    "C-030 다른 관리자가 비용을 바꿈 → 다른 화면 → 뒤로 → 새 값 · 앞으로 → 통합 매출",
+    async () => {
+      const page = await as("demo-a", "/settings/costs")
+      await aria(page, "모의몰 L 새 값(%)", "textbox").waitHandle()
+      expect(await page.evaluate(() => document.body.innerText)).not.toContain(
+        "6.4%",
+      )
+      await navTo(page, "/")
+      // 다른 관리자(다른 창 · 같은 고객사)가 저장
+      const other = await as("demo-a", "/settings/costs")
+      await fill(other, "모의몰 L 새 값(%)", "6.4")
+      await aria(other, "저장", "button").click()
+      await seen(other, "저장했습니다.")
+      await other.close()
+      await page.evaluate(() => history.back())
+      await page.waitForFunction(() => location.pathname === "/settings/costs")
+      await seen(page, "6.4%")
+      await page.evaluate(() => history.forward())
+      await page.waitForFunction(() => location.pathname === "/")
+      await page.close()
+    },
+    LONG,
+  )
+})
+
 describe("권한 없음(조회자 — E26)", () => {
   it(
     "비용 · 목표: 문구 · 표 읽기 전용 · 파일 넣기 비활성 · 목표 저장 비활성 / 멤버: 초대 비활성 · 행 메뉴 비활성",

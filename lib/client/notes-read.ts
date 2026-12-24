@@ -3,7 +3,7 @@
 // 까닭(C5 · R-318): refresh는 라우터 캐시를 통째로 비워, 줄을 누르고 옮겨 간 뒤 뒤로 가면 알림 화면을 서버에서 다시 받는다.
 // 받는 동안 짧은 화면(불러오는 중)에 WebKit의 스크롤 되살림이 먼저 적용되어 맨 위(0px)로 돌아왔다.
 // 셸의 수는 서버 값이 바뀌면(다시 받기 · 새로고침) 그 값으로 돌아간다. 알림 화면의 읽음 표시는 뒤로 돌아온 뒤
-// BackForwardRefresh(kui 명세 103 — 캐시 화면을 먼저 그린 뒤 그 자리에서 다시 받음)가 맞춘다
+// 셸의 BackForwardRefresh(kui 명세 103 — 캐시 화면을 먼저 그린 뒤 그 자리에서 다시 받음)가 맞춘다
 import { useEffect, useEffectEvent, useState } from "react"
 
 const EVENT = "sss:notes-read"

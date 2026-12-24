@@ -1,4 +1,6 @@
 // 뒤로 가기 스크롤 되살림(lib/client/back-scroll.tsx) · 옆 메뉴 알림 수(lib/client/notes-read.ts)의 계산 — 재현 R-318 · 브라우저 점검 C5
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { restoreStep } from "../../lib/client/back-scroll"
 import { addRead, shownUnread } from "../../lib/client/notes-read"
@@ -39,5 +41,22 @@ describe("옆 메뉴 알림 수 — 그 자리에서 줄이고 서버 값이 바
     const r = addRead({ base: 3, n: 0 }, 3, 1)
     expect(shownUnread(r, 2)).toBe(2)
     expect(shownUnread(addRead(r, 2, 1), 2)).toBe(1)
+  })
+})
+
+// 뒤로 · 앞으로로 돌아온 화면은 서버에서 다시 받음(이월 장부 C-030 · R-335) — kui BackForwardRefresh는 「앱에 한 번」: 셸에만
+const APP = join(import.meta.dirname, "../../app")
+/** app 아래 .tsx 가운데 <BackForwardRefresh 를 그리는 파일(app 기준 경로) @param {string} [dir] @returns {string[]} */
+export function backRefreshUsers(dir = APP) {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) =>
+      /<BackForwardRefresh\b/.test(readFileSync(join(dir, f), "utf8")),
+    )
+    .sort()
+}
+describe("뒤로 · 앞으로 다시 받기는 셸에 한 번(C-030)", () => {
+  it("app 안에서 그리는 곳은 (app)/shell.tsx 하나", () => {
+    expect(backRefreshUsers()).toEqual(["(app)/shell.tsx"])
   })
 })

@@ -27,6 +27,7 @@ import {
   type Crumb,
   type SideNavGroup,
 } from "kriedombu-ui"
+import { BackForwardRefresh } from "kriedombu-ui/app/next"
 import { NextNavLocation } from "kriedombu-ui/next"
 import { useUnread } from "@/lib/client/notes-read"
 import { BackScroll } from "@/lib/client/back-scroll"
@@ -199,6 +200,8 @@ export default function AppShell({
   return (
     <NextNavLocation>
       <BackScroll />
+      {/* 뒤로 · 앞으로로 돌아온 화면은 서버에서 다시 받음 — 앱에 한 번(kui 명세 103 · 이월 장부 C-030 · R-335). 앞에는 알림 화면에만 있었음 */}
+      <BackForwardRefresh />
       <AdminFrame
         brand={{ name: COPY.appName }}
         nav={navOf(isViewer, shown)}

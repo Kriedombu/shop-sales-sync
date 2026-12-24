@@ -20,7 +20,6 @@ import {
   StatusBadge,
   type StatusTone,
 } from "kriedombu-ui"
-import { BackForwardRefresh } from "kriedombu-ui/app/next"
 import { COPY } from "@/app/copy"
 import { notesRead } from "@/lib/client/notes-read"
 import {
@@ -118,8 +117,6 @@ export function NotesView({
 
   return (
     <>
-      {/* 뒤로 돌아오면 캐시 화면(스크롤 그대로)을 그린 뒤 읽음 표시를 다시 받음 — kui 명세 103 */}
-      <BackForwardRefresh />
       <ListPage
         width="page"
         header={{
