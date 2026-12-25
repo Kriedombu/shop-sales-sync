@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { cleanEnv } from "../runner-env.mjs"
 import { cronMinutes, waitFor } from "../../scripts/release/window.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
@@ -100,15 +101,14 @@ node -e 'const fs=require("fs");const f=process.argv[1];fs.writeFileSync(f,new D
         cwd: dir,
         encoding: "utf8",
         timeout: 60_000,
-        env: {
-          ...process.env,
+        env: cleanEnv({
           PATH: `${bin}:${process.env.PATH}`,
           HOME: home,
           RELEASE_OUT_DIR: out,
           RELEASE_NOW_FILE: clockFile,
           SSS_SUPABASE_ENV: env,
           FAIL_AT: failAt,
-        },
+        }),
       },
     )
     const read = (/** @type {string} */ f) =>

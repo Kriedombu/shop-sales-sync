@@ -17,6 +17,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
+import { cleanEnv } from "../runner-env.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 const LIB = join(ROOT, "scripts/lib/runner.sh")
@@ -29,7 +30,7 @@ const bash = (script, env = {}) =>
     cwd: ROOT,
     encoding: "utf8",
     timeout: 60_000,
-    env: { ...process.env, ...env },
+    env: cleanEnv(env),
   })
 
 /** PATH 앞에 둘 가짜 명령 폴더 @param {Record<string, string>} bins */
@@ -380,12 +381,11 @@ describe("verify-run.sh — 사람이 멈춤(Ctrl-C)이면 단계를 끊고 「�
     const child = spawn("bash", ["scripts/verify-run.sh", "fast"], {
       cwd: ROOT,
       detached: true,
-      env: {
-        ...process.env,
+      env: cleanEnv({
         PATH: `${bin}:${process.env.PATH}`,
         VERIFY_OUT_DIR: out,
         HOME: out,
-      },
+      }),
     })
     let stdout = ""
     child.stdout.on("data", (d) => (stdout += d))
