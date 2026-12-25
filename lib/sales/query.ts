@@ -115,14 +115,36 @@ export function parseSalesQuery(
   }
 }
 
+/** 더 거르기 칸 — 기간 · 브랜드 · 비교 · 묶음 · 부가세를 뺀 SalesQuery 칸 모두(새 칸을 더하면 FILTER_SIDE에서 쪽을 정해야 타입 검사가 지나감) */
+export type FilterKey = Exclude<
+  keyof SalesQuery,
+  "from" | "to" | "brand" | "compare" | "group" | "vat"
+>
+
 /**
- * 한쪽에만 걸리는 거르기(R-349): 캠페인은 광고비에만(매출을 캠페인에 나눌 수 없음) · 상품은 매출에만(광고비를 상품에 나눌 수 없음).
- * 켜져 있으면 매출과 광고비를 섞은 지표(MIXED_METRICS)는 내지 않는다 — 내면 「전체 매출 ÷ 캠페인 하나의 광고비」가 됨
+ * 거르기마다 걸리는 쪽(R-349 · R-364): 캠페인은 광고비에만(매출을 캠페인에 나눌 수 없음) · 상품 · 주문 상태는 매출에만(광고비를 상품 · 주문 상태로 나눌 수 없음).
+ * 하나라도 켜져 있으면 매출과 광고비를 섞은 지표(MIXED_METRICS)는 내지 않는다 — 내면 「전체 매출 ÷ 캠페인 하나의 광고비」 · 「취소 매출 0원 − 전체 광고비」가 됨
  */
-export function oneSidedOf(
-  q: Pick<SalesQuery, "campaign" | "product">,
-): "campaign" | "product" | null {
-  return q.campaign ? "campaign" : q.product ? "product" : null
+export const FILTER_SIDE = {
+  campaign: "ad",
+  product: "sales",
+  status: "sales",
+} as const satisfies Record<FilterKey, "sales" | "ad">
+
+/** 켜진 거르기 가운데 첫째(까닭 한 줄에 씀) · 없으면 null */
+export function oneSidedOf(q: Pick<SalesQuery, FilterKey>): FilterKey | null {
+  return (Object.keys(FILTER_SIDE) as FilterKey[]).find((k) => q[k]) ?? null
+}
+
+/** 쪽마다 걸린 거르기 — 거르지 않은 쪽 칸에만 「고른 브랜드 전체」라고 밝힘(둘 다 걸리면 둘 다 밝히지 않음) */
+export function filtersOn(
+  q: Pick<SalesQuery, FilterKey>,
+): Record<"sales" | "ad", FilterKey[]> {
+  const on = (side: "sales" | "ad") =>
+    (Object.keys(FILTER_SIDE) as FilterKey[]).filter(
+      (k) => FILTER_SIDE[k] === side && q[k],
+    )
+  return { sales: on("sales"), ad: on("ad") }
 }
 export const MIXED_METRICS = ["roas", "simple_profit", "net_profit"] as const
 

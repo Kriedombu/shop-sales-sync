@@ -44,6 +44,7 @@ import { COPY, sourceName } from "@/app/copy"
 import {
   MAX_DAYS,
   MIXED_METRICS,
+  filtersOn,
   oneSidedOf,
   comparePeriod,
   pendingOf,
@@ -52,6 +53,7 @@ import {
   SALES_TABLES,
   ratio2,
   toSearch,
+  type FilterKey,
   type SalesQuery,
 } from "@/lib/sales/query"
 import type {
@@ -381,10 +383,14 @@ function tileOf(
           : C.partial.change(ch),
       )
   }
-  if (id === "sales" && s.oneSided === "campaign")
-    lines.push(T.oneSided.salesWhole)
-  if (id === "ad_cost" && s.oneSided === "product")
-    lines.push(T.oneSided.adWhole)
+  // 거르지 않은 쪽 칸에만 「전체」 — 두 쪽이 다 걸리면(캠페인 + 상품 등) 밝히지 않음(R-364)
+  const on = filtersOn(q)
+  const names = (ks: FilterKey[]) =>
+    ks.map((k) => T.oneSided.names[k]).join(" · ")
+  if (id === "sales" && on.ad.length > 0 && on.sales.length === 0)
+    lines.push(T.oneSided.salesWhole(names(on.ad)))
+  if (id === "ad_cost" && on.sales.length > 0 && on.ad.length === 0)
+    lines.push(T.oneSided.adWhole(names(on.sales)))
   if (id === "roas" && m.value === null && !mixed) lines.push(T.noAd)
   if (id === "simple_profit" && !mixed) lines.push(T.simpleNote)
   if ((id === "net_profit" || id === "contribution") && !s.noCosts) {
@@ -578,13 +584,14 @@ function dailyCols(
   group: SalesQuery["group"],
   compare: string | null,
   reflected: string | null,
-  oneSided: "campaign" | "product" | null,
+  filters: Pick<SalesQuery, FilterKey>,
 ): Column<Row<TrendView>>[] {
   const pending = (r: TrendView) =>
     pendingOf(reflected, r.from, r.to) !== "none"
-  // 한쪽에만 걸리는 거르기면 걸린 쪽 칸만 「이 상품 · 이 캠페인 줄 없음」(R-359)
-  const salesWhy = oneSided === "product" ? "product" : null
-  const adWhy = oneSided === "campaign" ? "campaign" : null
+  // 걸린 쪽 칸만 「이 상품 · 이 캠페인 줄 없음」(R-359) — 캠페인 + 상품이면 두 쪽 모두(R-364)
+  const oneSided = oneSidedOf(filters)
+  const salesWhy = filters.product ? "product" : null
+  const adWhy = filters.campaign ? "campaign" : null
   const cols: Column<Row<TrendView>>[] = [
     {
       id: "bucket",
@@ -1255,7 +1262,7 @@ export function SalesView({
           <DataTable
             label={C.daily.label(C.daily.groups[q.group])}
             variant="flush"
-            columns={dailyCols(q.group, cmp, data.reflected, oneSidedOf(q))}
+            columns={dailyCols(q.group, cmp, data.reflected, q)}
             rows={withId(rows, (r) => r.range)}
             minWidth={cmp ? 620 : 480}
           />

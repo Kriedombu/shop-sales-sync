@@ -486,7 +486,9 @@ export const STATE_MAP = {
     previews: [
       {
         url: "/collect/faults?state=success",
-        texts: ["켰습니다. 30분 뒤 자동으로 꺼집니다."],
+        texts: [
+          "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다.",
+        ],
       },
     ],
     real: ["test/e2e/faults-screen.test.mjs › 실제 화면: 칸을 눌러 켬"],

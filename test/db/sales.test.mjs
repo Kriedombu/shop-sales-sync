@@ -173,17 +173,24 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     expect({ amt: String(a101.sales), n: Number(a101.orders) }).toEqual(re)
   })
 
-  it("T-57 캠페인 · 상품 거르기는 한쪽에만 걸려 섞은 지표(ROAS · 간이 손익 · 순이익)를 내지 않음 · 매체 보고 ROAS는 냄(R-349)", async () => {
+  it("T-57 캠페인 · 상품 · 주문 상태 거르기는 한쪽에만 걸려 섞은 지표(ROAS · 간이 손익 · 순이익)를 내지 않음 · 매체 보고 ROAS는 냄(R-349 · R-364)", async () => {
     const p = { from: "2026-12-01", to: "2026-12-02" }
     const whole = await summary(db, query(p))
     const camp = await summary(db, query({ ...p, campaign: "G1-C1" }))
     const prod = await summary(db, query({ ...p, product: "A1-01" }))
-    expect([whole.oneSided, camp.oneSided, prod.oneSided]).toEqual([
-      null,
-      "campaign",
-      "product",
-    ])
-    for (const s of [camp, prod])
+    const canc = await summary(db, query({ ...p, status: "cancelled" }))
+    const norm = await summary(db, query({ ...p, status: "normal" }))
+    expect([
+      whole.oneSided,
+      camp.oneSided,
+      prod.oneSided,
+      canc.oneSided,
+      norm.oneSided,
+    ]).toEqual([null, "campaign", "product", "status", "status"])
+    // 주문 상태는 매출에만 걸림 — 광고비는 전체 그대로(블랙박스 6회차: 취소 주문 매출 0원 − 전체 광고비 = 간이 손익 음수 · ROAS 0.00배)
+    for (const s of [canc, norm])
+      expect(s.metrics.ad_cost.value).toBe(whole.metrics.ad_cost.value)
+    for (const s of [camp, prod, canc, norm])
       for (const k of /** @type {const} */ ([
         "roas",
         "simple_profit",

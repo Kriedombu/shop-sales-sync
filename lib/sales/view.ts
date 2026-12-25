@@ -12,6 +12,7 @@ import {
   kstToday,
   parseSalesQuery,
   reflectedOfSources,
+  type FilterKey,
   type ParseError,
   type Params,
   type SalesQuery,
@@ -58,7 +59,7 @@ export type SummaryView = {
   hasData: boolean
   noCosts: boolean
   /** 한쪽에만 걸리는 거르기(R-349) — 섞은 지표 칸은 「—」와 까닭 */
-  oneSided: "campaign" | "product" | null
+  oneSided: FilterKey | null
   compare: { from: string; to: string } | null
   metrics: Record<MetricId, MetricView>
   missing: { cogs: boolean; fee: boolean; shipping: boolean }

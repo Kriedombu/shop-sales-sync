@@ -227,7 +227,10 @@ describe("사고 스위치 → 다음 수집 → 끝내 실패 알림 (8-J · L7
           )
         ).click(),
       )
-      await seeText(a, "켰습니다. 30분 뒤 자동으로 꺼집니다.")
+      await seeText(
+        a,
+        "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다.",
+      )
 
       await a.goto(`${srv.base}/collect`, { waitUntil: "networkidle0" })
       const beforeA = await triggers(URL_A)

@@ -16,6 +16,7 @@ import {
   ratio2,
   trendPeriod,
   vatExcl,
+  type FilterKey,
   type SalesQuery,
 } from "./query"
 
@@ -200,8 +201,8 @@ export type Summary = {
   hasData: boolean
   /** 비용을 하나도 넣지 않음(공헌이익 · 순이익 · 손익분기 칸 대신 SC-7 링크) */
   noCosts: boolean
-  /** 한쪽에만 걸리는 거르기(캠페인 · 상품) — 섞은 지표는 null(R-349) */
-  oneSided: "campaign" | "product" | null
+  /** 한쪽에만 걸리는 거르기(캠페인 · 상품 · 주문 상태 — FILTER_SIDE) — 섞은 지표는 null(R-349 · R-364) */
+  oneSided: FilterKey | null
   metrics: Record<
     | "sales"
     | "ad_cost"

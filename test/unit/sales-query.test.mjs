@@ -4,6 +4,9 @@ import {
   changePct,
   comparePeriod,
   divRound,
+  FILTER_SIDE,
+  filtersOn,
+  oneSidedOf,
   parseSalesQuery,
   ratio2,
   toSearch,
@@ -300,5 +303,38 @@ describe("「○○까지 반영됨」(REQ-30)", () => {
       now,
     )
     expect(w.last_window_to).toBe("2026-12-09")
+  })
+})
+
+describe("더 거르기의 쪽 (R-349 · R-364)", () => {
+  const none = { campaign: null, product: null, status: null }
+  it("SalesQuery의 더 거르기 칸은 모두 쪽이 정해져 있다 — 주문 상태는 매출 쪽(블랙박스 6회차)", () => {
+    const parsed = parseSalesQuery(
+      { from: "2026-12-01", to: "2026-12-02" },
+      "2026-12-10",
+    )
+    if (!parsed.ok) throw new Error(parsed.error)
+    const keys = Object.keys(parsed.value).filter(
+      (k) => !["from", "to", "brand", "compare", "group", "vat"].includes(k),
+    )
+    expect(Object.keys(FILTER_SIDE).sort()).toEqual(keys.sort())
+    expect(FILTER_SIDE).toEqual({
+      campaign: "ad",
+      product: "sales",
+      status: "sales",
+    })
+  })
+  it("켜진 거르기마다 섞은 지표를 내지 않는다 · 「전체」는 거르지 않은 쪽에만", () => {
+    expect(oneSidedOf(none)).toBeNull()
+    expect(oneSidedOf({ ...none, status: "cancelled" })).toBe("status")
+    expect(oneSidedOf({ ...none, status: "normal" })).toBe("status")
+    expect(filtersOn({ ...none, status: "cancelled" })).toEqual({
+      sales: ["status"],
+      ad: [],
+    })
+    // 캠페인 + 상품 + 주문 상태: 두 쪽이 다 걸림 → 어느 칸도 「전체」가 아님
+    expect(
+      filtersOn({ campaign: "G1-C1", product: "A1-01", status: "normal" }),
+    ).toEqual({ sales: ["product", "status"], ad: ["campaign"] })
   })
 })

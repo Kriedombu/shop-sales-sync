@@ -24,6 +24,10 @@ const waGwa = (w: string) => (coda(w) ? "과" : "와")
 /** 「으로 / 로」 — ㄹ 받침은 「로」 */
 const euro = (w: string) => (coda(w) === 1 ? "으로" : "로")
 
+/** 조회자가 할 수 있는 일 — 명세 screens.md 「역할」 표 · README 체험 계정 줄과 같은 글(블랙박스 6회차: 세 곳이 셋으로 달랐음 · test/unit/viewer-can.test.mjs) */
+export const VIEWER_CAN =
+  "보기 · 거르기 · 내보내기 · 내 지표 칸 고르기 · AI 질문"
+
 export const COPY = {
   appName: "매출 · 광고비 통합",
   demoBadge: "지원자 개인 데모",
@@ -52,7 +56,7 @@ export const COPY = {
       "지금 수집 · 기간 다시 수집으로 모의 채널에서 데이터를 받아 옵니다.",
       "사고 스위치로 인증 만료 · 호출 제한 같은 장애를 일으키고, 멈춘 곳부터 다시 받아 복구되는 것을 봅니다.",
       "고객사 A · B는 데이터베이스가 따로라 서로의 데이터를 볼 수 없습니다.",
-      "관리자는 수집 · 설정을 바꾸고, 조회자는 보기 · 내보내기만 합니다.",
+      `관리자는 수집 · 설정을 바꾸고, 조회자는 ${VIEWER_CAN}만 합니다.`,
     ],
     disclosure:
       "지원자가 혼자 만든 개인 데모입니다. 판매 채널 · 광고 매체 · 금액은 모두 지어낸 것입니다.",
@@ -288,8 +292,7 @@ export const COPY = {
       errorHelp: "잠시 뒤 다시 시도하십시오. 다른 칸은 그대로 볼 수 있습니다.",
       viewer: {
         title: "관리자만 할 수 있습니다",
-        description:
-          "조회자로 보고 있습니다. 수집 · 연결 · 비용 · 목표를 바꾸는 것은 관리자에게 부탁하십시오. 보기 · 거르기 · 내보내기 · 내 지표 칸 고르기는 할 수 있습니다.",
+        description: `조회자로 보고 있습니다. 수집 · 연결 · 비용 · 목표를 바꾸는 것은 관리자에게 부탁하십시오. ${VIEWER_CAN}${eunNeun(VIEWER_CAN)} 할 수 있습니다.`,
       },
       warn: {
         title: (failed: number, checks: number, stale: boolean) =>
@@ -377,16 +380,20 @@ export const COPY = {
           none: "데이터 없음 — 이 기간에 받은 매출 · 광고비가 없습니다",
         },
         noAd: "광고비가 없습니다",
-        /** 한쪽에만 걸리는 거르기(R-349) — 섞은 칸(ROAS · 간이 손익 · 순이익)과 거르지 않은 쪽 칸의 한 줄 */
+        /** 한쪽에만 걸리는 거르기(R-349 · R-364 — lib/sales/query.ts FILTER_SIDE) — 섞은 칸(ROAS · 간이 손익 · 순이익)과 거르지 않은 쪽 칸의 한 줄 */
         oneSided: {
           campaign: (tile: string) =>
             `캠페인으로 거르면 매출을 캠페인별로 나눌 수 없어 ${tile}${eulReul(tile)} 내지 않습니다`,
           product: (tile: string) =>
             `상품으로 거르면 광고비를 상품별로 나눌 수 없어 ${tile}${eulReul(tile)} 내지 않습니다`,
-          salesWhole:
-            "캠페인 거르기는 광고비에만 걸립니다. 매출은 고른 브랜드 전체입니다.",
-          adWhole:
-            "상품 거르기는 매출에만 걸립니다. 광고비는 고른 브랜드 전체입니다.",
+          status: (tile: string) =>
+            `주문 상태로 거르면 광고비를 주문 상태별로 나눌 수 없어 ${tile}${eulReul(tile)} 내지 않습니다`,
+          /** 거르기 이름(쪽마다 켜진 것을 「 · 」로 이음) */
+          names: { campaign: "캠페인", product: "상품", status: "주문 상태" },
+          salesWhole: (names: string) =>
+            `${names} 거르기는 광고비에만 걸립니다. 매출은 고른 브랜드 전체입니다.`,
+          adWhole: (names: string) =>
+            `${names} 거르기는 매출에만 걸립니다. 광고비는 고른 브랜드 전체입니다.`,
         },
         simpleNote:
           "원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.",
@@ -414,7 +421,7 @@ export const COPY = {
         open: "지표 칸 고르기",
         title: "지표 칸 고르기",
         description:
-          "보일 칸을 고르고 순서를 바꿉니다. 고정한 칸은 늘 맨 앞에 둡니다. 담당자마다 기억합니다.",
+          "보일 칸을 고르고 순서를 바꿉니다. 고정한 칸은 늘 맨 앞에 둡니다. 담당자마다 기억합니다 — 체험 계정은 여럿이 함께 써서 다른 방문자에게도 같이 바뀝니다.",
         list: "지표 칸 순서",
         show: (name: string) => `${name} 보이기`,
         showShort: "보이기",
@@ -1419,7 +1426,7 @@ export const COPY = {
     faults: {
       title: "사고 스위치",
       description:
-        "모의 서버에 일부러 장애를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 켜면 30분 뒤 자동으로 꺼집니다",
+        "모의 서버에 일부러 장애를 일으켜 수집이 어떻게 버티는지 봅니다 · 내 고객사의 모의 계정에만 걸리고, 사고를 정한 횟수만큼(대부분 한 번) 내면 꺼집니다. 내지 못해도 켠 뒤 30분이면 자동으로 꺼집니다",
       table: "곳 × 사고 스위치",
       source: "곳",
       legend: "사고 번호",
@@ -1431,7 +1438,8 @@ export const COPY = {
       onCount: (n: number) => `사고 스위치 ${n}개가 켜져 있습니다`,
       onHelp: (soonest: string) =>
         `가장 빨리 꺼지는 시각 ${soonest} · 다 끄면 모든 화면 위의 띠가 사라집니다.`,
-      setOn: "켰습니다. 30분 뒤 자동으로 꺼집니다.",
+      setOn:
+        "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다.",
       setOff: "껐습니다.",
       cleared: (n: number) =>
         n > 0 ? `켜진 스위치 ${n}개를 껐습니다.` : "켜진 스위치가 없습니다.",

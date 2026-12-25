@@ -35,7 +35,10 @@ const FAULT_SAMPLES = /** @type {[string, string][]} */ ([
   ["off", "F12 수정 시각 같은데 내용 다름"],
   ["loading", "사고 스위치"],
   ["error", "스위치 상태를 불러오지 못했습니다"],
-  ["success", "켰습니다. 30분 뒤 자동으로 꺼집니다."],
+  [
+    "success",
+    "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다.",
+  ],
   ["forbidden", "관리자만 볼 수 있습니다"],
   ["band", "사고 스위치 보기"],
 ])
@@ -347,7 +350,10 @@ describe("SC-5 사고 스위치 (T-43 · REQ-10)", () => {
           )
         ).click(),
       )
-      await waitText(page, "켰습니다. 30분 뒤 자동으로 꺼집니다.")
+      await waitText(
+        page,
+        "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다.",
+      )
       await page.waitForFunction(
         () =>
           [
