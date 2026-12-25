@@ -72,7 +72,12 @@ step() {
     fi
   fi
   # 겹침(R-361) — 이 단계가 도는 동안 다른 레포의 시험이 돌았으면 그 단계 줄 밑에(시간을 재는 시험의 실패는 늦음 탓일 수 있음)
-  if [ -s "$OVERLAP_FILE" ]; then
+  # 단계가 남긴 프로세스를 거뒀으면(R-362) — 다음 단계 · 다음 실행의 포트 충돌을 막음
+  if [ "${LEFTOVER:-0}" -gt 0 ]; then
+    say "  ⚠ 남은 프로세스 ${LEFTOVER}개를 거둠 — 시험이 끄지 못한 서버 · 브라우저(정리 훅이 끊겼을 수 있음 · R-362)"
+  fi
+  # 60초 넘는 단계만(짧은 검사는 늦어도 끊기지 않음 · 줄마다 적으면 요약이 묻힘 — R-362)
+  if [ -s "$OVERLAP_FILE" ] && [ $((end - start)) -ge "${OVERLAP_MIN_SECS:-60}" ]; then
     say "  ⚠ 겹침: 이 단계가 도는 동안 다른 레포의 시험이 돎 — $(head -1 "$OVERLAP_FILE" | cut -d' ' -f1) – $(tail -1 "$OVERLAP_FILE" | cut -d' ' -f1) · $(cut -d' ' -f2 "$OVERLAP_FILE" | tr ',' '\n' | sort -u | paste -sd, -) · 제한 시간에 끊긴 시험은 그쪽이 끝난 뒤 그 파일만 다시(R-361)"
   fi
   rm -f "$part" "$OVERLAP_FILE"

@@ -21,7 +21,8 @@ LOST_LINE="출력 감시가 끊김 — 이 단계 결과를 믿을 수 없음"
 # (2026-12-25 22:29 사고 스위치 e2e가 CI 17초 → 120초 넘음 — 같은 때 데모 B가 e2e 전체를 10번 되풀이). 끊을 일은 아니라(남은 단계는 쓸 수 있음)
 # 요약에 「겹침」을 적어 원인 추적 없이 알아보게 하고, 기계 전체 자물쇠로 이 자물쇠를 쓰는 실행기끼리는 차례로 돈다
 PROC_DIR="${PROC_DIR:-/proc}"
-OTHER_RE='vitest|playwright|puppeteer|--test|test/e2e/'
+# 시험 실행기만(브라우저 · 서버는 세지 않음 — 시험이 끝난 뒤 남은 크롬이 늘 「겹침」으로 보였다 · 2026-12-26 R-362)
+OTHER_RE='vitest|playwright test|node (.* )?--test( |$)|test/e2e/'
 # other_tests — 이 레포 밖(같은 홈 아래)에서 도는 시험 프로세스의 폴더 이름(한 줄에 하나)
 other_tests() {
   local root="${ROOT:-$PWD}" d cwd cmd
@@ -93,6 +94,19 @@ watch_run() {
     kill -KILL -- "-$(cat "$pidf")" 2>/dev/null
     FATAL_LINE=$(head -c 300 "$hitf")
     code=99
+  fi
+  # 단계가 끝난 뒤 그 묶음에 남은 프로세스(시험이 끄지 못한 서버 · 브라우저)를 거둠 — 수를 LEFTOVER에(R-362).
+  # 고치기 전: e2e 정리 훅이 멈춰 끄지 못한 Next 서버가 게이트가 끝난 뒤에도 포트 3948을 쥐어 다음 실행이 EADDRINUSE였다
+  local group
+  group=$(cat "$pidf")
+  LEFTOVER=$(ps -eo pgid= | awk -v g="$group" '$1 == g' | wc -l)
+  if [ "$LEFTOVER" -gt 0 ]; then
+    kill -TERM -- "-$group" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      ps -eo pgid= | awk -v g="$group" '$1 == g' | grep -q . || break
+      sleep 0.3
+    done
+    kill -KILL -- "-$group" 2>/dev/null
   fi
   rm -f "$pidf" "$hitf"
   return "$code"

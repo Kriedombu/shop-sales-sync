@@ -456,7 +456,33 @@ describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고
   })
 })
 
+describe("단계가 남긴 프로세스 거두기 (R-362)", () => {
+  it("정상으로 끝난 단계가 남긴 자식(같은 묶음)을 거두고 수를 LEFTOVER에 · 남긴 것 없으면 0", () => {
+    const part = join(TMP, "leftover.log")
+    // 부모는 바로 끝나고 자식 sleep만 같은 묶음에 남음(셸 백그라운드 없이 node spawn + unref)
+    const spawnLeft = `node -e 'require("child_process").spawn("sleep",["41.3"],{stdio:"ignore"}).unref()'`
+    const r = bash(
+      `source "${LIB}"; watch_run "${part}" bash -c ${JSON.stringify(spawnLeft)}; echo "code=$? left=$LEFTOVER"`,
+    )
+    expect(r.stdout.trim()).toBe("code=0 left=1")
+    expect(leftover("41.3")).toBe(false)
+    const clean = bash(
+      `source "${LIB}"; watch_run "${part}" true; echo "code=$? left=$LEFTOVER"`,
+    )
+    expect(clean.stdout.trim()).toBe("code=0 left=0")
+  })
+})
+
 describe("겹침 · 기계 자물쇠 (R-361)", () => {
+  /** 다른 프로세스가 자물쇠를 실제로 쥘 때까지(고정 시간 기다림 없음 — 부하에서 0.3초 안에 못 잡아 빨강이었다 · R-362) @param {string} lock */
+  async function heldBy(lock) {
+    const end = Date.now() + 10_000
+    while (spawnSync("flock", ["-n", lock, "true"]).status === 0) {
+      if (Date.now() > end) throw new Error("10초 안에 자물쇠를 쥐지 않음")
+      await new Promise((res) => setTimeout(res, 20))
+    }
+  }
+
   /**
    * 가짜 /proc — 프로세스마다 cwd 링크 · cmdline(널 글자로 나눔)
    * @param {string} home @param {[string, string[]][]} procs [cwd, argv]
@@ -481,6 +507,14 @@ describe("겹침 · 기계 자물쇠 (R-361)", () => {
         ["node", "--test", "test/e2e/widget.test.mjs"],
       ],
       [join(home, "other-repo"), ["chrome", "--headless=new"]], // 시험 낱말 없음
+      [
+        join(home, "leftover"),
+        [join(home, ".cache/puppeteer/chrome/linux/chrome"), "--headless=new"],
+      ], // 시험 뒤 남은 크롬(R-362)
+      [
+        join(home, "editor2"),
+        ["node", "--test-reporter=spec-like-flag-only.js"],
+      ], // 시험 실행이 아닌 --test… 깃발
       [join(home, "third"), ["node", "node_modules/.bin/vitest", "run"]],
       [join(home, "editor"), ["node", "tsserver.js"]],
       [join(home, "this-repo"), ["node", "node_modules/.bin/vitest", "run"]],
@@ -515,6 +549,7 @@ describe("겹침 · 기계 자물쇠 (R-361)", () => {
         HOME: home,
         PROC_DIR: proc,
         OVERLAP_EVERY: "0",
+        OVERLAP_MIN_SECS: "0",
         BROWSER_LOCK: join(out, "lock"),
       })
       return readFileSync(join(out, "verify-db.txt"), "utf8")
@@ -532,7 +567,7 @@ describe("겹침 · 기계 자물쇠 (R-361)", () => {
     // 다른 실행기 흉내: flock 명령이 자물쇠를 쥔 채 1.5초(node spawn — 셸 백그라운드 없음)
     const holder = spawn("flock", [lock, "sleep", "1.5"], { stdio: "ignore" })
     const gone = new Promise((res) => holder.on("exit", res))
-    await new Promise((res) => setTimeout(res, 300))
+    await heldBy(lock)
     const t = Date.now()
     const r = bash(
       `source "${LIB}"; browser_lock; echo "waited=$BROWSER_LOCK_WAITED held=$BROWSER_LOCK_HELD"`,
@@ -540,12 +575,12 @@ describe("겹침 · 기계 자물쇠 (R-361)", () => {
     )
     expect(r.stdout).toContain("기계 자물쇠")
     expect(r.stdout).toMatch(/waited=[12] held=1/)
-    expect(Date.now() - t).toBeGreaterThan(900)
+    expect(Date.now() - t).toBeGreaterThan(300)
     await gone
 
     const holder2 = spawn("flock", [lock, "sleep", "3"], { stdio: "ignore" })
     const gone2 = new Promise((res) => holder2.on("exit", res))
-    await new Promise((res) => setTimeout(res, 300))
+    await heldBy(lock)
     const again = bash(
       `source "${LIB}"; browser_lock; echo "waited=$BROWSER_LOCK_WAITED"`,
       { BROWSER_LOCK: lock, BROWSER_LOCK_HELD: "1" },
