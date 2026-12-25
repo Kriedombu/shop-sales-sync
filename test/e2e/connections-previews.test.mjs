@@ -2,6 +2,7 @@
 // - 화면 · 상태 · 탭마다 × 360 · 768 · 1280 × 밝게 · 어둡게 — 그 상태의 글 · 가로 스크롤 0 · axe 0 · checkRender 0
 // - 세 폭은 한 번에 세 쪽으로 함께 연다(쪽마다 다른 폭 — 같은 서버 · DB를 쓰지 않는 견본이라 서로 닿지 않음)
 // 실제 화면의 동작(지금 수집 · 멈추기 · 파일 · 다시 연결 · 조회자)은 connections-screen.test.mjs
+import { COPY } from "../../app/copy"
 import { axeCheck } from "./axe.mjs"
 import puppeteer from "puppeteer"
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
@@ -120,7 +121,7 @@ describe("SC-6 연결 상태 견본 (8-G)", () => {
       ["state=error", "연결을 불러오지 못했습니다"],
       ["state=loading", "연결 상세"],
       ["state=forbidden", VIEWER],
-      ["state=period", "주소의 기간을 읽지 못해 지난 7일로 보입니다"],
+      ["state=period", COPY.screens.connections.detail.overview.periodReset],
       ["state=chart-error", "최근 실행을 불러오지 못했습니다"],
       ["tab=history", "걸린 시간"],
       ["state=history-empty", "아직 끝난 실행이 없습니다"],

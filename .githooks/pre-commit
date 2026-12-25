@@ -12,5 +12,14 @@ elif [ -n "$STAGED" ]; then
     exit 1
   }
 fi
+# 시험에 남은 옛 화면 글(재현 R-358): HEAD의 app/copy.ts에서 빠진 글을 시험이 아직 기대하면 거절 — 작업 트리를 본다
+#   typescript가 없는 곳(pnpm install 전 · 가드 시험의 임시 레포)은 알리고 건너뜀 — push 훅이 다시 본다
+if git rev-parse -q --verify HEAD > /dev/null 2>&1; then
+  if [ -d node_modules/typescript ]; then
+    node scripts/copy-stale.mjs HEAD || exit 1
+  else
+    echo "typescript 없음(pnpm install 전) — 옛 화면 글 검사를 건너뜀"
+  fi
+fi
 # 공개 레포 가드: 스테이징한 내용 · 경로 · 브랜치 이름
 exec node scripts/guard.mjs staged

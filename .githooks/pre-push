@@ -5,7 +5,19 @@ INPUT=$(cat)
 printf '%s\n' "$INPUT" | node scripts/tag-gate.mjs || exit 1
 # 공개 레포 가드: 이번 push의 커밋 전부 · 브랜치 이름
 printf '%s\n' "$INPUT" | node scripts/guard.mjs pre-push "$1" || exit 1
-# 단위 시험(17초 안팎) — 스크립트만 더한 커밋에서 빠른 확인을 건너뛰어 CI가 처음 빨강이 된 일(935bc81 · 재현 R-327)
+# 시험에 남은 옛 화면 글(재현 R-358): 원격 커밋 → 보낼 커밋 사이 app/copy.ts에서 빠진 글을 시험이 아직 기대하면 거절
+#   태그 · 새 브랜치 · 지움(커밋 0) · 원격 커밋이 이 기계에 없음은 건너뜀 · typescript가 없는 곳도 건너뜀(CI의 e2e가 다시 봄)
+if [ -d node_modules/typescript ]; then
+  ZERO=0000000000000000000000000000000000000000
+  printf '%s\n' "$INPUT" | while read -r LREF LSHA RREF RSHA; do
+    [ -z "$LSHA" ] && continue
+    if [ "$LSHA" = "$ZERO" ] || [ "$RSHA" = "$ZERO" ]; then continue; fi
+    case "$LREF" in refs/tags/*) continue ;; esac
+    git cat-file -e "$RSHA^{commit}" 2> /dev/null || continue
+    node scripts/copy-stale.mjs "$RSHA" "$LSHA" || exit 1
+  done || exit 1
+fi
+# 단위 시험(17초 안팎) —스크립트만 더한 커밋에서 빠른 확인을 건너뛰어 CI가 처음 빨강이 된 일(935bc81 · 재현 R-327)
 #   vitest가 없는 곳(pnpm install 전 · 가드 · 태그 문턱 시험의 임시 레포)은 알리고 건너뜀 — CI가 다시 본다
 if [ ! -x node_modules/.bin/vitest ]; then
   echo "vitest 없음(pnpm install 전) — push 전 단위 시험을 건너뜀"
