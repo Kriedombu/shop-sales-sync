@@ -12,6 +12,9 @@ import { press, pressAction } from "../../test/e2e/press.mjs"
 const ASK = "광고비가 급증한 캠페인이 있습니까?"
 const FAULT = "매체 G — F13 광고비 급증"
 const KEY_SHAPE = /sk-ant-[A-Za-z0-9_-]{8,}/
+/** 사고 스위치를 켠 뒤 화면 글(app/copy.ts COPY.screens.faults.setOn — 단위 시험이 같은지 확인 · 재현 R-365) */
+export const FAULT_ON =
+  "켰습니다. 사고를 정한 횟수만큼 내면 꺼지고, 내지 못해도 30분 뒤 자동으로 꺼집니다."
 
 /**
  * 한 실행의 제안 — 그 실행이 만든 것 + 같은 캠페인에 대기 중이라 다시 보인 것(lib/agent/runs.ts 기록 서랍과 같은 규칙)
@@ -131,8 +134,7 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
       return "켬"
     }, FAULT)
     const on =
-      flipped === "이미 켜짐" ||
-      (flipped === "켬" && (await seen("켰습니다. 30분 뒤 자동으로 꺼집니다.")))
+      flipped === "이미 켜짐" || (flipped === "켬" && (await seen(FAULT_ON)))
     check("A2 사고 스위치 F13 켬", on, flipped)
     const [{ n: before }] = await db(
       "SELECT count(*)::int AS n FROM trigger_log",

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { COPY } from "../../app/copy"
+import { FAULT_ON } from "../../scripts/deploy/agent-check.mjs"
 import {
   JOB_NOT_FOUND,
   LOAD_ERROR,
@@ -30,6 +31,9 @@ describe("작업 화면 판정 — ID 글자가 아니라 화면 글로", () => 
   it("판정 글이 화면 글(copy.ts)과 같음", () => {
     expect(JOB_NOT_FOUND).toBe(COPY.screens.job.notFound)
     expect(COPY.screens.job.error).toMatch(LOAD_ERROR)
+  })
+  it("R-365 배포 뒤 확인(에이전트 줄 A2)이 기다리는 사고 스위치 글이 화면 글(copy.ts)과 같음", () => {
+    expect(FAULT_ON).toBe(COPY.screens.faults.setOn)
   })
   it("찾을 수 없음 화면에 주소의 ID가 실려도 notFound(옛 판정은 「보임」으로 틀림)", () => {
     const html = `<h2>${JOB_NOT_FOUND}</h2><script>self.__next_f.push([1,"[\\"id\\",\\"${ID}\\",\\"d\\"]"])</script>`

@@ -148,6 +148,19 @@ describe("R-358 시험에 남은 옛 화면 글", () => {
       expect(run([base])).toMatchObject({ code: 0 })
     })
 
+    it("R-365 실행기(scripts/)도 읽는 곳 — 옛 글을 기다리는 배포 뒤 확인은 빨강 · COPY로 고치면 초록", () => {
+      put(
+        "scripts/deploy/x.mjs",
+        `await seen("주소의 기간을 읽지 못해 지난 7일로 보입니다")\n`,
+      )
+      git(["add", "scripts/deploy/x.mjs"]) // 작업 트리 꼴은 git이 아는 파일만 본다(커밋에 들어갈 것)
+      const r = run([base])
+      expect(r.code).toBe(1)
+      expect(r.out).toContain("scripts/deploy/x.mjs:1")
+      put("scripts/deploy/x.mjs", `await seen(COPY.a.periodReset)\n`)
+      expect(run([base])).toMatchObject({ code: 0 })
+    })
+
     it("앞 판을 주지 않으면 종료 2", () => {
       expect(run([]).code).toBe(2)
     })

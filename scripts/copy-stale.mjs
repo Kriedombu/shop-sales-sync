@@ -5,6 +5,9 @@
 //   → 앞 판(base)의 app/copy.ts에 있던 글 조각 L이 새 판에서 빠졌고,
 //     시험 파일(test/)의 글 T가 L 안에 들어 있으며, T가 새 판 앱 소스(app/ · lib/ — app/design/ 뺌) 어디에도 없으면 위반
 //   고치는 법: 시험이 화면 글을 COPY(app/copy.ts)에서 가져다 쓰게 한다 — 글자 그대로 다시 적지 않는다
+//   화면을 읽는 곳은 시험만이 아니다(재현 R-365): 배포 뒤 확인(scripts/deploy/agent-check.mjs)이 사고 스위치의
+//   「켰습니다. 30분 뒤 …」를 글자 그대로 기다려 R-364에서 그 글을 바꾼 뒤 게이트 · CI가 50분 뒤 빨강
+//   → 읽는 곳 READERS = test/ · scripts/ 둘 다 본다
 // 쓰는 법: node scripts/copy-stale.mjs <앞 판> [<새 판>]
 //   새 판을 주지 않으면 작업 트리 — 커밋 훅은 HEAD · push 훅은 원격 커밋과 보낼 커밋
 //   앞 판에 app/copy.ts가 없으면(첫 커밋 · 새 브랜치) 알리고 통과
@@ -18,6 +21,8 @@ import ts from "typescript"
 const ROOT = join(import.meta.dirname, "..")
 export const COPY_FILE = "app/copy.ts"
 const HANGUL = /[가-힣]/
+/** 화면 글을 읽는 곳 — 시험과 실행기(배포 뒤 확인 · 녹화 · 그림 찍기 · 화면 검산) */
+export const READERS = ["test", "scripts"]
 /** 이보다 짧은 글은 보지 않는다(「연결」 같은 낱말은 어디에나 있음) */
 export const MIN_LEN = 4
 
@@ -82,7 +87,7 @@ export function staleExpectations({ oldCopy, newCopy, corpus, tests }) {
       const was = removed.find((r) => r.includes(text))
       if (was)
         out.push(
-          `${file}:${line} 「${text}」 — ${COPY_FILE}에서 빠진 글 「${was}」(시험은 COPY에서 가져다 쓴다)`,
+          `${file}:${line} 「${text}」 — ${COPY_FILE}에서 빠진 글 「${was}」(시험 · 실행기는 COPY에서 가져다 쓴다)`,
         )
     }
   }
@@ -132,7 +137,7 @@ export function check(base, head = null) {
     .filter((p) => !p.startsWith("app/design/"))
     .map((p) => readAt(head, p))
     .join("\n")
-  const tests = listAt(head, ["test"]).map((file) => ({
+  const tests = listAt(head, READERS).map((file) => ({
     file,
     src: readAt(head, file),
   }))
@@ -153,7 +158,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.log(`옛 화면 글 검사: ${base}에 ${COPY_FILE} 없음 — 건너뜀`)
   } else if (violations.length > 0) {
     console.error(
-      `옛 화면 글 검사: 시험이 ${COPY_FILE}에서 빠진 글을 기대함 ${violations.length}곳`,
+      `옛 화면 글 검사: 시험 · 실행기가 ${COPY_FILE}에서 빠진 글을 기대함 ${violations.length}곳`,
     )
     for (const v of violations) console.error(`  ${v}`)
     process.exit(1)
