@@ -12,6 +12,7 @@ import {
   Button,
   ButtonGroup,
   ConfirmDialog,
+  dateText,
   DetailList,
   Prose,
   Row,
@@ -138,7 +139,17 @@ function Outcome({ p }: { p: ProposalView }) {
         ].join(" · ")}
       />
     )
-  if (p.status === "expired") return <Alert tone="info" title={P.expiredNote} />
+  if (p.status === "expired")
+    return (
+      <Alert
+        tone="info"
+        title={
+          r.superseded
+            ? P.supersededNote(dateText(r.superseded))
+            : P.expiredNote
+        }
+      />
+    )
   return null
 }
 
@@ -313,7 +324,7 @@ export function ProposalCard({
             value: <strong>{won(p.proposedWon)}</strong>,
             note: P.vsNow(pctText(p.currentWon, p.proposedWon)),
           },
-          { label: P.yesterday, value: won(ev.spendWon) },
+          { label: P.spendOn(dateText(ev.day)), value: won(ev.spendWon) },
           { label: P.avg7, value: won(ev.avg7Won) },
           {
             label: P.ratio,

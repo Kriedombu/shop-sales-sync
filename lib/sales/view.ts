@@ -76,6 +76,9 @@ export type TrendView = {
   range: string
   sales: number
   adCost: number
+  /** 받은 줄이 있는가 — 없으면 화면 「—」와 까닭 · 파일 빈칸(R-359) */
+  hasSales: boolean
+  hasAd: boolean
   provisional: boolean
   compareSales: number | null
   /** 비교 자리의 ISO 날짜 범위 · 글(툴팁 · 표 · 파일 — R-342) */
@@ -89,6 +92,8 @@ export type ChannelView = {
   name: string
   sales: number
   orders: number
+  /** 이 기간 · 거르기에 받은 줄이 있는가 — 없으면 화면 「—」와 까닭 · 파일 빈칸(R-359) */
+  hasData: boolean
   status: SourceState
   /** 「12.18 오후 6:03」(다른 해면 연도) */
   lastSuccessAt: string | null
@@ -103,6 +108,8 @@ export type AdView = {
   impressions: number
   clicks: number
   reportedRoas: string | null
+  /** 이 기간 · 거르기에 받은 줄이 있는가(R-359) */
+  hasData: boolean
   provisional: boolean
   status: SourceState
   lastSuccessAt: string | null
@@ -213,6 +220,8 @@ export const tableTrend = (db: Db, query: SalesQuery, today: string) =>
           : dateRangeText(r.from, r.to, { style: "short", today }),
       sales: n(r.sales),
       adCost: n(r.adCost),
+      hasSales: r.hasSales,
+      hasAd: r.hasAd,
       provisional: r.provisional,
       compareSales: r.compareSales === null ? null : n(r.compareSales),
       compareFrom: r.compareFrom,
@@ -238,6 +247,7 @@ export const tableChannels = (db: Db, query: SalesQuery, today: string) => {
         name: r.name,
         sales: n(r.sales),
         orders: n(r.orders),
+        hasData: r.rows > 0,
         status: r.status,
         lastSuccessAt: when(r.lastSuccessAt),
         reflected: r.reflectedThrough,
@@ -258,6 +268,7 @@ export const tableAds = (db: Db, query: SalesQuery, today: string) => {
         impressions: n(r.impressions),
         clicks: n(r.clicks),
         reportedRoas: r.reportedRoas,
+        hasData: r.rows > 0,
         provisional: r.provisional,
         status: r.status,
         lastSuccessAt: when(r.lastSuccessAt),

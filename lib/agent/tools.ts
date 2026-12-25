@@ -401,11 +401,15 @@ async function proposeTool(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
     )
   const evidence: Evidence[] = []
   const existing = async () => {
-    // 만료된 대기 제안은 먼저 만료로 적는다(24시간 — 읽을 때 판정)
+    // 만료된 대기 제안은 먼저 만료로 적는다(24시간 — 읽을 때 판정). 근거 날이 이번 급증 날보다 앞인 대기 제안도
+    // 만료로 — 다시 보이면 하루 낡은 근거로 승인된다(블랙박스 5회차 · R-360). 그때는 결과에 새 급증 날(superseded)
     await ctx.db.$executeRaw`
-      UPDATE agent_proposal SET status = 'expired'
+      UPDATE agent_proposal SET status = 'expired',
+        result = CASE WHEN expires_at > now()
+          THEN coalesce(result, '{}'::jsonb) || jsonb_build_object('superseded', ${spike.day}::text)
+          ELSE result END
       WHERE account_id = ${spike.accountId}::uuid AND campaign_id = ${campaign}
-        AND status = 'pending' AND expires_at <= now()`
+        AND status = 'pending' AND (expires_at <= now() OR evidence->>'day' < ${spike.day})`
     const rows = await ctx.db.$queryRaw<
       { id: string; current_won: bigint; proposed_won: bigint }[]
     >`

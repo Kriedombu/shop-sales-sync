@@ -159,12 +159,37 @@ const sourceState = (
   ) : (
     <StateBadge s={r.status} />
   )
+type EmptyWhy = "none" | "product" | "campaign"
+/** 받은 줄이 없는 표 칸의 까닭 배지(R-359 — 「0원」 대신 「—」와 까닭 하나) */
+const RowEmpty = ({ why }: { why: EmptyWhy }) => (
+  <StatusBadge tone="neutral">{C.rowEmpty[why]}</StatusBadge>
+)
+/** 곳 줄의 상태 칸 — 받은 줄이 없으면 까닭 하나: 끝내 실패 · 반영 전 · 거르기에 걸림 · 데이터 없음(R-359) */
+const rowState = (
+  r: { hasData: boolean; status: SourceState; reflected: string | null },
+  q: SalesQuery,
+  filter: "product" | "campaign",
+) => {
+  if (r.hasData) return sourceState(r, q.to)
+  if (r.status === "failed") return <StateBadge s="failed" />
+  if (r.reflected !== null && r.reflected < q.from) return <NotYet />
+  return <RowEmpty why={q[filter] ? filter : "none"} />
+}
+/** 일별 표 칸이 비었을 때의 까닭 — 반영 전 날 · 거르기에 걸림 · 데이터 없음(R-359) */
+const dayEmpty = (pending: boolean, filtered: EmptyWhy | null) => (
+  <>
+    {C.none} {pending ? <NotYet /> : <RowEmpty why={filtered ?? "none"} />}
+  </>
+)
 /** 상태 열의 폭 — 가장 긴 배지에 맞춤 */
 const STATE_FIT = [
   ...(Object.keys(STATE_TONE) as SourceState[]).map((s) => (
     <StateBadge key={s} s={s} />
   )),
   <NotYet key="not-yet" />,
+  ...(["none", "product", "campaign"] as const).map((w) => (
+    <RowEmpty key={w} why={w} />
+  )),
 ]
 const Provisional = () => <StatusBadge tone="info">{C.provisional}</StatusBadge>
 
@@ -300,24 +325,27 @@ function targetTile(
   }
 }
 
+type Reach = { reflected: string | null; failed: boolean; today: string }
+/** 기간에 받은 줄이 없을 때의 까닭 한 줄 — 지표 칸과 추이 그래프가 같은 글(R-359) */
+const emptyWhy = (q: SalesQuery, reach: Reach) =>
+  reach.reflected !== null && q.from > reach.reflected
+    ? reach.failed
+      ? T.empty.failed
+      : T.empty.notYet(shortDay(reach.reflected, reach.today))
+    : T.empty.none
+
 function tileOf(
   id: TileId,
   s: SummaryView,
   q: SalesQuery,
   days: number,
   role: SalesViewData["role"],
-  reach: { reflected: string | null; failed: boolean; today: string },
+  reach: Reach,
 ): StatTile {
   const label = T.names[id]
   // 이번 기간에 받은 줄이 없으면 0원 · ▼100% 대신 「—」와 까닭 하나(README 시나리오 ① · 블랙박스 채점 1회차)
   if (!s.hasData && id !== "target") {
-    const why =
-      reach.reflected !== null && q.from > reach.reflected
-        ? reach.failed
-          ? T.empty.failed
-          : T.empty.notYet(shortDay(reach.reflected, reach.today))
-        : T.empty.none
-    const hint = <span>{why}</span>
+    const hint = <span>{emptyWhy(q, reach)}</span>
     const href = TILE_HREF[id]
     // 빈 글 값은 「—」(kui StatTile) · 숫자 칸은 null → 「—」
     return MONEY.includes(id)
@@ -408,7 +436,7 @@ function tileOf(
 type Row<V> = V & { id: string }
 
 /** 채널별 — 명세 열(채널 · 매출 · 주문 수 · 마지막 수집 · 반영 기준 · 상태) · 시안 B 꼴(곳 기준 표시 · 「12.17」) */
-const chCols = (today: string, to: string): Column<Row<ChannelView>>[] => [
+const chCols = (today: string, q: SalesQuery): Column<Row<ChannelView>>[] => [
   {
     id: "name",
     label: C.channels.cols.name,
@@ -418,13 +446,13 @@ const chCols = (today: string, to: string): Column<Row<ChannelView>>[] => [
   {
     id: "sales",
     label: C.channels.cols.sales,
-    cell: (r) => won(r.sales),
+    cell: (r) => (r.hasData ? won(r.sales) : C.none),
     isNumeric: true,
   },
   {
     id: "orders",
     label: C.channels.cols.orders,
-    cell: (r) => num(r.orders),
+    cell: (r) => (r.hasData ? num(r.orders) : C.none),
     isNumeric: true,
   },
   {
@@ -442,12 +470,12 @@ const chCols = (today: string, to: string): Column<Row<ChannelView>>[] => [
   {
     id: "state",
     label: C.channels.cols.state,
-    cell: (r) => sourceState(r, to),
+    cell: (r) => rowState(r, q, "product"),
     fit: STATE_FIT,
   },
 ]
 
-const adCols = (today: string, to: string): Column<Row<AdView>>[] => [
+const adCols = (today: string, q: SalesQuery): Column<Row<AdView>>[] => [
   {
     id: "name",
     label: C.ads.cols.name,
@@ -458,7 +486,9 @@ const adCols = (today: string, to: string): Column<Row<AdView>>[] => [
     id: "spend",
     label: C.ads.cols.spend,
     cell: (r) =>
-      r.provisional ? (
+      !r.hasData ? (
+        C.none
+      ) : r.provisional ? (
         <>
           {won(r.adCost)} <Provisional />
         </>
@@ -470,19 +500,19 @@ const adCols = (today: string, to: string): Column<Row<AdView>>[] => [
   {
     id: "imp",
     label: C.ads.cols.imp,
-    cell: (r) => num(r.impressions),
+    cell: (r) => (r.hasData ? num(r.impressions) : C.none),
     isNumeric: true,
   },
   {
     id: "clicks",
     label: C.ads.cols.clicks,
-    cell: (r) => num(r.clicks),
+    cell: (r) => (r.hasData ? num(r.clicks) : C.none),
     isNumeric: true,
   },
   {
     id: "reported",
     label: C.ads.cols.reported,
-    cell: (r) => times(r.reportedRoas),
+    cell: (r) => (r.hasData ? times(r.reportedRoas) : C.none),
     isNumeric: true,
   },
   {
@@ -500,7 +530,7 @@ const adCols = (today: string, to: string): Column<Row<AdView>>[] => [
   {
     id: "state",
     label: C.ads.cols.state,
-    cell: (r) => sourceState(r, to),
+    cell: (r) => rowState(r, q, "campaign"),
     fit: STATE_FIT,
   },
 ]
@@ -550,6 +580,11 @@ function dailyCols(
   reflected: string | null,
   oneSided: "campaign" | "product" | null,
 ): Column<Row<TrendView>>[] {
+  const pending = (r: TrendView) =>
+    pendingOf(reflected, r.from, r.to) !== "none"
+  // 한쪽에만 걸리는 거르기면 걸린 쪽 칸만 「이 상품 · 이 캠페인 줄 없음」(R-359)
+  const salesWhy = oneSided === "product" ? "product" : null
+  const adWhy = oneSided === "campaign" ? "campaign" : null
   const cols: Column<Row<TrendView>>[] = [
     {
       id: "bucket",
@@ -563,7 +598,9 @@ function dailyCols(
       label: C.daily.cols.sales,
       // 반영 기준 뒤의 줄은 매출도 잠정(광고비 「잠정」은 매체가 준 잠정 값 — 따로 · R-341)
       cell: (r) =>
-        pendingOf(reflected, r.from, r.to) === "none" ? (
+        !r.hasSales ? (
+          dayEmpty(pending(r), salesWhy)
+        ) : !pending(r) ? (
           won(r.sales)
         ) : (
           <>
@@ -576,7 +613,9 @@ function dailyCols(
       id: "spend",
       label: C.daily.cols.spend,
       cell: (r) =>
-        r.provisional ? (
+        !r.hasAd ? (
+          dayEmpty(pending(r), adWhy)
+        ) : r.provisional ? (
           <>
             {won(r.adCost)} <Provisional />
           </>
@@ -590,7 +629,9 @@ function dailyCols(
       label: C.daily.cols.roas,
       // 한쪽에만 걸리는 거르기면 섞은 비율을 내지 않음(R-349)
       cell: (r) =>
-        oneSided ? C.none : times(ratio2(BigInt(r.sales), BigInt(r.adCost))),
+        oneSided || !r.hasSales || !r.hasAd
+          ? C.none
+          : times(ratio2(BigInt(r.sales), BigInt(r.adCost))),
       isNumeric: true,
     },
   ]
@@ -785,6 +826,14 @@ export function SalesView({
     ...(data.ads.ok ? data.ads.data : []),
   ]
   const st = data.status.ok ? data.status.data : null
+  const reach: Reach = {
+    reflected: data.reflected,
+    failed: (st?.failed ?? 0) > 0,
+    today,
+  }
+  // 표에 받은 줄이 없는 칸이 있으면 표 위에 「—」의 뜻 한 줄(R-359)
+  const someEmpty = <V,>(p: Part<V[]>, empty: (r: V) => boolean) =>
+    p.ok && p.data.some(empty)
   const failed = sources.filter((r) => r.status === "failed")
   const warnText = st
     ? [
@@ -994,11 +1043,7 @@ export function SalesView({
           label={T.label}
           formatValue={num}
           tiles={data.tiles.map((t) =>
-            tileOf(t.id, s, q, data.days, data.role, {
-              reflected: data.reflected,
-              failed: (st?.failed ?? 0) > 0,
-              today,
-            }),
+            tileOf(t.id, s, q, data.days, data.role, reach),
           )}
         />
       ))}
@@ -1009,56 +1054,74 @@ export function SalesView({
             data.trend.ok
               ? (() => {
                   const rows = data.trend.data
-                  const cur = rows.reduce((a, r) => a + r.sales, 0)
-                  const prev = rows.reduce(
-                    (a, r) => a + (r.compareSales ?? 0),
-                    0,
-                  )
+                  // 받은 줄이 하나도 없는 쪽의 합은 0원이 아니라 「—」(R-359)
+                  const cur = rows.some((r) => r.hasSales)
+                    ? wonShort(rows.reduce((a, r) => a + r.sales, 0))
+                    : C.none
+                  const prev = rows.some((r) => r.compareSales !== null)
+                    ? wonShort(
+                        rows.reduce((a, r) => a + (r.compareSales ?? 0), 0),
+                      )
+                    : C.none
                   const span = (f?: string | null, t?: string | null) =>
                     f && t ? dateRangeText(f, t, { style: "short", today }) : ""
                   const last = rows.at(-1)
                   return hasCompare && cmp
                     ? C.chart.sum(
                         cmp,
-                        wonShort(prev),
-                        wonShort(cur),
+                        prev,
+                        cur,
                         span(
                           rows.find((r) => r.compareFrom)?.compareFrom,
                           rows.findLast((r) => r.compareTo)?.compareTo,
                         ),
                         span(rows[0]?.from, last?.to),
                       )
-                    : C.chart.sumNoCompare(wonShort(cur))
+                    : C.chart.sumNoCompare(cur)
                 })()
               : C.error
           }
         >
-          {show(data.trend, (rows) => (
-            <AreaChart
-              name={C.chart.series}
-              height={300}
-              isInteger
-              format={won}
-              axis={num}
-              data={rows.map((r) => ({
-                label: r.label,
-                range: r.range,
-                value: r.sales,
-              }))}
-              compare={
-                hasCompare && cmp
-                  ? {
-                      name: C.chart.compare(cmp),
-                      data: rows.map((r) => ({
-                        label: r.label,
-                        range: r.compareRange ?? r.range, // 비교 자리의 날(R-342)
-                        value: r.compareSales ?? 0,
-                      })),
-                    }
-                  : undefined
-              }
-            />
-          ))}
+          {show(data.trend, (rows) =>
+            // 추이 기간에 받은 매출 줄이 없으면 0원 선 대신 지표 칸과 같은 까닭(R-359)
+            !rows.some((r) => r.hasSales) ? (
+              <EmptyState
+                title={emptyWhy({ ...q, from: rows[0]?.from ?? q.from }, reach)}
+                level={3}
+                variant="line"
+              />
+            ) : (
+              <AreaChart
+                name={C.chart.series}
+                height={300}
+                isInteger
+                format={won}
+                axis={num}
+                // 받은 매출 줄이 있는 날만 점으로(R-359 — kui AreaChart는 빈 점을 받지 않아 0원으로 꺾임 · 디자인 시스템 요청 후보 K-24) · 비교도 같은 순번
+                data={rows
+                  .filter((r) => r.hasSales)
+                  .map((r) => ({
+                    label: r.label,
+                    range: r.range,
+                    value: r.sales,
+                  }))}
+                compare={
+                  hasCompare && cmp
+                    ? {
+                        name: C.chart.compare(cmp),
+                        data: rows
+                          .filter((r) => r.hasSales)
+                          .map((r) => ({
+                            label: r.label,
+                            range: r.compareRange ?? r.range, // 비교 자리의 날(R-342)
+                            value: r.compareSales ?? 0,
+                          })),
+                      }
+                    : undefined
+                }
+              />
+            ),
+          )}
         </ChartCard>
         <Section title={C.status.title}>
           {show(data.status, (s) => (
@@ -1101,12 +1164,22 @@ export function SalesView({
           ))}
         </Section>
       </Split>
-      <Section id={SECTION.channels} title={C.channels.title}>
+      <Section
+        id={SECTION.channels}
+        title={C.channels.title}
+        description={
+          q.product
+            ? C.rowEmpty.productNote
+            : someEmpty(data.channels, (r) => !r.hasData)
+              ? C.rowEmpty.note
+              : undefined
+        }
+      >
         {show(data.channels, (rows) => (
           <DataTable
             label={C.channels.label}
             variant="flush"
-            columns={chCols(today, q.to)}
+            columns={chCols(today, q)}
             rows={
               withId(
                 rows,
@@ -1117,12 +1190,18 @@ export function SalesView({
           />
         ))}
       </Section>
-      <Section id={SECTION.ads} title={C.ads.title}>
+      <Section
+        id={SECTION.ads}
+        title={C.ads.title}
+        description={
+          someEmpty(data.ads, (r) => !r.hasData) ? C.rowEmpty.note : undefined
+        }
+      >
         {show(data.ads, (rows) => (
           <DataTable
             label={C.ads.label}
             variant="flush"
-            columns={adCols(today, q.to)}
+            columns={adCols(today, q)}
             rows={withId(rows, (r) => r.source)}
             minWidth={820}
           />
@@ -1150,9 +1229,14 @@ export function SalesView({
         id={SECTION.daily}
         title={C.daily.title}
         description={
-          data.days >= MAX_DAYS
-            ? C.daily.descriptionMax(MAX_DAYS)
-            : C.daily.description
+          <>
+            {data.days >= MAX_DAYS
+              ? C.daily.descriptionMax(MAX_DAYS)
+              : C.daily.description}
+            {someEmpty(data.trend, (r) => !r.hasSales || !r.hasAd)
+              ? ` · ${C.rowEmpty.note}`
+              : null}
+          </>
         }
         action={
           <SegmentedControl

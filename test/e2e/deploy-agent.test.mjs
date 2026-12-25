@@ -154,6 +154,7 @@ describe("배포 뒤 확인 — 에이전트 줄 A1 – A5 (12-G · 판정 G6)",
       "A2 사고 스위치 F13 켬",
       "A2 매체 G 연결 지금 수집",
       "A3 급증 → 제안 카드",
+      "A3 이번 실행이 만든 제안의 카드",
       "A3 승인하고 실행 → 결과 글",
       "A4 제안 실행됨 · 매체 예산 = 제안 금액",
       "A4 실제 호출 0",
@@ -163,5 +164,41 @@ describe("배포 뒤 확인 — 에이전트 줄 A1 – A5 (12-G · 판정 G6)",
       "A4 응답에 키 꼴 없음",
     ])
       expect(r.stdout).toContain(`✓ ${id}`)
+  }, 600000)
+
+  it("R-360 다음 확인은 이번 실행이 만든 제안을 승인 — 앞 확인이 남긴 대기 제안(다시 보여 첫 카드)은 누르지 않음", async () => {
+    // 운영 재현(블랙박스 5회차): 확인마다 서랍의 첫 「승인」을 눌러, 다시 보인 앞 확인의 제안을 승인하고 제 제안을 대기로 남겼다
+    // (13:47 G1-01 → 22:43이 승인 · 22:43 G2-01 → 10:12가 승인). 위 시험의 확인이 제안 둘 가운데 하나를 대기로 남긴 상태에서 다시 돈다
+    const [{ t: start }] = await q(URL_A, "SELECT clock_timestamp() AS t")
+    const [left] = await q(
+      URL_A,
+      "SELECT id::text, campaign_id FROM agent_proposal WHERE status = 'pending' ORDER BY created_at LIMIT 1",
+    )
+    expect(left, "앞 확인이 남긴 대기 제안").toBeTruthy()
+    const r = spawnSync("node", ["scripts/deploy/check.mjs", "agent"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 400000,
+      env: { ...process.env, ...env, DEPLOY_URL: srv.base },
+    })
+    expect(r.stdout, r.stderr).toMatch(/판정: 통과 — \d+개 모두/)
+    expect(r.stdout).toContain("✓ A3 이번 실행이 만든 제안의 카드")
+    const [run] = await q(
+      URL_A,
+      "SELECT id::text FROM agent_run WHERE started_at >= $1 ORDER BY started_at DESC LIMIT 1",
+      [start],
+    )
+    const decided = await q(
+      URL_A,
+      "SELECT run_id::text AS run, status::text AS status FROM agent_proposal WHERE decided_at >= $1",
+      [start],
+    )
+    expect(decided).toEqual([{ run: run.id, status: "executed" }])
+    const [still] = await q(
+      URL_A,
+      "SELECT status::text AS status FROM agent_proposal WHERE id = $1::uuid",
+      [left.id],
+    )
+    expect(still.status, `${left.campaign_id} 앞 확인의 제안`).toBe("pending")
   }, 600000)
 })

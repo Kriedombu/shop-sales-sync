@@ -506,6 +506,17 @@ export const COPY = {
           "그 뒤 날은 아직 다 받지 않은 값이라 다음 수집에서 바뀔 수 있습니다. 전날과 견준 증감도 잠정입니다.",
       },
       none: "—",
+      /** 이 기간 · 거르기에 받은 줄이 없는 표 칸(R-359 — 「0원」 대신 「—」와 까닭 하나 · 명세 SC-2 「받은 줄이 없는 칸」) — 상태 칸 배지 */
+      rowEmpty: {
+        none: "데이터 없음",
+        product: "이 상품 줄 없음",
+        campaign: "이 캠페인 줄 없음",
+        /** 표 위 한 줄(「—」인 줄이 있을 때) */
+        note: "「—」는 이 기간에 받은 줄이 없는 칸입니다. 까닭은 상태 칸에 적습니다.",
+        /** 상품으로 거를 때 채널 표 위 한 줄 */
+        productNote:
+          "상품 칸을 주지 않는 판매 곳의 주문은 「상품 정보 없음」에만 들어가, 상품 하나로 거르면 그 곳은 「—」입니다.",
+      },
       channels: {
         title: "채널별",
         label: "채널별 매출",
@@ -1541,7 +1552,8 @@ export const COPY = {
         daily: "일 예산",
         sentence: (cur: string, next: string) =>
           `일 예산을 ${cur}에서 ${next}${euro(next)} 줄이자고 제안합니다.`,
-        yesterday: "어제 광고비",
+        /** 근거 날의 광고비 — 「어제」로 고정하면 날이 바뀐 뒤 다시 보인 카드에서 틀린 말(R-360) */
+        spendOn: (day: string) => `${day} 광고비`,
         avg7: "앞 7일 평균",
         ratio: "배수",
         vsNow: (pct: string) => `지금보다 ${pct}`,
@@ -1563,8 +1575,9 @@ export const COPY = {
           `매체 예산이 지금 ${now}입니다. 다시 물어 새 제안을 받으십시오.`,
         changedNoteUnknown: "다시 물어 새 제안을 받으십시오.",
         expiredNote: "24시간 안에 결정하지 않아 만료되었습니다.",
-        basis: (spend: string, avg: string, ratio: string) =>
-          `어제 광고비 ${spend} · 앞 7일 평균 ${avg} · ${ratio}배`,
+        /** 같은 캠페인의 새 급증 날이 근거 날보다 뒤라 만료(R-360 — 옛 근거로 승인되지 않게) */
+        supersededNote: (day: string) =>
+          `근거 날이 지나 만료되었습니다 — ${day} 급증으로 새 제안을 만들었습니다.`,
         approve: "승인",
         reject: "거절",
         rejectNote: "거절 까닭(고름)",
@@ -1682,6 +1695,9 @@ export const COPY = {
         } as Record<string, string>,
         more: (n: number) => `외 ${n}건`,
         decidedAt: (who: string, at: string) => `${who} · ${at}`,
+        /** 결정 전에 다른 실행에서 다시 보인 제안(R-360 — 질문 시각과 결정 시각이 벌어져 보이던 것) — 그 실행으로 가는 링크 글.
+         *  승인은 어느 실행 화면에서 눌렀는지 남지 않아 「거기서 결정」이라 하지 않음 */
+        shownAgainIn: (at: string) => `${at} 실행에서 다시 보임`,
       },
       run: {
         loading: "기록을 불러오는 중",

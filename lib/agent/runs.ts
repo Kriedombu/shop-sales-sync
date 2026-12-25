@@ -102,6 +102,8 @@ export type ProposalView = {
     error?: string
     /** 배포 뒤 확인이 실행한 뒤 모의 예산을 처음 값으로 되돌린 시각(scripts/deploy/agent-check.mjs · R-348) */
     restored?: { at: string; by: string }
+    /** 같은 캠페인의 새 급증 날이 근거 날보다 뒤라 만료(제안 도구 · R-360) — 그 새 급증 날 */
+    superseded?: string
   } | null
   errorType: "budget_changed" | "media_error" | "media_unreachable" | null
 }

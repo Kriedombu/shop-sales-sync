@@ -527,6 +527,7 @@ const first = (
   decidedBy: p.decidedBy,
   decidedAt: p.decidedAt,
   errorType: p.errorType,
+  shownAgainIn: null,
   ...o,
 })
 
@@ -549,6 +550,8 @@ export const ROWS: HistoryRow[] = [
       status: "executed",
       decidedBy: "관리자 A",
       decidedAt: iso(-1500),
+      // 결정 전에 다른 실행(맨 위 줄)에서 다시 보인 제안(R-360)
+      shownAgainIn: { runId: uuid(8), startedAt: new Date(T0).toISOString() },
     }),
   }),
   ROW(5, 900, {

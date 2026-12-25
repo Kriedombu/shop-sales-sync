@@ -58,17 +58,22 @@ export type HistoryRow = {
   status: "running" | "done" | "failed"
   errorType: string | null
   proposals: number
-  first: Pick<
-    ProposalView,
-    | "campaign"
-    | "campaignName"
-    | "currentWon"
-    | "proposedWon"
-    | "status"
-    | "decidedBy"
-    | "decidedAt"
-    | "errorType"
-  > | null
+  first:
+    | (Pick<
+        ProposalView,
+        | "campaign"
+        | "campaignName"
+        | "currentWon"
+        | "proposedWon"
+        | "status"
+        | "decidedBy"
+        | "decidedAt"
+        | "errorType"
+      > & {
+        /** 결정 전에 이 제안을 다시 보인 다른 실행 가운데 가장 늦은 것(R-360 — 질문 시각과 결정 시각이 벌어져 보이던 것) */
+        shownAgainIn: { runId: string; startedAt: string } | null
+      })
+    | null
 }
 
 export type History = {
@@ -120,17 +125,24 @@ export async function listHistory(
         decided_by: string | null
         decided_at: Date | null
         p_error: ProposalView["errorType"]
+        shown_again_in: { id: string; at: string } | null
       }[]
     >`
       SELECT r.id::text AS id, r.started_at, o.display_name AS asker, r.question, r.mode::text AS mode,
         r.status::text AS status, r.error_type,
         (SELECT count(*)::int FROM agent_proposal x WHERE x.run_id = r.id) AS proposals,
         f.campaign_id, f.campaign_name, f.current_won, f.proposed_won, f.status AS p_status,
-        f.decided_by, f.decided_at, f.error_type AS p_error
+        f.decided_by, f.decided_at, f.error_type AS p_error, f.shown_again_in
       FROM agent_run r JOIN operator o ON o.id = r.operator_id
       LEFT JOIN LATERAL (
         SELECT p.campaign_id, p.current_won, p.proposed_won, p.status::text AS status, d.display_name AS decided_by,
           p.decided_at, p.error_type,
+          -- 결정 전에 이 제안을 다시 보인(같은 캠페인 대기 — E44) 다른 실행 가운데 가장 늦은 것(R-360 — 승인은 어느 실행 화면에서 눌렀는지 남지 않음)
+          (SELECT jsonb_build_object('id', st.run_id::text, 'at', ar.started_at)
+            FROM agent_step st JOIN agent_run ar ON ar.id = st.run_id
+            WHERE p.decided_at IS NOT NULL AND st.run_id <> r.id AND st.tool = 'propose_budget_change'
+              AND NOT st.is_error AND st.output->>'proposalId' = p.id::text AND st.started_at <= p.decided_at
+            ORDER BY st.started_at DESC LIMIT 1) AS shown_again_in,
           (SELECT g.group_name FROM daily_group_total g
             WHERE g.account_id = p.account_id AND g.group_kind = 'campaign' AND g.group_key = p.campaign_id
             ORDER BY g.business_day DESC LIMIT 1) AS campaign_name
@@ -173,6 +185,12 @@ export async function listHistory(
               decidedBy: r.decided_by,
               decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
               errorType: r.p_error,
+              shownAgainIn: r.shown_again_in
+                ? {
+                    runId: r.shown_again_in.id,
+                    startedAt: new Date(r.shown_again_in.at).toISOString(),
+                  }
+                : null,
             },
     })),
     total: n,

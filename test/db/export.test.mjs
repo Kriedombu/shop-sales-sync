@@ -62,9 +62,18 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
   it("채널별 · 매체별 · 상품별 · 일별 줄이 화면 함수와 같다", async () => {
     const ch = await salesTable(admin, "channels", Q, TODAY)
     const view = await tableChannels(db, Q, TODAY)
+    // 받은 줄이 없는 곳은 화면 「—」 = 파일 빈칸(R-359 — 0과 가름)
+    const had = (/** @type {boolean} */ h, /** @type {unknown} */ v) =>
+      h ? v : null
     expect(ch.rows.map((r) => [r[0], r[1], r[2], r[3]])).toEqual(
-      view.map((v) => [sourceName(v), v.sales, v.orders, v.reflected]),
+      view.map((v) => [
+        sourceName(v),
+        had(v.hasData, v.sales),
+        had(v.hasData, v.orders),
+        v.reflected,
+      ]),
     )
+    expect(ch.rows.some((r) => r[1] === null)).toBe(true)
     // 손으로 셈한 값(sales.test.mjs): 판매 합 = 8000 + 10000 + 0 + 7000 + 3000 + 20000
     expect(ch.rows.reduce((x, r) => x + Number(r[1]), 0)).toBe(48000)
 
@@ -73,10 +82,10 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
     expect(ad.rows.map((r) => [r[0], r[1], r[2], r[3], r[4]])).toEqual(
       adView.map((v) => [
         sourceName(v),
-        v.adCost,
-        v.impressions,
-        v.clicks,
-        v.reportedRoas,
+        had(v.hasData, v.adCost),
+        had(v.hasData, v.impressions),
+        had(v.hasData, v.clicks),
+        had(v.hasData, v.reportedRoas),
       ]),
     )
     expect(ad.rows.reduce((x, r) => x + Number(r[1]), 0)).toBe(8000)
@@ -95,7 +104,12 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
     const daily = await salesTable(admin, "daily", Q, TODAY)
     const trend = await tableTrend(db, Q, TODAY)
     expect(daily.rows.map((r) => [r[0], r[1], r[2], r[3]])).toEqual(
-      trend.map((v) => [v.from, v.to, v.sales, v.adCost]),
+      trend.map((v) => [
+        v.from,
+        v.to,
+        had(v.hasSales, v.sales),
+        had(v.hasAd, v.adCost),
+      ]),
     )
     // 비교 기간(지난 기간)이 있으면 비교 자리의 날 둘 + 마지막 칸(R-342 — 하루를 골라도 추이는 7일 · 비교는 앞 7일)
     expect(daily.headers.slice(-3)).toEqual([
@@ -156,8 +170,9 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
         t,
       ).toBe(0)
     }
+    // B DB에는 그 기간 줄이 없음 — 일별 칸은 0이 아니라 빈칸(R-359)
     const daily = await salesTable(who, "daily", Q, TODAY)
-    expect(daily.rows.every((r) => r[2] === 0 && r[3] === 0)).toBe(true)
+    expect(daily.rows.every((r) => r[2] === null && r[3] === null)).toBe(true)
   })
 })
 

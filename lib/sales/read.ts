@@ -301,8 +301,11 @@ export type TrendRow = {
   to: string
   sales: bigint
   adCost: bigint
+  /** 그 묶음에 받은 매출 · 광고 줄이 있는가 — 없으면 화면 「—」와 까닭 · 파일 빈칸(R-359 — 0원과 가름) */
+  hasSales: boolean
+  hasAd: boolean
   provisional: boolean
-  /** 비교 기간의 같은 자리(없으면 null) */
+  /** 비교 기간의 같은 자리(없거나 받은 줄이 없으면 null) */
   compareSales: bigint | null
   compareAdCost: bigint | null
   /** 그 비교 자리의 날짜 범위 — 하루를 골라도 추이는 7일이라 비교는 앞 7일의 같은 자리(R-342 — 칸의 비교 「전날」과 다름) */
@@ -344,6 +347,9 @@ async function trendRaw(
     sales: bigint
     ad: bigint
     provisional: boolean
+    /** 묶음 안에서 받은 줄이 있는 날 수(매출 · 광고비 — 0이면 그 칸은 「—」와 까닭 · R-359) */
+    sales_days: number
+    ad_days: number
   }[] = await db.$queryRaw`
       WITH days AS (SELECT generate_series(${p.from}::date, ${p.to}::date, interval '1 day')::date AS d),
       s AS (SELECT d, sum(amt)::bigint AS sales FROM (${salesRows(q, p)}) x GROUP BY d),
@@ -351,6 +357,7 @@ async function trendRaw(
             FROM (${adRows(q, p)}) y GROUP BY d)
       SELECT ${bucketOf(q.group, day)}::text AS bucket, min(d)::text AS "from", max(d)::text AS "to",
         coalesce(sum(s.sales), 0)::bigint AS sales, coalesce(sum(a.ad), 0)::bigint AS ad,
+        count(s.sales)::int AS sales_days, count(a.ad)::int AS ad_days,
         coalesce(bool_or(a.provisional), false) OR max(d) >= ${today}::date AS provisional
       FROM days LEFT JOIN s USING (d) LEFT JOIN a USING (d)
       GROUP BY 1 ORDER BY 1`
@@ -358,11 +365,21 @@ async function trendRaw(
 }
 
 const pairOf = (
-  c: { from: string; to: string; sales: bigint; ad: bigint } | undefined,
+  c:
+    | {
+        from: string
+        to: string
+        sales: bigint
+        ad: bigint
+        sales_days: number
+        ad_days: number
+      }
+    | undefined,
   won: (v: bigint) => bigint,
 ) => ({
-  compareSales: c ? won(c.sales) : null,
-  compareAdCost: c ? won(c.ad) : null,
+  // 비교 자리에 받은 줄이 없으면 0원이 아니라 null(「—」 · R-359)
+  compareSales: c && c.sales_days > 0 ? won(c.sales) : null,
+  compareAdCost: c && c.ad_days > 0 ? won(c.ad) : null,
   compareFrom: c?.from ?? null,
   compareTo: c?.to ?? null,
 })
@@ -390,6 +407,8 @@ export async function trend(
     to: r.to,
     sales: won(r.sales),
     adCost: won(r.ad),
+    hasSales: r.sales_days > 0,
+    hasAd: r.ad_days > 0,
     provisional: r.provisional,
     ...pairOf(byBucket.get(r.bucket), won),
   }))
@@ -557,6 +576,8 @@ export type ChannelRow = {
   sales: bigint
   orders: bigint
   cancelledCount: bigint
+  /** 이 기간 · 거르기에 받은 줄 수 — 0이면 화면 「—」와 까닭(R-359) */
+  rows: number
   status: SourceStatus
   lastSuccessAt: string | null
   reflectedThrough: string | null
@@ -577,10 +598,12 @@ export async function channels(
         sales: bigint
         orders: bigint
         cancelled: bigint
+        rows: number
       }[]
     >`
       SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS sales,
-        coalesce(sum(x.orders), 0)::bigint AS orders, coalesce(sum(x.cancelled), 0)::bigint AS cancelled
+        coalesce(sum(x.orders), 0)::bigint AS orders, coalesce(sum(x.cancelled), 0)::bigint AS cancelled,
+        count(x.source_code)::int AS rows
       FROM source s LEFT JOIN (${salesRows(q, p)}) x ON x.source_code = s.code
       WHERE s.kind = 'sales' AND ${shown(q)} GROUP BY s.code, s.display_name ORDER BY s.code`,
     accountStates(db, q),
@@ -593,6 +616,7 @@ export async function channels(
     sales: won(r.sales),
     orders: r.orders,
     cancelledCount: r.cancelled,
+    rows: r.rows,
     status: st.get(r.source)?.status ?? "ok",
     lastSuccessAt: st.get(r.source)?.lastSuccessAt ?? null,
     reflectedThrough: st.get(r.source)?.reflectedThrough ?? null,
@@ -606,6 +630,8 @@ export type AdRow = {
   impressions: bigint
   clicks: bigint
   reported: bigint
+  /** 이 기간 · 거르기에 받은 줄 수 — 0이면 화면 「—」와 까닭(R-359) */
+  rows: number
   /** 매체 보고 광고 대비 매출(매체 보고 전환 매출 ÷ 우리 광고비) */
   reportedRoas: string | null
   provisional: boolean
@@ -631,11 +657,12 @@ export async function ads(
         clicks: bigint
         reported: bigint
         provisional: boolean
+        rows: number
       }[]
     >`
       SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS ad,
         coalesce(sum(x.impressions), 0)::bigint AS impressions, coalesce(sum(x.clicks), 0)::bigint AS clicks,
-        coalesce(sum(x.reported), 0)::bigint AS reported,
+        coalesce(sum(x.reported), 0)::bigint AS reported, count(x.source_code)::int AS rows,
         coalesce(bool_or(x.provisional), false) OR ${q.to}::date >= ${today}::date AS provisional
       FROM source s LEFT JOIN (${adRows(q, p)}) x ON x.source_code = s.code
       WHERE s.kind = 'ad' AND ${shown(q)} GROUP BY s.code, s.display_name ORDER BY s.code`,
@@ -650,6 +677,7 @@ export async function ads(
     impressions: r.impressions,
     clicks: r.clicks,
     reported: won(r.reported),
+    rows: r.rows,
     reportedRoas: ratio2(r.reported, r.ad),
     provisional: r.provisional,
     status: st.get(r.source)?.status ?? "ok",

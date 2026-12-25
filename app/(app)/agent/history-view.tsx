@@ -166,9 +166,25 @@ export function HistoryView({
       id: "decider",
       label: H.cols.decider,
       cell: (r) =>
-        r.first?.decidedBy
-          ? H.decidedAt(r.first.decidedBy, at(r.first.decidedAt))
-          : "—",
+        r.first?.decidedBy ? (
+          <>
+            {H.decidedAt(r.first.decidedBy, at(r.first.decidedAt))}
+            {r.first.shownAgainIn ? (
+              <>
+                {" · "}
+                <TextLink
+                  href={runHref(r.first.shownAgainIn.runId)}
+                  variant="sub"
+                  scroll={false}
+                >
+                  {H.shownAgainIn(at(r.first.shownAgainIn.startedAt))}
+                </TextLink>
+              </>
+            ) : null}
+          </>
+        ) : (
+          "—"
+        ),
       isNowrap: true,
     },
     {

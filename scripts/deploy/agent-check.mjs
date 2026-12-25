@@ -17,11 +17,11 @@ const KEY_SHAPE = /sk-ant-[A-Za-z0-9_-]{8,}/
  * 한 실행의 제안 — 그 실행이 만든 것 + 같은 캠페인에 대기 중이라 다시 보인 것(lib/agent/runs.ts 기록 서랍과 같은 규칙)
  * @param {(sql: string, args?: unknown[]) => Promise<any[]>} db
  * @param {string} runId
- * @returns {Promise<{ id: string, campaign_id: string, campaign_name: string | null, won: string, status: string }[]>}
+ * @returns {Promise<{ id: string, run_id: string, campaign_id: string, campaign_name: string | null, won: string, status: string }[]>}
  */
 export function runProposals(db, runId) {
   return db(
-    `SELECT p.id::text, p.campaign_id, p.proposed_won::text AS won, p.status::text AS status,
+    `SELECT p.id::text, p.run_id::text AS run_id, p.campaign_id, p.proposed_won::text AS won, p.status::text AS status,
        (SELECT g.group_name FROM daily_group_total g
          WHERE g.account_id = p.account_id AND g.group_kind = 'campaign' AND g.group_key = p.campaign_id
          ORDER BY g.business_day DESC LIMIT 1) AS campaign_name
@@ -169,7 +169,11 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
       [startedAt, ASK],
     )
     const props = run ? await runProposals(db, run.id) : []
-    const waiting = props.filter((x) => x.status === "pending")
+    // 이번 실행이 만든 대기 제안만 — 다시 보인 앞 확인의 제안(만든 시각 순이라 첫 카드)을 승인하면 제 제안이 대기로 남아
+    // 다음 확인이 그것을 승인하는 연쇄가 생겼다(블랙박스 5회차 · R-360)
+    const waiting = props.filter(
+      (x) => x.status === "pending" && x.run_id === run?.id,
+    )
     check(
       "A3 급증 → 제안 카드",
       proposed && waiting.length > 0,
@@ -178,7 +182,46 @@ export async function agentChecks({ base, tenant, withDb, check, say }) {
         : "이번 실행 없음",
     )
     if (!run || waiting.length === 0) return
-    await press(page, "승인", '[role="dialog"]')
+    const target = waiting[0]
+    // 그 제안이 든 카드에 표지 → 그 카드 안의 「승인」(서랍의 첫 「승인」은 다시 보인 제안일 수 있음)
+    const marked = await page.evaluate(
+      (
+        /** @type {{ id: string, keys: string[] }[]} */ list,
+        /** @type {string} */ id,
+      ) => {
+        document
+          .querySelectorAll("[data-e2e-card]")
+          .forEach((e) => e.removeAttribute("data-e2e-card"))
+        const buttons = [
+          ...document.querySelectorAll('[role="dialog"] button'),
+        ].filter((b) => b.textContent?.trim().startsWith("승인"))
+        for (const b of buttons) {
+          for (let el = b.parentElement; el; el = el.parentElement) {
+            const text = /** @type {HTMLElement} */ (el).innerText ?? ""
+            const hit = list.filter((x) => x.keys.some((k) => text.includes(k)))
+            if (hit.length === 0) continue
+            if (hit.length === 1 && hit[0].id === id) {
+              el.setAttribute("data-e2e-card", "1")
+              return true
+            }
+            break
+          }
+        }
+        return false
+      },
+      props.map((x) => ({
+        id: x.id,
+        keys: [x.campaign_id, x.campaign_name ?? ""].filter((k) => k !== ""),
+      })),
+      target.id,
+    )
+    check(
+      "A3 이번 실행이 만든 제안의 카드",
+      marked,
+      `${target.campaign_id} ${target.won}원 — 다시 보인 제안 ${props.filter((x) => x.run_id !== run.id).length}건은 누르지 않음`,
+    )
+    if (!marked) return
+    await press(page, "승인", "[data-e2e-card]")
     // 누른 단추(press가 남긴 표지)가 든 카드 → 그 카드의 캠페인 = 승인한 제안
     const clicked = await page.evaluate(
       (/** @type {{ id: string, keys: string[] }[]} */ list) => {

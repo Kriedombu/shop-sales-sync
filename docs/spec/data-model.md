@@ -121,7 +121,7 @@
 
 - **급증 기준**(결정 12-3): 캠페인 줄 집계(`daily_group_total`의 캠페인 줄)에서 그날 광고비 ≥ 앞 7일 평균 × 2.5 그리고 ≥ 10,000원. 앞 7일 가운데 그 캠페인 줄이 없는 날이 있으면 견주지 않습니다(새 캠페인을 급증으로 잡지 않음). 기준 SQL은 `lib/agent/spikes.mjs` 한 곳에 두고 시험이 같은 SQL을 직접 써서 견줍니다(T-80). 모의 데이터로 잰 자연 급증률은 캠페인 · 날 1,520개 중 10개(0.7%) — 1.5배면 17%라 데모에서 「급증」이 흔해져 2.5배로 정함
 - **제안 범위**: `proposed_won`은 지금 예산의 0.3배 이상 1배 이하 · 1만 원 단위. 모델이 범위 밖을 내면 도구 오류(고쳐 다시 부를 수 있음) · 제안 0건
-- **상태 전이**: `pending` → `approved`(승인 트랜잭션) → `executed` | `failed`(조건 쓰기 `WHERE status = 'approved'`) · `pending` → `rejected` · `pending` → `expired`(24시간 — 승인 · 읽기 때 판정). 다른 전이는 없음. 두 승인이 겹치면 행 잠금으로 하나만 `approved`(T-82)
+- **상태 전이**: `pending` → `approved`(승인 트랜잭션) → `executed` | `failed`(조건 쓰기 `WHERE status = 'approved'`) · `pending` → `rejected` · `pending` → `expired`(24시간 — 승인 · 읽기 때 판정 · 또는 같은 캠페인의 새 급증 날이 근거 날보다 뒤 — 제안 도구가 판정하고 `result`에 `{ superseded: 새 급증 날 }` · R-360). 다른 전이는 없음. 두 승인이 겹치면 행 잠금으로 하나만 `approved`(T-82)
 - 결정은 사람 행동 기록에도 남습니다(`agent.approve` · `agent.reject` · `agent.recheck` · `detail`에 제안 ID)
 - 실행 기록은 지우지 않습니다. 질문 글은 담당자가 쓴 그대로 둡니다(데모 데이터 — 개인 정보를 넣지 말라는 안내를 입력 칸 아래에)
 

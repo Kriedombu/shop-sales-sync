@@ -11,7 +11,7 @@ export const SHOT_PNG = "docs/readme/sales-1280.png"
  */
 export function captionOf(rec) {
   const day = dateText(rec.day, { style: "monthDay", today: rec.shotDay })
-  return `통합 매출 첫 화면 — 고객사 A 관리자 · 하루(${day}) 매출 · 광고비 · ROAS · 간이 손익 · 매출 추이 · 수집 상태(${rec.shotDay} 공개 주소에서 찍음 · scripts/readme-shot.mjs)`
+  return `통합 매출 첫 화면 — 고객사 A 관리자 · 하루(${day} — 찍은 날의 그저께. 어제는 06시 예약 수집 전이면 반쪽 날이라 그저께로 고정) 매출 · 광고비 · ROAS · 간이 손익 · 매출 추이 · 수집 상태(${rec.shotDay} 공개 주소에서 찍음 · scripts/readme-shot.mjs)`
 }
 
 /** README의 그림 줄 꼴 */

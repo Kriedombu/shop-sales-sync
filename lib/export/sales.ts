@@ -27,6 +27,8 @@ export { SALES_TABLES, type SalesTable } from "../sales/query"
 const C = COPY.screens.sales
 const state = (s: keyof typeof C.states) => C.states[s]
 const yes = (b: boolean) => (b ? C.provisional : null)
+/** 받은 줄이 없는 칸은 빈칸 — 화면 「—」와 같음(0원과 가름 · R-359) */
+const had = <V>(has: boolean, v: V) => (has ? v : null)
 
 export async function salesTable(
   s: Pick<Session, "db">,
@@ -48,8 +50,8 @@ export async function salesTable(
       ],
       rows: rows.map((r): Cell[] => [
         sourceName(r),
-        r.sales,
-        r.orders,
+        had(r.hasData, r.sales),
+        had(r.hasData, r.orders),
         r.reflected,
         state(r.status),
       ]),
@@ -72,10 +74,10 @@ export async function salesTable(
       ],
       rows: rows.map((r): Cell[] => [
         sourceName(r),
-        r.adCost,
-        r.impressions,
-        r.clicks,
-        r.reportedRoas,
+        had(r.hasData, r.adCost),
+        had(r.hasData, r.impressions),
+        had(r.hasData, r.clicks),
+        had(r.hasData, r.reportedRoas),
         yes(r.provisional),
         r.reflected,
         state(r.status),
@@ -119,10 +121,12 @@ export async function salesTable(
     rows: rows.map((r): Cell[] => [
       r.from,
       r.to,
-      r.sales,
-      r.adCost,
-      // 한쪽에만 걸리는 거르기면 섞은 비율을 내지 않음(R-349 · 화면 일별 표와 같음)
-      oneSidedOf(q) ? null : ratio2(BigInt(r.sales), BigInt(r.adCost)),
+      had(r.hasSales, r.sales),
+      had(r.hasAd, r.adCost),
+      // 한쪽에만 걸리는 거르기 · 받은 줄 없는 쪽이 있으면 섞은 비율을 내지 않음(R-349 · R-359 · 화면 일별 표와 같음)
+      oneSidedOf(q) || !r.hasSales || !r.hasAd
+        ? null
+        : ratio2(BigInt(r.sales), BigInt(r.adCost)),
       yes(r.provisional),
       ...(compare ? [r.compareFrom, r.compareTo, r.compareSales] : []),
     ]),

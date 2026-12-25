@@ -638,6 +638,66 @@ describe("T-85 · E44 · E50 같은 캠페인 대기 제안 · 질문 속 지시
     ])
   })
 
+  it("T-85 · E44 근거 날이 이번 급증 날보다 앞인 대기 제안은 다시 보이지 않고 만료(superseded) · 새 근거로 새 제안(블랙박스 5회차 · R-360)", async () => {
+    // 고치기 전: 12.24 22:43에 만든 제안(근거 12.23)이 12.25 실행에서 그대로 다시 보여 하루 낡은 근거로 승인됐다
+    const old = await propose()
+    const before = addDays(YESTERDAY, -1)
+    await q(
+      URL_A,
+      "UPDATE agent_proposal SET evidence = jsonb_set(evidence, '{day}', to_jsonb($2::text)) WHERE id = $1::uuid",
+      [old.proposalId, before],
+    )
+    const runId = await newRun()
+    const out = /** @type {any} */ (
+      await runTool(
+        { db, runId, today: TODAY, http, now: Date.now },
+        "propose_budget_change",
+        {
+          source: "ad-g",
+          campaign: CAMPAIGN,
+          proposedWon: old.proposedWon,
+          reason: "새 근거",
+        },
+      )
+    )
+    expect(out.ok).toBe(true)
+    expect(out.result.existing).toBeUndefined()
+    expect(out.result.proposalId).not.toBe(old.proposalId)
+    const rows = await q(
+      URL_A,
+      "SELECT id::text AS id, status::text AS s, result->>'superseded' AS sup, evidence->>'day' AS day FROM agent_proposal WHERE id IN ($1::uuid, $2::uuid)",
+      [old.proposalId, out.result.proposalId],
+    )
+    expect(rows.find((r) => r.id === old.proposalId)).toMatchObject({
+      s: "expired",
+      sup: YESTERDAY,
+    })
+    expect(rows.find((r) => r.id === out.result.proposalId)).toMatchObject({
+      s: "pending",
+      day: YESTERDAY,
+    })
+    // 근거 날이 같은 대기 제안은 그대로 다시 보임(E44 그대로)
+    const again = /** @type {any} */ (
+      await runTool(
+        { db, runId: await newRun(), today: TODAY, http, now: Date.now },
+        "propose_budget_change",
+        {
+          source: "ad-g",
+          campaign: CAMPAIGN,
+          proposedWon: old.proposedWon,
+          reason: "다시",
+        },
+      )
+    )
+    expect(again.result).toMatchObject({
+      proposalId: out.result.proposalId,
+      existing: true,
+    })
+    await rejectProposal(admin, "r360-clean", {
+      proposalId: out.result.proposalId,
+    })
+  })
+
   it("범위 밖 금액 → 오류 글(범위를 알려 고쳐 부를 수 있게) · 제안 0건", async () => {
     const runId = await newRun()
     const cur = /** @type {number} */ (await budget())
@@ -770,6 +830,44 @@ describe("SC-2.4 · SC-10 화면이 읽는 것(12-E) — 대기 제안 다시 �
     expect(all.askers.map((a) => a.id)).toContain("demo-a")
     const far = await listHistory(db, { ...base, status: "all", page: 1000 })
     expect(far).toMatchObject({ rows: [], total: all.total })
+  })
+
+  it("SC-10 결정 전에 다른 실행에서 다시 보인 제안 — 만든 실행 줄에 그 실행(shownAgainIn · R-360 — 질문 시각과 결정 시각이 벌어져 보이던 것)", async () => {
+    const made = await propose()
+    const [{ run_id: madeRun }] = await q(
+      URL_A,
+      "SELECT run_id::text FROM agent_proposal WHERE id = $1::uuid",
+      [made.proposalId],
+    )
+    const shownIn = await newRun("광고비가 급증한 캠페인이 있습니까?")
+    await q(
+      URL_A,
+      `INSERT INTO agent_step (run_id, seq, kind, tool, input, output, is_error, started_at, duration_ms)
+       VALUES ($1::uuid, 1, 'tool', 'propose_budget_change', '{}'::jsonb, $2::jsonb, false, now(), 0)`,
+      [
+        shownIn,
+        JSON.stringify({ proposalId: made.proposalId, existing: true }),
+      ],
+    )
+    const r = await approveProposal(
+      admin,
+      "r360-decided-in",
+      { proposalId: made.proposalId },
+      http,
+    )
+    expect(r).toMatchObject({ ok: true, data: { status: "executed" } })
+    const h = await listHistory(
+      db,
+      historyQueryOf({ days: "7", status: "all" }),
+    )
+    const row = h.rows.find((x) => x.id === madeRun)
+    expect(row?.first?.shownAgainIn?.runId).toBe(shownIn)
+    // 결정하지 않은 제안의 줄에는 없음(null) — 다시 보였어도 결정 전이면 벌어질 시각이 없음
+    expect(
+      h.rows.filter(
+        (x) => x.first && !x.first.decidedAt && x.first.shownAgainIn,
+      ),
+    ).toEqual([])
   })
 
   it("주소 쿼리 → 거르기(모르는 값은 기본)", () => {

@@ -291,7 +291,7 @@
   "  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0",
   "  runAfter(s, requestId)"
  ],
- "lib/sales/view.ts:196-196": [
+ "lib/sales/view.ts:203-203": [
   "const STALE_MS = 24 * 3600_000"
  ],
  "lib/collect/queue.mjs:56-56": [
@@ -397,7 +397,7 @@
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
- "app/(app)/sales-view.tsx:362-362": [
+ "app/(app)/sales-view.tsx:390-390": [
   "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
  ],
  "lib/sales/read.ts:233-233": [
@@ -406,10 +406,10 @@
  "lib/sales/read.ts:229-229": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
- "app/copy.ts:590-590": [
+ "app/copy.ts:601-601": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
- "app/(app)/sales-view.tsx:363-367": [
+ "app/(app)/sales-view.tsx:391-395": [
   "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
   "      .filter((k) => s.missing[k])",
   "      .map((k) => T.costNames[k])",

@@ -260,6 +260,64 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     ])
   })
 
+  it("T-62 받은 줄이 없는 곳 · 날은 0원과 가름 — 줄 수 · 묶음의 매출 · 광고 줄 있음(화면 「—」와 까닭 · 파일 빈칸 · R-359)", async () => {
+    // 고치기 전: 표는 합만 받아 받은 줄 없는 곳 · 날을 「0원 · 정상」으로 보였다(블랙박스 5회차 — 상품 거르기의 모의몰 L · O · 데이터 없는 기간의 추이 0원)
+    const qq = query({ from: "2026-12-01", to: "2026-12-02" })
+    expect(
+      (await channels(db, qq, TODAY)).map((r) => [r.source, r.rows > 0]),
+    ).toEqual([
+      ["mall-c", true],
+      ["mall-l", false],
+      ["mall-o", false],
+      ["mall-p", true],
+    ])
+    expect((await ads(db, qq, TODAY)).map((r) => r.rows > 0)).toEqual([
+      true,
+      true,
+    ])
+    // 상품 하나로 거르면 그 상품 줄이 없는 곳은 줄 0(합이 0원이어도 「받은 줄 있음」과 가름)
+    const prod = await channels(
+      db,
+      query({ from: "2026-11-30", to: "2026-12-02", product: "A1-01" }),
+      TODAY,
+    )
+    for (const r of prod) expect(r.rows > 0).toBe(r.orders > 0n)
+    expect(prod.some((r) => r.rows === 0)).toBe(true)
+    expect(prod.some((r) => r.rows > 0)).toBe(true)
+    // 데이터가 없는 기간: 표 줄 모두 0 · 추이 묶음 모두 「받은 줄 없음」 · 비교도 null(0원 아님)
+    const old = query({ from: "2026-09-01", to: "2026-09-07" })
+    expect((await channels(db, old, TODAY)).every((r) => r.rows === 0)).toBe(
+      true,
+    )
+    expect((await ads(db, old, TODAY)).every((r) => r.rows === 0)).toBe(true)
+    const empty = await trend(db, old, TODAY)
+    expect(empty).toHaveLength(7)
+    for (const r of empty) {
+      expect([r.hasSales, r.hasAd, r.compareSales, r.compareAdCost]).toEqual([
+        false,
+        false,
+        null,
+        null,
+      ])
+    }
+    // 한 날(12-02)을 고르면 추이는 11-26 – 12-02 — 받은 날(11-30 – 12-02)만 줄 있음 · 앞 7일 비교는 모두 null
+    const day = await trend(
+      db,
+      query({ from: "2026-12-02", to: "2026-12-02" }),
+      TODAY,
+    )
+    expect(day.map((r) => [r.from, r.hasSales, r.hasAd])).toEqual([
+      ["2026-11-26", false, false],
+      ["2026-11-27", false, false],
+      ["2026-11-28", false, false],
+      ["2026-11-29", false, false],
+      ["2026-11-30", true, true],
+      ["2026-12-01", true, true],
+      ["2026-12-02", true, true],
+    ])
+    expect(day.every((r) => r.compareSales === null)).toBe(true)
+  })
+
   it("곳의 상태는 계정마다 가장 최근 작업 — 앞서 끝내 실패했어도 뒤에 끝나면 정상 (T-62)", async () => {
     const acc = await accountId(URL_A, "b1", "mall-l")
     const qq = query({ from: "2026-12-01", to: "2026-12-02", brand: "b1" })
@@ -340,7 +398,8 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     expect(
       two.map((r) => [r.bucket, r.sales, r.compareSales, r.compareFrom]),
     ).toEqual([
-      ["2026-12-01", 33000n, 0n, "2026-11-29"],
+      // 11-29는 받은 줄이 없어 비교 값은 0원이 아니라 null(R-359)
+      ["2026-12-01", 33000n, null, "2026-11-29"],
       ["2026-12-02", 7000n, 8000n, "2026-11-30"],
     ])
   })
@@ -390,11 +449,16 @@ describe("통합 매출 숫자 — 비용 없음", () => {
       query({ from: "2026-11-25", to: "2026-11-28", compare: "none" }),
       TODAY,
     )
-    const at = (/** @type {string} */ d) =>
-      daily.find((r) => r.bucket === d)?.sales ?? 0n
+    // 옮긴 자리의 날들에 받은 줄이 하나도 없으면 비교 값은 null(R-359 — 0원과 가름)
+    const sumOf = (/** @type {string[]} */ ...ds) => {
+      const rs = daily.filter((r) => ds.includes(r.bucket))
+      return rs.some((r) => r.hasSales)
+        ? rs.reduce((a, r) => a + r.sales, 0n)
+        : null
+    }
     expect(wk.map((r) => [r.bucket, r.compareSales])).toEqual([
-      ["2026-11-23", at("2026-11-25")],
-      ["2026-11-30", at("2026-11-26") + at("2026-11-27") + at("2026-11-28")],
+      ["2026-11-23", sumOf("2026-11-25")],
+      ["2026-11-30", sumOf("2026-11-26", "2026-11-27", "2026-11-28")],
     ])
   })
 })
