@@ -11,7 +11,13 @@ import { expect, it } from "vitest"
 import { collectSql, sqlCases } from "../../test/sql-catalog.mjs"
 import { say, startDemo } from "../demo/kit.mjs"
 import { kst, prepareSalesData } from "../demo/sales-data.mjs"
-import { MARK_END, MARK_START, renderSection, sectionOf } from "./readme.mjs"
+import {
+  MARK_END,
+  MARK_START,
+  renderSection,
+  sectionOf,
+  sqlFingerprint,
+} from "./readme.mjs"
 
 const ROOT = join(import.meta.dirname, "../..")
 const README = join(ROOT, "README.md")
@@ -101,6 +107,7 @@ it(
           // 기계 이름 · 사용자 이름 · CPU 제품명은 싣지 않는다(공개 레포)
           machine: `${arch()} · 논리 코어 ${cpus().length} · 메모리 ${Math.round(totalmem() / 2 ** 30)}GiB · ${type()}${/WSL/i.test(release()) ? "(WSL2)" : ""}`,
           rows,
+          fingerprint: sqlFingerprint(),
           data: `모의 계정 전부(판매 · 광고 · 정산서 · 은행)을 5주 받음(원본 ${data.raw.toLocaleString("en-US")}줄) · 관리자 액션으로 비용 ${data.costs.length}줄 · 목표 2줄 · 파일 곳 손 입력 ${data.manualRows.length}줄(pnpm demo:sales와 같은 준비) · 기간 ${data.from} – ${data.to}`,
         },
         cases,

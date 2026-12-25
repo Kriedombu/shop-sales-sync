@@ -47,6 +47,8 @@ step() {
   echo "… $name 도는 중 — $(date +%H:%M:%S) 시작 · 멈추려면 Ctrl-C(단계를 끊고 「중단」으로 요약 · 알림)"
   part="$OUT_DIR/verify-step.log"
   echo "===== $name: $*" >> "$LOG"
+  OVERLAP_FILE="$OUT_DIR/verify-overlap.tmp"
+  : > "$OVERLAP_FILE"
   watch_run "$part" "$@"
   code=$?
   end=$(date +%s)
@@ -69,7 +71,11 @@ step() {
       grep -vE "^\s*$" "$part" | tail -12 | sed 's/^/    /' | tee -a "$OUT"
     fi
   fi
-  rm -f "$part"
+  # 겹침(R-361) — 이 단계가 도는 동안 다른 레포의 시험이 돌았으면 그 단계 줄 밑에(시간을 재는 시험의 실패는 늦음 탓일 수 있음)
+  if [ -s "$OVERLAP_FILE" ]; then
+    say "  ⚠ 겹침: 이 단계가 도는 동안 다른 레포의 시험이 돎 — $(head -1 "$OVERLAP_FILE" | cut -d' ' -f1) – $(tail -1 "$OVERLAP_FILE" | cut -d' ' -f1) · $(cut -d' ' -f2 "$OVERLAP_FILE" | tr ',' '\n' | sort -u | paste -sd, -) · 제한 시간에 끊긴 시험은 그쪽이 끝난 뒤 그 파일만 다시(R-361)"
+  fi
+  rm -f "$part" "$OVERLAP_FILE"
   return "$code"
 }
 
@@ -83,6 +89,14 @@ if [ "$MODE" = all ] || [ "$MODE" = db ] || [ "$MODE" = e2e ] || [ "$MODE" = bro
     STOP="시작 전 확인"
     say "✗ 시작 전 확인: Docker에 닿지 않음 — Docker Desktop을 켜고(설정 → Resources → WSL integration → Ubuntu) 다시"
   fi
+fi
+
+# 기계 자물쇠 · 시작 때 겹침(R-361) — 시험 DB · 브라우저를 쓰는 꼴만
+if [ "$STOP" = 0 ] && [ "$MODE" != fast ]; then
+  browser_lock
+  [ "$BROWSER_LOCK_WAITED" -gt 0 ] && say "⏳ 다른 실행기가 기계 자물쇠를 쥐고 있어 ${BROWSER_LOCK_WAITED}초 기다림"
+  START_OTHERS=$(other_tests | paste -sd, -)
+  [ -n "$START_OTHERS" ] && say "⚠ 시작할 때 다른 레포의 시험이 돎: $START_OTHERS — 겹친 단계에는 「겹침」을 적음(R-361)"
 fi
 
 if [ "$MODE" = all ] || [ "$MODE" = fast ]; then

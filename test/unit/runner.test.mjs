@@ -7,9 +7,11 @@ import { spawn, spawnSync } from "node:child_process"
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -451,5 +453,105 @@ describe("실행기는 main 안에서 돌고 공용 감시를 씀(도는 중 고
       "watch_run 없음",
       "트리 지문 없음",
     ])
+  })
+})
+
+describe("겹침 · 기계 자물쇠 (R-361)", () => {
+  /**
+   * 가짜 /proc — 프로세스마다 cwd 링크 · cmdline(널 글자로 나눔)
+   * @param {string} home @param {[string, string[]][]} procs [cwd, argv]
+   */
+  function fakeProc(home, procs) {
+    const proc = mkdtempSync(join(TMP, "proc-"))
+    procs.forEach(([cwd, argv], i) => {
+      const d = join(proc, String(1000 + i))
+      mkdirSync(d)
+      mkdirSync(cwd, { recursive: true })
+      symlinkSync(cwd, join(d, "cwd"))
+      writeFileSync(join(d, "cmdline"), argv.join("\0") + "\0")
+    })
+    return proc
+  }
+
+  it("other_tests — 같은 홈 아래 다른 폴더의 시험 프로세스만 · 이 레포 · 홈 밖 · 시험 아닌 프로세스는 뺌", () => {
+    const home = mkdtempSync(join(TMP, "home-"))
+    const proc = fakeProc(home, [
+      [
+        join(home, "other-repo"),
+        ["node", "--test", "test/e2e/widget.test.mjs"],
+      ],
+      [join(home, "other-repo"), ["chrome", "--headless=new"]], // 시험 낱말 없음
+      [join(home, "third"), ["node", "node_modules/.bin/vitest", "run"]],
+      [join(home, "editor"), ["node", "tsserver.js"]],
+      [join(home, "this-repo"), ["node", "node_modules/.bin/vitest", "run"]],
+      [join(home, "this-repo", "sub"), ["node", "vitest", "run"]],
+      [join(TMP, "outside"), ["node", "vitest"]],
+    ])
+    const r = bash(`source "${LIB}"; other_tests`, {
+      PROC_DIR: proc,
+      HOME: home,
+      ROOT: join(home, "this-repo"),
+    })
+    expect(r.stdout.trim().split("\n")).toEqual(["other-repo", "third"])
+  })
+
+  it("verify-run — 다른 레포 시험이 돌면 시작 줄 · 그 단계 밑에 「겹침」 · 없으면 적지 않음", () => {
+    const home = mkdtempSync(join(TMP, "home-"))
+    const busy = fakeProc(home, [
+      [join(home, "other-repo"), ["node", "--test", "test/e2e/a.test.mjs"]],
+    ])
+    const idle = fakeProc(home, [
+      [join(home, "editor"), ["node", "tsserver.js"]],
+    ])
+    const bin = fakeBin({
+      docker: "exit 0",
+      pnpm: 'echo "pnpm $*"; echo " Tests  1 passed (1)"; exit 0',
+    })
+    const run = (/** @type {string} */ proc) => {
+      const out = mkdtempSync(join(TMP, "out-"))
+      bash("bash scripts/verify-run.sh db", {
+        PATH: `${bin}:${process.env.PATH}`,
+        VERIFY_OUT_DIR: out,
+        HOME: home,
+        PROC_DIR: proc,
+        OVERLAP_EVERY: "0",
+        BROWSER_LOCK: join(out, "lock"),
+      })
+      return readFileSync(join(out, "verify-db.txt"), "utf8")
+    }
+    const a = run(busy)
+    expect(a).toContain("⚠ 시작할 때 다른 레포의 시험이 돎: other-repo")
+    expect(a).toMatch(/✓ test:db [^\n]*\n {2}⚠ 겹침: [^\n]*other-repo/)
+    const b = run(idle)
+    expect(b).not.toContain("겹침")
+    expect(b).not.toContain("다른 레포")
+  })
+
+  it("browser_lock — 다른 프로세스가 쥐고 있으면 풀릴 때까지 기다림 · 쥔 표시가 있으면 다시 잡지 않음", async () => {
+    const lock = join(mkdtempSync(join(TMP, "lock-")), "browser-tests.lock")
+    // 다른 실행기 흉내: flock 명령이 자물쇠를 쥔 채 1.5초(node spawn — 셸 백그라운드 없음)
+    const holder = spawn("flock", [lock, "sleep", "1.5"], { stdio: "ignore" })
+    const gone = new Promise((res) => holder.on("exit", res))
+    await new Promise((res) => setTimeout(res, 300))
+    const t = Date.now()
+    const r = bash(
+      `source "${LIB}"; browser_lock; echo "waited=$BROWSER_LOCK_WAITED held=$BROWSER_LOCK_HELD"`,
+      { BROWSER_LOCK: lock },
+    )
+    expect(r.stdout).toContain("기계 자물쇠")
+    expect(r.stdout).toMatch(/waited=[12] held=1/)
+    expect(Date.now() - t).toBeGreaterThan(900)
+    await gone
+
+    const holder2 = spawn("flock", [lock, "sleep", "3"], { stdio: "ignore" })
+    const gone2 = new Promise((res) => holder2.on("exit", res))
+    await new Promise((res) => setTimeout(res, 300))
+    const again = bash(
+      `source "${LIB}"; browser_lock; echo "waited=$BROWSER_LOCK_WAITED"`,
+      { BROWSER_LOCK: lock, BROWSER_LOCK_HELD: "1" },
+    )
+    expect(again.stdout.trim()).toBe("waited=0")
+    holder2.kill()
+    await gone2
   })
 })

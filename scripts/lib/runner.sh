@@ -3,6 +3,7 @@
 # - watch_run: 단계 출력을 한 줄씩 보며, 남은 작업을 못 쓰게 만드는 실패(시험 DB · 포트 · 메모리 · 디스크 · Docker)가 보이면
 #   그 자리에서 단계를 프로세스 묶음째 끊고 99를 돌려줌 → 실행기는 뒤 단계를 건너뛰고 「중단」으로 요약 · 끝 알림 한 번
 #   (보통 시험 실패는 끊지 않음 — 한 번에 모든 실패를 봐야 원인 꼴을 묶어 고침)
+# - other_tests · browser_lock: 다른 레포 시험과의 겹침 기록 · 기계 전체 자물쇠(R-361 — 아래 설명)
 # - fingerprint: 커밋 안 한 변경 · 새 파일까지 담은 작업 트리 지문 — 요약 머리에 적어, 결과가 지금 코드의 것인지 견줌
 #   (실행 뒤 `bash scripts/lib/runner.sh fingerprint`가 요약 머리와 다르면 그 결과는 낡음)
 # - 사람이 멈춤(Ctrl-C · 터미널 닫음 · 종료 신호): 단계는 새 세션(setsid)이라 터미널의 Ctrl-C가 닿지 않는다 → 감시 고리가 신호를 받아
@@ -16,7 +17,41 @@ FATAL_LINE=""
 STOPPED_LINE="사람이 멈춤(Ctrl-C · 터미널 닫음 · 종료 신호)"
 LOST_LINE="출력 감시가 끊김 — 이 단계 결과를 믿을 수 없음"
 
+# 겹침(R-361): 같은 기계(스팀덱 8코어 · 7.8GB)에서 다른 레포의 브라우저 시험이 함께 돌면 시간을 재는 e2e가 몇 배 늦어 제한 시간에 끊긴다
+# (2026-12-25 22:29 사고 스위치 e2e가 CI 17초 → 120초 넘음 — 같은 때 데모 B가 e2e 전체를 10번 되풀이). 끊을 일은 아니라(남은 단계는 쓸 수 있음)
+# 요약에 「겹침」을 적어 원인 추적 없이 알아보게 하고, 기계 전체 자물쇠로 이 자물쇠를 쓰는 실행기끼리는 차례로 돈다
+PROC_DIR="${PROC_DIR:-/proc}"
+OTHER_RE='vitest|playwright|puppeteer|--test|test/e2e/'
+# other_tests — 이 레포 밖(같은 홈 아래)에서 도는 시험 프로세스의 폴더 이름(한 줄에 하나)
+other_tests() {
+  local root="${ROOT:-$PWD}" d cwd cmd
+  for d in "$PROC_DIR"/[0-9]*; do
+    cwd=$(readlink "$d/cwd" 2>/dev/null) || continue
+    case "$cwd" in "$root" | "$root"/*) continue ;; "$HOME"/*) ;; *) continue ;; esac
+    cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null) || continue
+    [[ $cmd =~ $OTHER_RE ]] || continue
+    basename "$cwd"
+  done | sort -u
+}
+
+# browser_lock — 기계 전체 자물쇠(이 자물쇠를 쓰는 실행기끼리 브라우저 · DB 시험을 차례로). 기다린 초를 BROWSER_LOCK_WAITED에
+BROWSER_LOCK="${BROWSER_LOCK:-$HOME/.cache/browser-tests.lock}"
+BROWSER_LOCK_WAITED=0
+browser_lock() {
+  [ -n "${BROWSER_LOCK_HELD:-}" ] && return 0
+  local t0=$SECONDS
+  mkdir -p "$(dirname "$BROWSER_LOCK")"
+  exec 8> "$BROWSER_LOCK"
+  if ! flock -n 8; then
+    echo "… 다른 실행기가 기계 자물쇠($BROWSER_LOCK)를 쥐고 있어 풀릴 때까지 기다립니다 — $(date +%H:%M:%S)"
+    flock 8
+  fi
+  BROWSER_LOCK_WAITED=$((SECONDS - t0))
+  export BROWSER_LOCK_HELD=1
+}
+
 # watch_run <출력 파일> <명령…> — 명령의 종료 코드 · 중단이면 99(FATAL_LINE에 걸린 줄)
+# OVERLAP_FILE이 있으면 출력 줄이 올 때 OVERLAP_EVERY초(기본 20)마다 other_tests를 떠 「시각 이름,…」을 덧붙임
 watch_run() {
   local part="$1"
   shift
@@ -33,8 +68,14 @@ watch_run() {
   ) 2>&1 | {
     # 터미널의 Ctrl-C는 이 고리(실행기와 같은 묶음)에만 온다 — 단계 묶음을 끊고 출력이 끝날 때까지 마저 읽음
     trap 'printf "%s\n" "$STOPPED_LINE" > "$hitf"; kill -TERM -- "-$(cat "$pidf")" 2>/dev/null' INT TERM HUP
+    local probe_at=0 others
     while IFS= read -r line || [ -n "$line" ]; do
       printf '%s\n' "$line" >> "$part"
+      if [ -n "${OVERLAP_FILE:-}" ] && [ "$SECONDS" -ge "$probe_at" ]; then
+        probe_at=$((SECONDS + ${OVERLAP_EVERY:-20}))
+        others=$(other_tests | paste -sd, -)
+        [ -n "$others" ] && printf '%s %s\n' "$(date +%H:%M)" "$others" >> "$OVERLAP_FILE"
+      fi
       if [ ! -s "$hitf" ] && [[ $line =~ $FATAL_RE ]]; then
         printf '%s\n' "$line" > "$hitf"
         kill -TERM -- "-$(cat "$pidf")" 2>/dev/null

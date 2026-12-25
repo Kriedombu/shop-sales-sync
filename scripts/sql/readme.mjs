@@ -1,7 +1,41 @@
 // README 「지표 SQL과 실행 계획」 절을 쓰고 읽는 도우미(먼저 순서 10 · 결정 D-040).
 // 절은 표시 둘 사이만 실행기(pnpm sql:plans)가 다시 쓴다 — README의 나머지는 사람이 쓴다(순서 11).
 // 맞춤 검사(test/db/sql-doc.test.mjs)는 이 절의 ```sql 칸을 경우 번호마다 읽어 앱이 보내는 SQL과 견준다.
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { squash } from "./squash.mjs"
+
+const ROOT = join(import.meta.dirname, "../..")
+
+/**
+ * SQL 지문에 넣는 파일(R-361) — 경우 목록(test/sql-catalog.mjs)이 불러 SQL을 붙잡는 앱 코드 · 목록 · 빈칸 정리.
+ * 읽기 SQL을 바꾸고 절을 다시 만들지 않으면 db 시험(sql-doc)에서야 드러나 다시 배포의 게이트가 끊겼다 →
+ * 절에 지문을 적고 단위 시험(test/unit/sql-doc-print.test.mjs)이 지금 코드와 견줌 — push 훅의 단위 시험이 막음
+ */
+export const SQL_PRINT_FILES = [
+  "lib/sales/read.ts",
+  "lib/sales/query.ts",
+  "lib/data/runs.ts",
+  "lib/data/metrics.ts",
+  "test/sql-catalog.mjs",
+  "scripts/sql/squash.mjs",
+]
+
+/** 지문 줄 — 「SQL 지문: `0123456789ab`」 */
+export const SQL_PRINT_LINE = /SQL 지문: `([0-9a-f]{12})`/
+
+/**
+ * SQL 지문 12자
+ * @param {(path: string) => string} [read]
+ */
+export function sqlFingerprint(
+  read = (p) => readFileSync(join(ROOT, p), "utf8"),
+) {
+  const h = createHash("sha256")
+  for (const f of SQL_PRINT_FILES) h.update(`${f}\n${read(f)}\n`)
+  return h.digest("hex").slice(0, 12)
+}
 
 export const MARK_START =
   "<!-- sql:start — pnpm sql:plans가 다시 씀 · 손으로 고치지 않음 -->"
@@ -137,7 +171,7 @@ export function readCount(plans) {
 /**
  * 절 글
  * @param {{
- *   env: { measuredAt: string, server: string, machine: string, rows: Record<string, number>, data: string },
+ *   env: { measuredAt: string, server: string, machine: string, rows: Record<string, number>, data: string, fingerprint: string },
  *   cases: { id: string, title: string, screen: string, queries: { text: string, values: unknown[], calls: number, plan: string, ms: number }[] }[],
  * }} r
  */
@@ -159,6 +193,7 @@ export function renderSection(r) {
     "### 잰 환경",
     "",
     `- 잰 때: ${r.env.measuredAt}`,
+    `- SQL 지문: \`${r.env.fingerprint}\` — ${SQL_PRINT_FILES.map((f) => `\`${f}\``).join(" · ")}가 바뀌면 지문이 달라져 단위 시험이 빨강입니다(다시 \`pnpm sql:plans\`)`,
     `- DB: ${r.env.server}`,
     `- 기계: ${r.env.machine}`,
     `- 데이터: ${r.env.data}`,
