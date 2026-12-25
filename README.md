@@ -358,7 +358,7 @@
 
 통합 매출(SC-2) 쿼리를 판매 원본 30만 건에서 꼴 셋으로 같은 조건에서 잰 기록입니다(REQ-51 · 결정 D-049). 측정 전용 로컬 DB에서 사람 실행기 `pnpm perf`가 재고 이 절을 다시 씁니다 — 숫자를 손으로 옮기지 않습니다.
 
-잰 코드 지문: `576ed754f131` · 잰 때 2026-12-25 21:41:53 KST — 읽기 SQL · 다시 세는 SQL · 측정 SQL · 생성기가 바뀌면 지문이 달라져 게이트가 빨강입니다(다시 `pnpm perf`).
+잰 코드 지문: `97a33d254a91` · 잰 때 2026-12-26 05:28:53 KST — 읽기 SQL · 다시 세는 SQL · 측정 SQL · 생성기가 바뀌면 지문이 달라져 게이트가 빨강입니다(다시 `pnpm perf`).
 
 ### 실행 환경
 
@@ -961,96 +961,96 @@ WITH s AS (
 
 | 경우            | 기간 | 꼴                           | 첫 회 | p50   | p95   | 최소  | 최대  |
 | --------------- | ---- | ---------------------------- | ----- | ----- | ----- | ----- | ----- |
-| summary         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 5559  | 5645  | 8605  | 5481  | 9059  |
-| targets         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 4230  | 4010  | 4883  | 3683  | 5204  |
-| trend           | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 432   | 370   | 435   | 330   | 445   |
-| channels        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 113   | 103   | 116   | 92.32 | 116   |
-| ads             | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 2045  | 1972  | 2261  | 1845  | 2296  |
-| products        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 203   | 200   | 281   | 183   | 288   |
-| totals-brand    | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 648   | 564   | 666   | 514   | 689   |
-| totals-product  | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 393   | 391   | 451   | 365   | 454   |
-| totals-campaign | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 1145  | 985   | 1102  | 923   | 1321  |
-| totals-status   | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 278   | 269   | 397   | 250   | 423   |
-| summary         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 11399 | 10873 | 13362 | 8817  | 14810 |
-| targets         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 4261  | 4293  | 5872  | 3772  | 6244  |
-| trend           | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 725   | 765   | 873   | 584   | 900   |
-| channels        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 261   | 234   | 304   | 212   | 316   |
-| ads             | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 4393  | 3400  | 3882  | 3338  | 4145  |
-| products        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 577   | 511   | 680   | 461   | 803   |
-| totals-brand    | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1637  | 1607  | 1769  | 1556  | 1860  |
-| totals-product  | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 599   | 728   | 961   | 590   | 1006  |
-| totals-campaign | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 6994  | 5435  | 6563  | 4966  | 7665  |
-| totals-status   | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 541   | 535   | 588   | 509   | 612   |
-| summary         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 11169 | 8951  | 10271 | 8071  | 10570 |
-| targets         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 5218  | 3938  | 5310  | 3664  | 5428  |
-| trend           | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1053  | 956   | 1055  | 862   | 1139  |
-| channels        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 456   | 365   | 468   | 342   | 470   |
-| ads             | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 7722  | 7575  | 9273  | 7229  | 9273  |
-| products        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1343  | 1895  | 2104  | 1496  | 2193  |
-| totals-brand    | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 5283  | 4764  | 5007  | 4096  | 5048  |
-| totals-product  | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 5642  | 4465  | 5099  | 3354  | 5862  |
-| totals-campaign | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 11247 | 9286  | 10311 | 8874  | 10912 |
-| totals-status   | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 747   | 780   | 1021  | 692   | 1131  |
-| summary         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 1074  | 994   | 1237  | 773   | 1355  |
-| targets         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 938   | 919   | 1022  | 778   | 1034  |
-| trend           | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 372   | 380   | 547   | 316   | 595   |
-| channels        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 152   | 135   | 155   | 122   | 176   |
-| ads             | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 1703  | 1983  | 2232  | 1353  | 2242  |
-| products        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 435   | 273   | 306   | 230   | 320   |
-| totals-brand    | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 749   | 464   | 500   | 437   | 501   |
-| totals-product  | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 590   | 459   | 609   | 395   | 610   |
-| totals-campaign | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 784   | 769   | 907   | 729   | 1018  |
-| totals-status   | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 301   | 325   | 431   | 279   | 466   |
-| summary         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2660  | 2210  | 3253  | 2033  | 3312  |
-| targets         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1025  | 1139  | 1295  | 896   | 1321  |
-| trend           | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1022  | 940   | 1094  | 803   | 1119  |
-| channels        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 254   | 281   | 333   | 229   | 372   |
-| ads             | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3864  | 2630  | 3154  | 2207  | 3330  |
-| products        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 642   | 532   | 772   | 461   | 801   |
-| totals-brand    | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 842   | 1015  | 1143  | 930   | 1215  |
-| totals-product  | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 817   | 819   | 1107  | 763   | 1138  |
-| totals-campaign | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1733  | 1304  | 1480  | 1248  | 1535  |
-| totals-status   | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 483   | 470   | 543   | 434   | 698   |
-| summary         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2473  | 2564  | 3190  | 2303  | 3334  |
-| targets         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 947   | 873   | 941   | 798   | 986   |
-| trend           | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 654   | 569   | 698   | 529   | 752   |
-| channels        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 401   | 332   | 403   | 309   | 418   |
-| ads             | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3848  | 3479  | 4625  | 3356  | 4766  |
-| products        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1672  | 1602  | 2020  | 1436  | 2078  |
-| totals-brand    | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1794  | 1960  | 2433  | 1738  | 2470  |
-| totals-product  | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1263  | 1336  | 1505  | 1191  | 1570  |
-| totals-campaign | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3385  | 3382  | 3946  | 2896  | 4039  |
-| totals-status   | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 844   | 876   | 1084  | 812   | 1100  |
-| summary         | 7일  | ⓒ 지금 코드(집계 표)         | 110   | 12.22 | 14.31 | 10.98 | 15.89 |
-| targets         | 7일  | ⓒ 지금 코드(집계 표)         | 34.00 | 11.83 | 14.92 | 10.37 | 15.85 |
-| trend           | 7일  | ⓒ 지금 코드(집계 표)         | 17.58 | 6.02  | 7.93  | 5.16  | 7.99  |
-| channels        | 7일  | ⓒ 지금 코드(집계 표)         | 14.35 | 4.23  | 5.12  | 3.64  | 5.17  |
-| ads             | 7일  | ⓒ 지금 코드(집계 표)         | 8.31  | 4.57  | 7.01  | 3.70  | 7.07  |
-| products        | 7일  | ⓒ 지금 코드(집계 표)         | 42.51 | 24.74 | 31.75 | 23.03 | 35.22 |
-| totals-brand    | 7일  | ⓒ 지금 코드(집계 표)         | 7.34  | 4.40  | 5.86  | 3.96  | 6.06  |
-| totals-product  | 7일  | ⓒ 지금 코드(집계 표)         | 6.34  | 4.54  | 5.69  | 3.65  | 6.35  |
-| totals-campaign | 7일  | ⓒ 지금 코드(집계 표)         | 12.94 | 5.74  | 7.71  | 4.80  | 7.76  |
-| totals-status   | 7일  | ⓒ 지금 코드(집계 표)         | 6.38  | 4.49  | 6.08  | 3.60  | 6.88  |
-| summary         | 30일 | ⓒ 지금 코드(집계 표)         | 52.69 | 25.19 | 29.40 | 21.92 | 29.82 |
-| targets         | 30일 | ⓒ 지금 코드(집계 표)         | 16.13 | 11.96 | 14.68 | 10.54 | 15.08 |
-| trend           | 30일 | ⓒ 지금 코드(집계 표)         | 7.99  | 7.57  | 8.76  | 6.80  | 10.30 |
-| channels        | 30일 | ⓒ 지금 코드(집계 표)         | 5.89  | 4.78  | 6.06  | 3.92  | 6.09  |
-| ads             | 30일 | ⓒ 지금 코드(집계 표)         | 6.35  | 5.00  | 6.12  | 4.17  | 6.45  |
-| products        | 30일 | ⓒ 지금 코드(집계 표)         | 42.00 | 35.05 | 48.24 | 32.45 | 77.51 |
-| totals-brand    | 30일 | ⓒ 지금 코드(집계 표)         | 7.20  | 6.82  | 9.30  | 5.99  | 9.77  |
-| totals-product  | 30일 | ⓒ 지금 코드(집계 표)         | 8.96  | 8.00  | 9.62  | 6.89  | 11.12 |
-| totals-campaign | 30일 | ⓒ 지금 코드(집계 표)         | 13.36 | 15.11 | 18.30 | 10.94 | 19.43 |
-| totals-status   | 30일 | ⓒ 지금 코드(집계 표)         | 7.09  | 6.75  | 8.48  | 5.69  | 8.64  |
-| summary         | 90일 | ⓒ 지금 코드(집계 표)         | 35.84 | 27.66 | 38.71 | 25.08 | 38.87 |
-| targets         | 90일 | ⓒ 지금 코드(집계 표)         | 12.06 | 11.00 | 12.49 | 10.32 | 13.13 |
-| trend           | 90일 | ⓒ 지금 코드(집계 표)         | 8.99  | 8.46  | 12.16 | 7.19  | 20.64 |
-| channels        | 90일 | ⓒ 지금 코드(집계 표)         | 5.96  | 5.27  | 6.32  | 4.64  | 6.66  |
-| ads             | 90일 | ⓒ 지금 코드(집계 표)         | 5.67  | 5.93  | 6.77  | 5.26  | 8.42  |
-| products        | 90일 | ⓒ 지금 코드(집계 표)         | 67.84 | 62.59 | 72.97 | 57.74 | 76.42 |
-| totals-brand    | 90일 | ⓒ 지금 코드(집계 표)         | 14.78 | 12.65 | 15.55 | 11.45 | 15.68 |
-| totals-product  | 90일 | ⓒ 지금 코드(집계 표)         | 16.01 | 15.45 | 17.95 | 14.68 | 18.96 |
-| totals-campaign | 90일 | ⓒ 지금 코드(집계 표)         | 24.26 | 25.26 | 30.29 | 22.99 | 32.08 |
-| totals-status   | 90일 | ⓒ 지금 코드(집계 표)         | 12.74 | 11.67 | 13.45 | 11.03 | 14.77 |
+| summary         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 5735  | 5313  | 7331  | 4981  | 7736  |
+| targets         | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 3798  | 3755  | 5371  | 3478  | 5510  |
+| trend           | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 342   | 341   | 360   | 319   | 361   |
+| channels        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 106   | 94.27 | 109   | 88.65 | 112   |
+| ads             | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 1831  | 1956  | 2562  | 1759  | 2568  |
+| products        | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 251   | 193   | 279   | 177   | 301   |
+| totals-brand    | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 567   | 528   | 651   | 502   | 679   |
+| totals-product  | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 384   | 368   | 439   | 346   | 549   |
+| totals-campaign | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 1064  | 961   | 1142  | 906   | 1214  |
+| totals-status   | 7일  | ⓐ 원본 바로 합 · 인덱스 없음 | 246   | 330   | 377   | 244   | 445   |
+| summary         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 10612 | 9207  | 11060 | 8427  | 11188 |
+| targets         | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3968  | 3801  | 3953  | 3589  | 4067  |
+| trend           | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 703   | 659   | 687   | 625   | 688   |
+| channels        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 213   | 229   | 294   | 185   | 311   |
+| ads             | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3394  | 3615  | 4406  | 3326  | 4463  |
+| products        | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 683   | 597   | 647   | 469   | 654   |
+| totals-brand    | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1818  | 1825  | 2229  | 1532  | 2289  |
+| totals-product  | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 750   | 607   | 773   | 556   | 783   |
+| totals-campaign | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 5106  | 5239  | 5621  | 4867  | 5843  |
+| totals-status   | 30일 | ⓐ 원본 바로 합 · 인덱스 없음 | 476   | 539   | 911   | 413   | 1021  |
+| summary         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 8460  | 8181  | 8372  | 8078  | 8444  |
+| targets         | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3917  | 3759  | 4806  | 3608  | 4901  |
+| trend           | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 996   | 903   | 1020  | 680   | 1027  |
+| channels        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 424   | 354   | 459   | 300   | 480   |
+| ads             | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 8312  | 7255  | 8531  | 6895  | 8555  |
+| products        | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 1622  | 1669  | 1991  | 1412  | 2091  |
+| totals-brand    | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 4116  | 4061  | 4766  | 3936  | 4827  |
+| totals-product  | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 3065  | 3108  | 3198  | 3011  | 3204  |
+| totals-campaign | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 8841  | 8855  | 9027  | 8647  | 9070  |
+| totals-status   | 90일 | ⓐ 원본 바로 합 · 인덱스 없음 | 692   | 682   | 709   | 642   | 711   |
+| summary         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 780   | 755   | 808   | 698   | 828   |
+| targets         | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 781   | 745   | 804   | 715   | 820   |
+| trend           | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 354   | 331   | 356   | 313   | 362   |
+| channels        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 91.91 | 93.78 | 107   | 83.83 | 109   |
+| ads             | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 1222  | 1142  | 1208  | 1085  | 1229  |
+| products        | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 203   | 187   | 220   | 173   | 224   |
+| totals-brand    | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 327   | 335   | 360   | 309   | 370   |
+| totals-product  | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 373   | 360   | 384   | 325   | 438   |
+| totals-campaign | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 597   | 620   | 653   | 587   | 660   |
+| totals-status   | 7일  | ⓑ 원본 바로 합 · 인덱스 있음 | 245   | 245   | 274   | 234   | 296   |
+| summary         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1963  | 1908  | 2019  | 1852  | 2031  |
+| targets         | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 763   | 758   | 782   | 722   | 806   |
+| trend           | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 668   | 649   | 672   | 627   | 672   |
+| channels        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 200   | 189   | 228   | 182   | 240   |
+| ads             | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2053  | 2015  | 2083  | 1946  | 2088  |
+| products        | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 478   | 480   | 598   | 430   | 614   |
+| totals-brand    | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 811   | 741   | 795   | 702   | 810   |
+| totals-product  | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 565   | 556   | 596   | 530   | 601   |
+| totals-campaign | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1321  | 1228  | 1279  | 1182  | 1297  |
+| totals-status   | 30일 | ⓑ 원본 바로 합 · 인덱스 있음 | 418   | 424   | 451   | 401   | 451   |
+| summary         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2239  | 2209  | 2319  | 2166  | 2332  |
+| targets         | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 852   | 755   | 783   | 723   | 807   |
+| trend           | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 517   | 521   | 623   | 496   | 635   |
+| channels        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 303   | 301   | 332   | 269   | 351   |
+| ads             | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 3164  | 3193  | 3277  | 3125  | 3285  |
+| products        | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1345  | 1292  | 1423  | 1239  | 1485  |
+| totals-brand    | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1603  | 1588  | 1659  | 1509  | 1725  |
+| totals-product  | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 1027  | 1062  | 1127  | 1024  | 1143  |
+| totals-campaign | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 2733  | 2739  | 2805  | 2655  | 2819  |
+| totals-status   | 90일 | ⓑ 원본 바로 합 · 인덱스 있음 | 645   | 647   | 681   | 625   | 686   |
+| summary         | 7일  | ⓒ 지금 코드(집계 표)         | 84.81 | 10.27 | 11.15 | 9.94  | 12.97 |
+| targets         | 7일  | ⓒ 지금 코드(집계 표)         | 26.58 | 10.19 | 10.69 | 9.72  | 12.92 |
+| trend           | 7일  | ⓒ 지금 코드(집계 표)         | 14.02 | 5.21  | 8.81  | 4.88  | 9.52  |
+| channels        | 7일  | ⓒ 지금 코드(집계 표)         | 6.90  | 3.42  | 4.03  | 3.23  | 4.34  |
+| ads             | 7일  | ⓒ 지금 코드(집계 표)         | 5.63  | 3.62  | 4.25  | 3.43  | 4.80  |
+| products        | 7일  | ⓒ 지금 코드(집계 표)         | 34.09 | 21.88 | 29.25 | 21.19 | 33.88 |
+| totals-brand    | 7일  | ⓒ 지금 코드(집계 표)         | 5.33  | 3.98  | 4.86  | 3.77  | 4.99  |
+| totals-product  | 7일  | ⓒ 지금 코드(집계 표)         | 5.35  | 3.87  | 4.82  | 3.72  | 4.97  |
+| totals-campaign | 7일  | ⓒ 지금 코드(집계 표)         | 6.08  | 4.83  | 6.56  | 4.58  | 6.69  |
+| totals-status   | 7일  | ⓒ 지금 코드(집계 표)         | 5.17  | 3.62  | 4.05  | 3.31  | 4.16  |
+| summary         | 30일 | ⓒ 지금 코드(집계 표)         | 35.72 | 19.34 | 22.62 | 18.88 | 27.48 |
+| targets         | 30일 | ⓒ 지금 코드(집계 표)         | 10.28 | 9.98  | 11.18 | 9.64  | 11.92 |
+| trend           | 30일 | ⓒ 지금 코드(집계 표)         | 7.59  | 6.74  | 8.48  | 6.36  | 9.42  |
+| channels        | 30일 | ⓒ 지금 코드(집계 표)         | 4.93  | 4.12  | 5.23  | 3.92  | 5.56  |
+| ads             | 30일 | ⓒ 지금 코드(집계 표)         | 4.45  | 4.38  | 4.89  | 4.00  | 5.30  |
+| products        | 30일 | ⓒ 지금 코드(집계 표)         | 31.76 | 30.95 | 36.38 | 30.49 | 41.99 |
+| totals-brand    | 30일 | ⓒ 지금 코드(집계 표)         | 6.36  | 5.99  | 6.63  | 5.74  | 6.87  |
+| totals-product  | 30일 | ⓒ 지금 코드(집계 표)         | 8.72  | 6.46  | 7.16  | 6.28  | 7.19  |
+| totals-campaign | 30일 | ⓒ 지금 코드(집계 표)         | 10.91 | 10.99 | 19.60 | 10.19 | 34.99 |
+| totals-status   | 30일 | ⓒ 지금 코드(집계 표)         | 6.16  | 5.89  | 6.98  | 5.50  | 7.08  |
+| summary         | 90일 | ⓒ 지금 코드(집계 표)         | 30.94 | 23.94 | 24.74 | 23.49 | 27.27 |
+| targets         | 90일 | ⓒ 지금 코드(집계 표)         | 11.06 | 9.92  | 10.81 | 9.59  | 11.31 |
+| trend           | 90일 | ⓒ 지금 코드(집계 표)         | 7.87  | 7.52  | 10.22 | 7.16  | 11.41 |
+| channels        | 90일 | ⓒ 지금 코드(집계 표)         | 5.43  | 4.91  | 5.60  | 4.64  | 5.79  |
+| ads             | 90일 | ⓒ 지금 코드(집계 표)         | 5.83  | 5.36  | 5.76  | 5.10  | 6.02  |
+| products        | 90일 | ⓒ 지금 코드(집계 표)         | 55.08 | 56.62 | 68.10 | 54.82 | 77.22 |
+| totals-brand    | 90일 | ⓒ 지금 코드(집계 표)         | 11.53 | 11.29 | 11.98 | 10.88 | 12.05 |
+| totals-product  | 90일 | ⓒ 지금 코드(집계 표)         | 15.29 | 14.40 | 18.33 | 14.01 | 18.70 |
+| totals-campaign | 90일 | ⓒ 지금 코드(집계 표)         | 22.08 | 22.37 | 27.60 | 21.48 | 29.23 |
+| totals-status   | 90일 | ⓒ 지금 코드(집계 표)         | 13.98 | 10.71 | 11.21 | 10.55 | 11.31 |
 
 ### 실행 계획
 
@@ -1103,40 +1103,40 @@ WITH s AS (
 
 ### 잰 환경
 
-- 잰 때: 2026-12-25 23:38 (한국 시각)
-- SQL 지문: `0d9754e346d3` — `lib/sales/read.ts` · `lib/sales/query.ts` · `lib/data/runs.ts` · `lib/data/metrics.ts` · `test/sql-catalog.mjs` · `scripts/sql/squash.mjs`가 바뀌면 지문이 달라져 단위 시험이 빨강입니다(다시 `pnpm sql:plans`)
+- 잰 때: 2026-12-26 04:19 (한국 시각)
+- SQL 지문: `293f5ac3c1a6` — `lib/sales/read.ts` · `lib/sales/query.ts` · `lib/data/runs.ts` · `lib/data/metrics.ts` · `test/sql-catalog.mjs` · `scripts/sql/squash.mjs`가 바뀌면 지문이 달라져 단위 시험이 빨강입니다(다시 `pnpm sql:plans`)
 - DB: PostgreSQL 17.7 (Debian 17.7-3.pgdg13+1) · 로컬 Docker 컨테이너
 - 기계: x64 · 논리 코어 8 · 메모리 8GiB · Linux(WSL2)
-- 데이터: 모의 계정 전부(판매 · 광고 · 정산서 · 은행)을 5주 받음(원본 28,855줄) · 관리자 액션으로 비용 7줄 · 목표 2줄 · 파일 곳 손 입력 2줄(pnpm demo:sales와 같은 준비) · 기간 2026-12-18 – 2026-12-24
-- 표마다 줄 수: `source_account` 22 · `collect_job` 22 · `job_event` 506 · `trigger_log` 2 · `raw_record` 28,857 · `current_version` 28,857 · `daily_total` 435 · `daily_group_total` 2,947 · `cost_rate` 7 · `sales_target` 2
-- 표 읽기(계획의 노드 수): 순차 읽기(Seq Scan) 58 · 인덱스로 찾기(Index · Index Only · Bitmap) 96
-  - 순차 읽기: `daily_total` 14 · `collect_job` 12 · `source_account` 12 · `source` 6 · `trigger_log` 5 · `daily_group_total` 4 · `brand` 2 · `job_event` 2 · `cost_rate` 1
-  - 인덱스로 찾기: `cost_rate` 36 · `source_account` 19 · `source` 17 · `daily_group_total` 10 · `daily_total` 4 · `operator` 4 · `brand` 2 · `operator_action` 2 · `sales_target` 1 · `trigger_log` 1
+- 데이터: 모의 계정 전부(판매 · 광고 · 정산서 · 은행)을 5주 받음(원본 28,282줄) · 관리자 액션으로 비용 7줄 · 목표 2줄 · 파일 곳 손 입력 2줄(pnpm demo:sales와 같은 준비) · 기간 2026-12-19 – 2026-12-25
+- 표마다 줄 수: `source_account` 22 · `collect_job` 22 · `job_event` 497 · `trigger_log` 2 · `raw_record` 28,284 · `current_version` 28,284 · `daily_total` 432 · `daily_group_total` 2,917 · `cost_rate` 7 · `sales_target` 2
+- 표 읽기(계획의 노드 수): 순차 읽기(Seq Scan) 52 · 인덱스로 찾기(Index · Index Only · Bitmap) 102
+  - 순차 읽기: `daily_total` 14 · `collect_job` 12 · `source_account` 10 · `trigger_log` 5 · `daily_group_total` 4 · `brand` 2 · `job_event` 2 · `source` 2 · `cost_rate` 1
+  - 인덱스로 찾기: `cost_rate` 36 · `source` 21 · `source_account` 21 · `daily_group_total` 10 · `daily_total` 4 · `operator` 4 · `brand` 2 · `operator_action` 2 · `sales_target` 1 · `trigger_log` 1
 
 ### 목록
 
 | 화면  | 무엇                                                                                                                                                                                  | 경우              | 쿼리 | 실행 시간 합(ms) |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---- | ---------------- |
-| SC-2  | 데이터 유무(빈 화면 판정)                                                                                                                                                             | `has-data`        | 1    | 0.11             |
-| SC-2  | 거르기 목록(브랜드 · 기간 안 상품 · 캠페인)                                                                                                                                           | `filters`         | 2    | 2.88             |
-| SC-2  | 지표 칸 · 비교 기간(바로 앞 같은 길이) · 비용 · 손익                                                                                                                                  | `summary`         | 2    | 2.74             |
-| SC-2  | 목표 진도(달 1일 – 기간 끝)                                                                                                                                                           | `targets`         | 3    | 9.38             |
-| SC-2  | 추이 그래프(일별 · 비교 기간 겹쳐 그리기)                                                                                                                                             | `trend`           | 2    | 1.69             |
-| SC-2  | 채널별 표(곳마다 매출 · 주문 · 반영 기준 날짜)                                                                                                                                        | `channels`        | 2    | 0.75             |
-| SC-2  | 매체별 표(광고비 · 노출 · 클릭 · 매체 보고 전환 매출)                                                                                                                                 | `ads`             | 2    | 0.93             |
-| SC-2  | 상품별 표                                                                                                                                                                             | `products`        | 1    | 1.72             |
-| SC-2  | 수집 상태 칸(마지막 성공 · 도는 중 · 재시도 · 끝내 실패)                                                                                                                              | `collect-state`   | 1    | 0.35             |
-| SC-2  | 기간 합 — 브랜드 하나                                                                                                                                                                 | `totals-brand`    | 1    | 1.56             |
-| SC-2  | 기간 합 — 상품 거르기(묶음 집계 표)                                                                                                                                                   | `totals-product`  | 1    | 1.59             |
-| SC-2  | 기간 합 — 캠페인 거르기(묶음 집계 표)                                                                                                                                                 | `totals-campaign` | 1    | 2.52             |
-| SC-2  | 기간 합 — 주문 상태 「정상」                                                                                                                                                          | `totals-status`   | 1    | 1.70             |
-| SC-3  | 실행 목록(실행마다 가져온 건수 · 새로 들어감 · 중복 · 옛 판 · 재시도 · 상태) — 전체 수 + 한 쪽                                                                                        | `runs`            | 2    | 6.20             |
-| SC-3  | 오늘 실행 막대(두 시간 칸마다 작업 수 · 가장 나쁜 결과)                                                                                                                               | `today-hours`     | 1    | 1.28             |
-| SC-12 | 운영 지표(끝난 작업의 실패율 · 걸린 시간 중앙값 · 95번째 · 처리 건수 — 합계 · 날별 · 곳별 + 곳의 마지막 상태) — 「최근 30일」로 잼(화면 기본은 「최근 7일」 · 같은 SQL에 기간만 다름) | `metrics`         | 4    | 2.52             |
+| SC-2  | 데이터 유무(빈 화면 판정)                                                                                                                                                             | `has-data`        | 1    | 0.06             |
+| SC-2  | 거르기 목록(브랜드 · 기간 안 상품 · 캠페인)                                                                                                                                           | `filters`         | 2    | 2.03             |
+| SC-2  | 지표 칸 · 비교 기간(바로 앞 같은 길이) · 비용 · 손익                                                                                                                                  | `summary`         | 2    | 1.25             |
+| SC-2  | 목표 진도(달 1일 – 기간 끝)                                                                                                                                                           | `targets`         | 3    | 4.61             |
+| SC-2  | 추이 그래프(일별 · 비교 기간 겹쳐 그리기)                                                                                                                                             | `trend`           | 2    | 2.45             |
+| SC-2  | 채널별 표(곳마다 매출 · 주문 · 반영 기준 날짜)                                                                                                                                        | `channels`        | 2    | 0.62             |
+| SC-2  | 매체별 표(광고비 · 노출 · 클릭 · 매체 보고 전환 매출)                                                                                                                                 | `ads`             | 2    | 0.53             |
+| SC-2  | 상품별 표                                                                                                                                                                             | `products`        | 1    | 3.80             |
+| SC-2  | 수집 상태 칸(마지막 성공 · 도는 중 · 재시도 · 끝내 실패)                                                                                                                              | `collect-state`   | 1    | 0.41             |
+| SC-2  | 기간 합 — 브랜드 하나                                                                                                                                                                 | `totals-brand`    | 1    | 1.82             |
+| SC-2  | 기간 합 — 상품 거르기(묶음 집계 표)                                                                                                                                                   | `totals-product`  | 1    | 1.53             |
+| SC-2  | 기간 합 — 캠페인 거르기(묶음 집계 표)                                                                                                                                                 | `totals-campaign` | 1    | 1.62             |
+| SC-2  | 기간 합 — 주문 상태 「정상」                                                                                                                                                          | `totals-status`   | 1    | 0.89             |
+| SC-3  | 실행 목록(실행마다 가져온 건수 · 새로 들어감 · 중복 · 옛 판 · 재시도 · 상태) — 전체 수 + 한 쪽                                                                                        | `runs`            | 2    | 5.66             |
+| SC-3  | 오늘 실행 막대(두 시간 칸마다 작업 수 · 가장 나쁜 결과)                                                                                                                               | `today-hours`     | 1    | 0.37             |
+| SC-12 | 운영 지표(끝난 작업의 실패율 · 걸린 시간 중앙값 · 95번째 · 처리 건수 — 합계 · 날별 · 곳별 + 곳의 마지막 상태) — 「최근 30일」로 잼(화면 기본은 「최근 7일」 · 같은 SQL에 기간만 다름) | `metrics`         | 4    | 1.58             |
 
 ### SC-2 · 데이터 유무(빈 화면 판정) (`has-data`)
 
-쿼리 1/1 · 실행 0.11ms
+쿼리 1/1 · 실행 0.06ms
 
 ```sql
 SELECT EXISTS (SELECT 1 FROM daily_total) AS any
@@ -1145,15 +1145,15 @@ SELECT EXISTS (SELECT 1 FROM daily_total) AS any
 <details><summary>실행 계획</summary>
 
 ```text
-Result  (cost=0.03..0.04 rows=1 width=1) (actual time=0.022..0.022 rows=1 loops=1)
+Result  (cost=0.03..0.04 rows=1 width=1) (actual time=0.025..0.026 rows=1 loops=1)
   Buffers: shared hit=2
   InitPlan 1
-    ->  Seq Scan on daily_total  (cost=0.00..9.30 rows=330 width=0) (actual time=0.019..0.020 rows=1 loops=1)
+    ->  Seq Scan on daily_total  (cost=0.00..8.79 rows=279 width=0) (actual time=0.023..0.023 rows=1 loops=1)
           Buffers: shared hit=2
 Planning:
   Buffers: shared hit=27
-Planning Time: 0.261 ms
-Execution Time: 0.112 ms
+Planning Time: 0.278 ms
+Execution Time: 0.056 ms
 ```
 
 </details>
@@ -1169,21 +1169,21 @@ SELECT id, name FROM brand ORDER BY id
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=46.87..48.49 rows=650 width=64) (actual time=0.037..0.038 rows=2 loops=1)
+Sort  (cost=46.87..48.49 rows=650 width=64) (actual time=0.036..0.037 rows=2 loops=1)
   Sort Key: id
   Sort Method: quicksort  Memory: 25kB
   Buffers: shared hit=1
-  ->  Seq Scan on brand  (cost=0.00..16.50 rows=650 width=64) (actual time=0.012..0.013 rows=2 loops=1)
+  ->  Seq Scan on brand  (cost=0.00..16.50 rows=650 width=64) (actual time=0.012..0.012 rows=2 loops=1)
         Buffers: shared hit=1
 Planning:
   Buffers: shared hit=22
-Planning Time: 0.160 ms
-Execution Time: 0.052 ms
+Planning Time: 0.153 ms
+Execution Time: 0.050 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 2.83ms
+쿼리 2/2 · 실행 1.98ms
 
 ```sql
 SELECT g.group_kind::text AS kind, g.group_key AS key, max(g.group_name) AS name
@@ -1193,45 +1193,44 @@ WHERE g.group_kind IN ('product', 'campaign')
 GROUP BY 1, 2 ORDER BY 1, 2
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=162.33..162.41 rows=34 width=70) (actual time=2.711..2.719 rows=44 loops=1)
-  Sort Key: ((g.group_kind)::text), g.group_key
-  Sort Method: quicksort  Memory: 27kB
+GroupAggregate  (cost=182.09..182.97 rows=30 width=69) (actual time=1.904..1.932 rows=44 loops=1)
+  Group Key: ((g.group_kind)::text), g.group_key
   Buffers: shared hit=101
-  ->  HashAggregate  (cost=160.95..161.46 rows=34 width=70) (actual time=2.632..2.645 rows=44 loops=1)
-        Group Key: (g.group_kind)::text, g.group_key
-        Batches: 1  Memory Usage: 24kB
+  ->  Sort  (cost=182.09..182.19 rows=43 width=51) (actual time=1.897..1.902 rows=75 loops=1)
+        Sort Key: ((g.group_kind)::text), g.group_key
+        Sort Method: quicksort  Memory: 28kB
         Buffers: shared hit=101
-        ->  Nested Loop  (cost=0.16..160.23 rows=96 width=53) (actual time=0.173..2.580 rows=74 loops=1)
+        ->  Nested Loop  (cost=0.16..180.92 rows=43 width=51) (actual time=0.159..1.811 rows=75 loops=1)
               Buffers: shared hit=101
-              ->  Seq Scan on daily_group_total g  (cost=0.00..155.38 rows=96 width=41) (actual time=0.099..2.334 rows=74 loops=1)
-                    Filter: ((group_kind = ANY ('{product,campaign}'::group_kind[])) AND (business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                    Rows Removed by Filter: 2873
+              ->  Seq Scan on daily_group_total g  (cost=0.00..174.60 rows=43 width=39) (actual time=0.105..1.673 rows=75 loops=1)
+                    Filter: ((group_kind = ANY ('{product,campaign}'::group_kind[])) AND (business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                    Rows Removed by Filter: 2842
                     Buffers: shared hit=80
-              ->  Memoize  (cost=0.16..0.68 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=74)
+              ->  Memoize  (cost=0.16..1.29 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=75)
                     Cache Key: g.account_id
                     Cache Mode: logical
-                    Hits: 66  Misses: 8  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    Hits: 67  Misses: 8  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                     Buffers: shared hit=16
-                    ->  Index Only Scan using source_account_pkey on source_account a  (cost=0.15..0.67 rows=1 width=16) (actual time=0.017..0.017 rows=1 loops=8)
+                    ->  Index Only Scan using source_account_pkey on source_account a  (cost=0.15..1.28 rows=1 width=16) (actual time=0.006..0.006 rows=1 loops=8)
                           Index Cond: (id = g.account_id)
                           Heap Fetches: 8
                           Buffers: shared hit=16
 Planning:
   Buffers: shared hit=106
-Planning Time: 0.667 ms
-Execution Time: 2.827 ms
+Planning Time: 0.477 ms
+Execution Time: 1.977 ms
 ```
 
 </details>
 
 ### SC-2 · 지표 칸 · 비교 기간(바로 앞 같은 길이) · 비용 · 손익 (`summary`)
 
-쿼리 1/2 · 한 화면에서 2번(기간 · 비교 기간 등 값만 다름) · 실행 2.69ms
+쿼리 1/2 · 한 화면에서 2번(기간 · 비교 기간 등 값만 다름) · 실행 1.21ms
 
 ```sql
 WITH s AS (
@@ -1280,116 +1279,116 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'` · `$3` = `'2026-12-24'` · `$4` = `'2026-12-24'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'` · `$3` = `'2026-12-25'` · `$4` = `'2026-12-25'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=183.49..183.56 rows=1 width=99) (actual time=1.778..1.797 rows=1 loops=1)
-  Buffers: shared hit=227
-  ->  Aggregate  (cost=93.12..93.16 rows=1 width=63) (actual time=1.206..1.222 rows=1 loops=1)
-        Buffers: shared hit=161
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=100) (actual time=0.246..0.602 rows=8 loops=1)
+Nested Loop  (cost=172.18..172.25 rows=1 width=99) (actual time=0.832..0.836 rows=1 loops=1)
+  Buffers: shared hit=226
+  ->  Aggregate  (cost=87.50..87.54 rows=1 width=63) (actual time=0.546..0.549 rows=1 loops=1)
+        Buffers: shared hit=160
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=100) (actual time=0.063..0.277 rows=8 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=100) (actual time=0.140..0.468 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=100) (actual time=0.041..0.233 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=36) (actual time=0.071..0.322 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=36) (actual time=0.024..0.186 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=80) (actual time=0.010..0.010 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=80) (actual time=0.003..0.003 rows=1 loops=12)
                           Cache Key: t.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..3.50 rows=1 width=80) (actual time=0.007..0.007 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..4.83 rows=1 width=80) (actual time=0.002..0.002 rows=1 loops=12)
                                 Index Cond: (id = t.account_id)
                                 Buffers: shared hit=24
-              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.010..0.010 rows=1 loops=12)
+              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=12)
                     Index Cond: (code = a.source_code)
                     Filter: (kind = 'sales'::source_kind)
                     Rows Removed by Filter: 0
                     Buffers: shared hit=24
         SubPlan 1
-          ->  Aggregate  (cost=15.81..15.82 rows=1 width=32) (actual time=0.022..0.022 rows=1 loops=8)
-                Buffers: shared hit=19
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..15.79 rows=5 width=8) (actual time=0.014..0.017 rows=1 loops=8)
+          ->  Aggregate  (cost=6.43..6.44 rows=1 width=32) (actual time=0.011..0.011 rows=1 loops=8)
+                Buffers: shared hit=18
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..6.43 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=8)
                       Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day) AND (status = 'cancelled'::order_status))
-                      Buffers: shared hit=19
+                      Buffers: shared hit=18
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.010..0.010 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.007..0.008 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 3
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.010..0.010 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.008..0.008 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 4
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 5
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 6
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.006..0.006 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 7
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.004 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
-  ->  Aggregate  (cost=90.37..90.39 rows=1 width=36) (actual time=0.566..0.568 rows=1 loops=1)
+  ->  Aggregate  (cost=84.68..84.70 rows=1 width=36) (actual time=0.284..0.285 rows=1 loops=1)
         Buffers: shared hit=66
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=44) (actual time=0.145..0.420 rows=4 loops=1)
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=44) (actual time=0.098..0.231 rows=4 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=76) (actual time=0.124..0.365 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=76) (actual time=0.078..0.205 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t_1  (cost=0.00..14.25 rows=12 width=44) (actual time=0.034..0.217 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t_1  (cost=0.00..12.98 rows=6 width=44) (actual time=0.055..0.160 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=48) (actual time=0.011..0.011 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=48) (actual time=0.003..0.003 rows=1 loops=12)
                           Cache Key: t_1.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..3.50 rows=1 width=48) (actual time=0.009..0.009 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..4.83 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
                                 Index Cond: (id = t_1.account_id)
                                 Buffers: shared hit=24
-              ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.004..0.004 rows=0 loops=12)
+              ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=0 loops=12)
                     Index Cond: (code = a_1.source_code)
                     Filter: (kind = 'ad'::source_kind)
                     Rows Removed by Filter: 1
                     Buffers: shared hit=24
         SubPlan 8
-          ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.031..0.031 rows=1 loops=4)
+          ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.012..0.012 rows=1 loops=4)
                 Buffers: shared hit=12
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..62.08 rows=37 width=8) (actual time=0.024..0.026 rows=5 loops=4)
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..52.65 rows=31 width=8) (actual time=0.009..0.010 rows=5 loops=4)
                       Index Cond: ((account_id = t_1.account_id) AND (business_day = t_1.business_day))
                       Buffers: shared hit=12
 Planning:
   Buffers: shared hit=157
-Planning Time: 4.484 ms
-Execution Time: 2.692 ms
+Planning Time: 1.956 ms
+Execution Time: 1.211 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 0.05ms
+쿼리 2/2 · 실행 0.04ms
 
 ```sql
 SELECT count(*)::int AS n FROM cost_rate
@@ -1398,19 +1397,19 @@ SELECT count(*)::int AS n FROM cost_rate
 <details><summary>실행 계획</summary>
 
 ```text
-Aggregate  (cost=17.25..17.26 rows=1 width=4) (actual time=0.019..0.020 rows=1 loops=1)
+Aggregate  (cost=17.25..17.26 rows=1 width=4) (actual time=0.017..0.018 rows=1 loops=1)
   Buffers: shared hit=1
-  ->  Seq Scan on cost_rate  (cost=0.00..15.80 rows=580 width=0) (actual time=0.013..0.014 rows=7 loops=1)
+  ->  Seq Scan on cost_rate  (cost=0.00..15.80 rows=580 width=0) (actual time=0.011..0.012 rows=7 loops=1)
         Buffers: shared hit=1
-Planning Time: 0.085 ms
-Execution Time: 0.048 ms
+Planning Time: 0.077 ms
+Execution Time: 0.043 ms
 ```
 
 </details>
 
 ### SC-2 · 목표 진도(달 1일 – 기간 끝) (`targets`)
 
-쿼리 1/3 · 실행 0.06ms
+쿼리 1/3 · 실행 0.04ms
 
 ```sql
 SELECT id FROM brand ORDER BY id
@@ -1419,19 +1418,19 @@ SELECT id FROM brand ORDER BY id
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=46.87..48.49 rows=650 width=32) (actual time=0.035..0.036 rows=2 loops=1)
+Sort  (cost=46.87..48.49 rows=650 width=32) (actual time=0.024..0.025 rows=2 loops=1)
   Sort Key: id
   Sort Method: quicksort  Memory: 25kB
   Buffers: shared hit=1
-  ->  Seq Scan on brand  (cost=0.00..16.50 rows=650 width=32) (actual time=0.017..0.018 rows=2 loops=1)
+  ->  Seq Scan on brand  (cost=0.00..16.50 rows=650 width=32) (actual time=0.012..0.013 rows=2 loops=1)
         Buffers: shared hit=1
-Planning Time: 0.087 ms
-Execution Time: 0.062 ms
+Planning Time: 0.064 ms
+Execution Time: 0.041 ms
 ```
 
 </details>
 
-쿼리 2/3 · 실행 0.10ms
+쿼리 2/3 · 실행 0.05ms
 
 ```sql
 SELECT brand_id AS brand, metric::text AS metric, value::text AS value
@@ -1443,18 +1442,18 @@ FROM sales_target WHERE month = $1::date AND brand_id = ANY($2)
 <details><summary>실행 계획</summary>
 
 ```text
-Index Scan using sales_target_pkey on sales_target  (cost=0.15..8.18 rows=1 width=96) (actual time=0.070..0.072 rows=2 loops=1)
+Index Scan using sales_target_pkey on sales_target  (cost=0.15..8.18 rows=1 width=96) (actual time=0.038..0.039 rows=2 loops=1)
   Index Cond: ((brand_id = ANY ('{b1,b2}'::text[])) AND (month = ('2026-12-01'::cstring)::date))
   Buffers: shared hit=4
 Planning:
   Buffers: shared hit=37
-Planning Time: 0.428 ms
-Execution Time: 0.099 ms
+Planning Time: 0.253 ms
+Execution Time: 0.054 ms
 ```
 
 </details>
 
-쿼리 3/3 · 실행 9.22ms
+쿼리 3/3 · 실행 4.52ms
 
 ```sql
 WITH s AS (
@@ -1503,122 +1502,108 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'2026-12-01'` · `$2` = `'2026-12-24'` · `$3` = `'2026-12-01'` · `$4` = `'2026-12-24'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
+값: `$1` = `'2026-12-01'` · `$2` = `'2026-12-25'` · `$3` = `'2026-12-01'` · `$4` = `'2026-12-25'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=210.78..210.85 rows=1 width=99) (actual time=8.918..8.945 rows=1 loops=1)
-  Buffers: shared hit=2956
-  ->  Aggregate  (cost=106.76..106.80 rows=1 width=63) (actual time=6.552..6.576 rows=1 loops=1)
-        Buffers: shared hit=2577
-        ->  Hash Join  (cost=19.96..41.80 rows=1 width=100) (actual time=0.111..1.125 rows=194 loops=1)
-              Hash Cond: (a.source_code = s.code)
-              Buffers: shared hit=33
-              ->  Nested Loop  (cost=0.16..21.37 rows=242 width=100) (actual time=0.058..0.954 rows=290 loops=1)
-                    Buffers: shared hit=32
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=242 width=36) (actual time=0.033..0.565 rows=290 loops=1)
-                          Filter: ((business_day >= ('2026-12-01'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 145
-                          Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..0.37 rows=1 width=80) (actual time=0.001..0.001 rows=1 loops=290)
-                          Cache Key: t.account_id
-                          Cache Mode: logical
-                          Hits: 277  Misses: 13  Evictions: 0  Overflows: 0  Memory Usage: 2kB
-                          Buffers: shared hit=26
-                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..0.36 rows=1 width=80) (actual time=0.007..0.007 rows=1 loops=13)
-                                Index Cond: (id = t.account_id)
-                                Buffers: shared hit=26
-              ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.015..0.016 rows=5 loops=1)
-                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                    Buffers: shared hit=1
-                    ->  Seq Scan on source s  (cost=0.00..19.75 rows=4 width=32) (actual time=0.008..0.010 rows=5 loops=1)
-                          Filter: (kind = 'sales'::source_kind)
-                          Rows Removed by Filter: 8
+Nested Loop  (cost=186.77..186.84 rows=1 width=99) (actual time=4.339..4.349 rows=1 loops=1)
+  Buffers: shared hit=3001
+  ->  Aggregate  (cost=94.79..94.83 rows=1 width=63) (actual time=3.601..3.609 rows=1 loops=1)
+        Buffers: shared hit=2662
+        ->  Nested Loop  (cost=20.08..39.21 rows=1 width=100) (actual time=0.058..0.219 rows=202 loops=1)
+              Buffers: shared hit=31
+              ->  Hash Join  (cost=19.80..34.34 rows=2 width=80) (actual time=0.036..0.050 rows=9 loops=1)
+                    Hash Cond: (a.source_code = s.code)
+                    Buffers: shared hit=2
+                    ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=80) (actual time=0.015..0.020 rows=22 loops=1)
                           Buffers: shared hit=1
+                    ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.010..0.011 rows=5 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on source s  (cost=0.00..19.75 rows=4 width=32) (actual time=0.004..0.006 rows=5 loops=1)
+                                Filter: (kind = 'sales'::source_kind)
+                                Rows Removed by Filter: 8
+                                Buffers: shared hit=1
+              ->  Index Scan using daily_total_pkey on daily_total t  (cost=0.28..1.81 rows=62 width=36) (actual time=0.008..0.015 rows=22 loops=9)
+                    Index Cond: ((account_id = a.id) AND (business_day >= ('2026-12-01'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                    Buffers: shared hit=29
         SubPlan 1
-          ->  Aggregate  (cost=15.81..15.82 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=194)
-                Buffers: shared hit=492
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..15.79 rows=5 width=8) (actual time=0.005..0.005 rows=1 loops=194)
+          ->  Aggregate  (cost=6.43..6.44 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=202)
+                Buffers: shared hit=495
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..6.43 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=202)
                       Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day) AND (status = 'cancelled'::order_status))
-                      Buffers: shared hit=492
+                      Buffers: shared hit=495
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=194)
-                Buffers: shared hit=292
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
+                Buffers: shared hit=304
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=292
+                      Buffers: shared hit=304
         SubPlan 3
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=194)
-                Buffers: shared hit=346
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=202)
+                Buffers: shared hit=360
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=346
+                      Buffers: shared hit=360
         SubPlan 4
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
-                Buffers: shared hit=388
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
+                Buffers: shared hit=404
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=388
+                      Buffers: shared hit=404
         SubPlan 5
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
-                Buffers: shared hit=292
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=202)
+                Buffers: shared hit=304
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=292
+                      Buffers: shared hit=304
         SubPlan 6
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=194)
-                Buffers: shared hit=346
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=202)
+                Buffers: shared hit=360
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=346
+                      Buffers: shared hit=360
         SubPlan 7
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
-                Buffers: shared hit=388
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=194)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
+                Buffers: shared hit=404
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.001..0.001 rows=1 loops=202)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
-                      Buffers: shared hit=388
-  ->  Aggregate  (cost=104.01..104.04 rows=1 width=36) (actual time=2.358..2.361 rows=1 loops=1)
-        Buffers: shared hit=379
-        ->  Hash Join  (cost=19.96..41.80 rows=1 width=44) (actual time=0.148..0.917 rows=96 loops=1)
-              Hash Cond: (a_1.source_code = s_1.code)
-              Buffers: shared hit=33
-              ->  Nested Loop  (cost=0.16..21.37 rows=242 width=76) (actual time=0.070..0.753 rows=290 loops=1)
-                    Buffers: shared hit=32
-                    ->  Seq Scan on daily_total t_1  (cost=0.00..14.25 rows=242 width=44) (actual time=0.024..0.405 rows=290 loops=1)
-                          Filter: ((business_day >= ('2026-12-01'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 145
-                          Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..0.37 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=290)
-                          Cache Key: t_1.account_id
-                          Cache Mode: logical
-                          Hits: 277  Misses: 13  Evictions: 0  Overflows: 0  Memory Usage: 2kB
-                          Buffers: shared hit=26
-                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..0.36 rows=1 width=48) (actual time=0.007..0.007 rows=1 loops=13)
-                                Index Cond: (id = t_1.account_id)
-                                Buffers: shared hit=26
-              ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.021..0.021 rows=3 loops=1)
-                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                    Buffers: shared hit=1
-                    ->  Seq Scan on source s_1  (cost=0.00..19.75 rows=4 width=32) (actual time=0.011..0.013 rows=3 loops=1)
-                          Filter: (kind = 'ad'::source_kind)
-                          Rows Removed by Filter: 10
+                      Buffers: shared hit=404
+  ->  Aggregate  (cost=91.97..91.99 rows=1 width=36) (actual time=0.735..0.736 rows=1 loops=1)
+        Buffers: shared hit=339
+        ->  Nested Loop  (cost=20.08..39.21 rows=1 width=44) (actual time=0.076..0.138 rows=100 loops=1)
+              Buffers: shared hit=14
+              ->  Hash Join  (cost=19.80..34.34 rows=2 width=16) (actual time=0.045..0.055 rows=4 loops=1)
+                    Hash Cond: (a_1.source_code = s_1.code)
+                    Buffers: shared hit=2
+                    ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=48) (actual time=0.012..0.017 rows=22 loops=1)
                           Buffers: shared hit=1
+                    ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.010..0.010 rows=3 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on source s_1  (cost=0.00..19.75 rows=4 width=32) (actual time=0.004..0.005 rows=3 loops=1)
+                                Filter: (kind = 'ad'::source_kind)
+                                Rows Removed by Filter: 10
+                                Buffers: shared hit=1
+              ->  Index Scan using daily_total_pkey on daily_total t_1  (cost=0.28..1.81 rows=62 width=44) (actual time=0.009..0.016 rows=25 loops=4)
+                    Index Cond: ((account_id = a_1.id) AND (business_day >= ('2026-12-01'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                    Buffers: shared hit=12
         SubPlan 8
-          ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.014..0.014 rows=1 loops=96)
-                Buffers: shared hit=346
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..62.08 rows=37 width=8) (actual time=0.004..0.007 rows=5 loops=96)
+          ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=100)
+                Buffers: shared hit=325
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..52.65 rows=31 width=8) (actual time=0.003..0.004 rows=5 loops=100)
                       Index Cond: ((account_id = t_1.account_id) AND (business_day = t_1.business_day))
-                      Buffers: shared hit=346
-Planning Time: 1.513 ms
-Execution Time: 9.217 ms
+                      Buffers: shared hit=325
+Planning Time: 1.052 ms
+Execution Time: 4.518 ms
 ```
 
 </details>
 
 ### SC-2 · 추이 그래프(일별 · 비교 기간 겹쳐 그리기) (`trend`)
 
-쿼리 1/2 · 실행 0.80ms
+쿼리 1/2 · 실행 1.26ms
 
 ```sql
 WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
@@ -1648,95 +1633,103 @@ WHERE s.kind = 'ad' AND t.business_day BETWEEN $5::date AND $6::date AND TRUE) y
   GROUP BY 1 ORDER BY 1
 ```
 
-값: `$1` = `'2026-12-18'` · `$2` = `'2026-12-24'` · `$3` = `'2026-12-18'` · `$4` = `'2026-12-24'` · `$5` = `'2026-12-18'` · `$6` = `'2026-12-24'` · `$7` = `'2026-12-25'`
+값: `$1` = `'2026-12-19'` · `$2` = `'2026-12-25'` · `$3` = `'2026-12-19'` · `$4` = `'2026-12-25'` · `$5` = `'2026-12-19'` · `$6` = `'2026-12-25'` · `$7` = `'2026-12-26'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=158.47..158.97 rows=200 width=121) (actual time=0.570..0.579 rows=7 loops=1)
-  Sort Key: (((((generate_series((('2026-12-18'::cstring)::date)::timestamp with time zone, (('2026-12-24'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date))::text)
+Sort  (cost=147.03..147.53 rows=200 width=121) (actual time=1.079..1.087 rows=7 loops=1)
+  Sort Key: (((((generate_series((('2026-12-19'::cstring)::date)::timestamp with time zone, (('2026-12-25'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date))::text)
   Sort Method: quicksort  Memory: 25kB
-  Buffers: shared hit=46
-  ->  HashAggregate  (cost=141.32..150.82 rows=200 width=121) (actual time=0.537..0.553 rows=7 loops=1)
-        Group Key: ((((generate_series((('2026-12-18'::cstring)::date)::timestamp with time zone, (('2026-12-24'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date))::text
+  Buffers: shared hit=411
+  ->  HashAggregate  (cost=129.88..139.38 rows=200 width=121) (actual time=1.051..1.067 rows=7 loops=1)
+        Group Key: ((((generate_series((('2026-12-19'::cstring)::date)::timestamp with time zone, (('2026-12-25'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date))::text
         Batches: 1  Memory Usage: 40kB
-        Buffers: shared hit=46
-        ->  Hash Left Join  (cost=75.93..121.32 rows=1000 width=53) (actual time=0.499..0.525 rows=7 loops=1)
-              Hash Cond: ((((generate_series((('2026-12-18'::cstring)::date)::timestamp with time zone, (('2026-12-24'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = a.d)
-              Buffers: shared hit=46
-              ->  Hash Left Join  (cost=37.96..75.68 rows=1000 width=12) (actual time=0.316..0.337 rows=7 loops=1)
-                    Hash Cond: ((((generate_series((('2026-12-18'::cstring)::date)::timestamp with time zone, (('2026-12-24'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = s.d)
-                    Buffers: shared hit=32
-                    ->  Result  (cost=0.00..35.03 rows=1000 width=4) (actual time=0.027..0.039 rows=7 loops=1)
-                          ->  ProjectSet  (cost=0.00..5.03 rows=1000 width=8) (actual time=0.026..0.034 rows=7 loops=1)
-                                ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
-                    ->  Hash  (cost=37.95..37.95 rows=1 width=12) (actual time=0.275..0.281 rows=7 loops=1)
+        Buffers: shared hit=411
+        ->  Hash Left Join  (cost=64.49..109.88 rows=1000 width=53) (actual time=1.020..1.043 rows=7 loops=1)
+              Hash Cond: ((((generate_series((('2026-12-19'::cstring)::date)::timestamp with time zone, (('2026-12-25'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = a.d)
+              Buffers: shared hit=411
+              ->  Hash Left Join  (cost=32.24..69.96 rows=1000 width=12) (actual time=0.463..0.482 rows=7 loops=1)
+                    Hash Cond: ((((generate_series((('2026-12-19'::cstring)::date)::timestamp with time zone, (('2026-12-25'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = s.d)
+                    Buffers: shared hit=207
+                    ->  Result  (cost=0.00..35.03 rows=1000 width=4) (actual time=0.019..0.030 rows=7 loops=1)
+                          ->  ProjectSet  (cost=0.00..5.03 rows=1000 width=8) (actual time=0.018..0.027 rows=7 loops=1)
+                                ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.001 rows=1 loops=1)
+                    ->  Hash  (cost=32.23..32.23 rows=1 width=12) (actual time=0.437..0.441 rows=7 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                          Buffers: shared hit=32
-                          ->  Subquery Scan on s  (cost=37.92..37.95 rows=1 width=12) (actual time=0.261..0.276 rows=7 loops=1)
-                                Buffers: shared hit=32
-                                ->  GroupAggregate  (cost=37.92..37.94 rows=1 width=12) (actual time=0.260..0.273 rows=7 loops=1)
+                          Buffers: shared hit=207
+                          ->  Subquery Scan on s  (cost=32.20..32.23 rows=1 width=12) (actual time=0.424..0.437 rows=7 loops=1)
+                                Buffers: shared hit=207
+                                ->  GroupAggregate  (cost=32.20..32.22 rows=1 width=12) (actual time=0.423..0.435 rows=7 loops=1)
                                       Group Key: t.business_day
-                                      Buffers: shared hit=32
-                                      ->  Sort  (cost=37.92..37.92 rows=1 width=12) (actual time=0.249..0.256 rows=58 loops=1)
+                                      Buffers: shared hit=207
+                                      ->  Sort  (cost=32.20..32.20 rows=1 width=12) (actual time=0.415..0.420 rows=58 loops=1)
                                             Sort Key: t.business_day
                                             Sort Method: quicksort  Memory: 26kB
-                                            Buffers: shared hit=32
-                                            ->  Nested Loop  (cost=20.08..37.91 rows=1 width=12) (actual time=0.098..0.194 rows=58 loops=1)
-                                                  Buffers: shared hit=29
-                                                  ->  Hash Join  (cost=19.80..34.34 rows=2 width=16) (actual time=0.057..0.071 rows=9 loops=1)
-                                                        Hash Cond: (a_1.source_code = s_1.code)
-                                                        Buffers: shared hit=2
-                                                        ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=48) (actual time=0.021..0.026 rows=22 loops=1)
-                                                              Buffers: shared hit=1
-                                                        ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.017..0.018 rows=5 loops=1)
-                                                              Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                                              Buffers: shared hit=1
-                                                              ->  Seq Scan on source s_1  (cost=0.00..19.75 rows=4 width=32) (actual time=0.010..0.011 rows=5 loops=1)
-                                                                    Filter: (kind = 'sales'::source_kind)
-                                                                    Rows Removed by Filter: 8
-                                                                    Buffers: shared hit=1
-                                                  ->  Index Scan using daily_total_pkey on daily_total t  (cost=0.28..1.36 rows=42 width=28) (actual time=0.009..0.011 rows=6 loops=9)
-                                                        Index Cond: ((account_id = a_1.id) AND (business_day >= ('2026-12-18'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                                                        Buffers: shared hit=27
-              ->  Hash  (cost=37.95..37.95 rows=1 width=13) (actual time=0.160..0.161 rows=7 loops=1)
+                                            Buffers: shared hit=207
+                                            ->  Nested Loop  (cost=0.31..32.19 rows=1 width=12) (actual time=0.045..0.376 rows=58 loops=1)
+                                                  Buffers: shared hit=204
+                                                  ->  Nested Loop  (cost=0.16..19.08 rows=43 width=44) (actual time=0.035..0.239 rows=86 loops=1)
+                                                        Buffers: shared hit=32
+                                                        ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=43 width=28) (actual time=0.023..0.172 rows=86 loops=1)
+                                                              Filter: ((business_day >= ('2026-12-19'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                                                              Rows Removed by Filter: 346
+                                                              Buffers: shared hit=6
+                                                        ->  Memoize  (cost=0.16..1.29 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=86)
+                                                              Cache Key: t.account_id
+                                                              Cache Mode: logical
+                                                              Hits: 73  Misses: 13  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                                                              Buffers: shared hit=26
+                                                              ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..1.28 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=13)
+                                                                    Index Cond: (id = t.account_id)
+                                                                    Buffers: shared hit=26
+                                                  ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=86)
+                                                        Index Cond: (code = a_1.source_code)
+                                                        Filter: (kind = 'sales'::source_kind)
+                                                        Rows Removed by Filter: 0
+                                                        Buffers: shared hit=172
+              ->  Hash  (cost=32.23..32.23 rows=1 width=13) (actual time=0.545..0.547 rows=7 loops=1)
                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                    Buffers: shared hit=14
-                    ->  Subquery Scan on a  (cost=37.92..37.95 rows=1 width=13) (actual time=0.134..0.149 rows=7 loops=1)
-                          Buffers: shared hit=14
-                          ->  GroupAggregate  (cost=37.92..37.94 rows=1 width=13) (actual time=0.133..0.146 rows=7 loops=1)
+                    Buffers: shared hit=204
+                    ->  Subquery Scan on a  (cost=32.20..32.23 rows=1 width=13) (actual time=0.531..0.542 rows=7 loops=1)
+                          Buffers: shared hit=204
+                          ->  GroupAggregate  (cost=32.20..32.22 rows=1 width=13) (actual time=0.530..0.540 rows=7 loops=1)
                                 Group Key: t_1.business_day
-                                Buffers: shared hit=14
-                                ->  Sort  (cost=37.92..37.92 rows=1 width=13) (actual time=0.124..0.127 rows=28 loops=1)
+                                Buffers: shared hit=204
+                                ->  Sort  (cost=32.20..32.20 rows=1 width=13) (actual time=0.520..0.522 rows=28 loops=1)
                                       Sort Key: t_1.business_day
                                       Sort Method: quicksort  Memory: 26kB
-                                      Buffers: shared hit=14
-                                      ->  Nested Loop  (cost=20.08..37.91 rows=1 width=13) (actual time=0.070..0.113 rows=28 loops=1)
-                                            Buffers: shared hit=14
-                                            ->  Hash Join  (cost=19.80..34.34 rows=2 width=16) (actual time=0.034..0.042 rows=4 loops=1)
-                                                  Hash Cond: (a_2.source_code = s_2.code)
-                                                  Buffers: shared hit=2
-                                                  ->  Seq Scan on source_account a_2  (cost=0.00..13.60 rows=360 width=48) (actual time=0.009..0.012 rows=22 loops=1)
-                                                        Buffers: shared hit=1
-                                                  ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.012..0.013 rows=3 loops=1)
-                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                                        Buffers: shared hit=1
-                                                        ->  Seq Scan on source s_2  (cost=0.00..19.75 rows=4 width=32) (actual time=0.005..0.006 rows=3 loops=1)
-                                                              Filter: (kind = 'ad'::source_kind)
-                                                              Rows Removed by Filter: 10
-                                                              Buffers: shared hit=1
-                                            ->  Index Scan using daily_total_pkey on daily_total t_1  (cost=0.28..1.36 rows=42 width=29) (actual time=0.011..0.013 rows=7 loops=4)
-                                                  Index Cond: ((account_id = a_2.id) AND (business_day >= ('2026-12-18'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                                                  Buffers: shared hit=12
+                                      Buffers: shared hit=204
+                                      ->  Nested Loop  (cost=0.31..32.19 rows=1 width=13) (actual time=0.088..0.510 rows=28 loops=1)
+                                            Buffers: shared hit=204
+                                            ->  Nested Loop  (cost=0.16..19.08 rows=43 width=45) (actual time=0.017..0.292 rows=86 loops=1)
+                                                  Buffers: shared hit=32
+                                                  ->  Seq Scan on daily_total t_1  (cost=0.00..12.98 rows=43 width=29) (actual time=0.011..0.203 rows=86 loops=1)
+                                                        Filter: ((business_day >= ('2026-12-19'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                                                        Rows Removed by Filter: 346
+                                                        Buffers: shared hit=6
+                                                  ->  Memoize  (cost=0.16..1.29 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=86)
+                                                        Cache Key: t_1.account_id
+                                                        Cache Mode: logical
+                                                        Hits: 73  Misses: 13  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                                                        Buffers: shared hit=26
+                                                        ->  Index Scan using source_account_pkey on source_account a_2  (cost=0.15..1.28 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=13)
+                                                              Index Cond: (id = t_1.account_id)
+                                                              Buffers: shared hit=26
+                                            ->  Index Scan using source_pkey on source s_2  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=0 loops=86)
+                                                  Index Cond: (code = a_2.source_code)
+                                                  Filter: (kind = 'ad'::source_kind)
+                                                  Rows Removed by Filter: 1
+                                                  Buffers: shared hit=172
 Planning:
   Buffers: shared hit=18
-Planning Time: 1.718 ms
-Execution Time: 0.800 ms
+Planning Time: 0.772 ms
+Execution Time: 1.258 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 0.89ms
+쿼리 2/2 · 실행 1.19ms
 
 ```sql
 WITH days AS (SELECT generate_series($1::date, $2::date, interval '1 day')::date AS d),
@@ -1766,95 +1759,103 @@ WHERE s.kind = 'ad' AND t.business_day BETWEEN $5::date AND $6::date AND TRUE) y
   GROUP BY 1 ORDER BY 1
 ```
 
-값: `$1` = `'2026-12-11'` · `$2` = `'2026-12-17'` · `$3` = `'2026-12-11'` · `$4` = `'2026-12-17'` · `$5` = `'2026-12-11'` · `$6` = `'2026-12-17'` · `$7` = `7` · `$8` = `'2026-12-25'`
+값: `$1` = `'2026-12-12'` · `$2` = `'2026-12-18'` · `$3` = `'2026-12-12'` · `$4` = `'2026-12-18'` · `$5` = `'2026-12-12'` · `$6` = `'2026-12-18'` · `$7` = `7` · `$8` = `'2026-12-26'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=161.47..161.97 rows=200 width=121) (actual time=0.615..0.622 rows=7 loops=1)
-  Sort Key: ((((((generate_series((('2026-12-11'::cstring)::date)::timestamp with time zone, (('2026-12-17'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) + 7))::text)
+Sort  (cost=150.03..150.53 rows=200 width=121) (actual time=1.068..1.075 rows=7 loops=1)
+  Sort Key: ((((((generate_series((('2026-12-12'::cstring)::date)::timestamp with time zone, (('2026-12-18'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) + 7))::text)
   Sort Method: quicksort  Memory: 25kB
-  Buffers: shared hit=42
-  ->  HashAggregate  (cost=143.82..153.82 rows=200 width=121) (actual time=0.589..0.603 rows=7 loops=1)
-        Group Key: (((((generate_series((('2026-12-11'::cstring)::date)::timestamp with time zone, (('2026-12-17'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) + 7))::text
+  Buffers: shared hit=396
+  ->  HashAggregate  (cost=132.38..142.38 rows=200 width=121) (actual time=1.045..1.060 rows=7 loops=1)
+        Group Key: (((((generate_series((('2026-12-12'::cstring)::date)::timestamp with time zone, (('2026-12-18'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) + 7))::text
         Batches: 1  Memory Usage: 40kB
-        Buffers: shared hit=42
-        ->  Hash Left Join  (cost=75.93..123.82 rows=1000 width=53) (actual time=0.558..0.579 rows=7 loops=1)
-              Hash Cond: ((((generate_series((('2026-12-11'::cstring)::date)::timestamp with time zone, (('2026-12-17'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = a.d)
-              Buffers: shared hit=42
-              ->  Hash Left Join  (cost=37.96..75.68 rows=1000 width=12) (actual time=0.385..0.401 rows=7 loops=1)
-                    Hash Cond: ((((generate_series((('2026-12-11'::cstring)::date)::timestamp with time zone, (('2026-12-17'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = s.d)
-                    Buffers: shared hit=28
-                    ->  Result  (cost=0.00..35.03 rows=1000 width=4) (actual time=0.024..0.034 rows=7 loops=1)
-                          ->  ProjectSet  (cost=0.00..5.03 rows=1000 width=8) (actual time=0.023..0.031 rows=7 loops=1)
-                                ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.001..0.002 rows=1 loops=1)
-                    ->  Hash  (cost=37.95..37.95 rows=1 width=12) (actual time=0.327..0.330 rows=7 loops=1)
+        Buffers: shared hit=396
+        ->  Hash Left Join  (cost=64.49..112.38 rows=1000 width=53) (actual time=1.017..1.038 rows=7 loops=1)
+              Hash Cond: ((((generate_series((('2026-12-12'::cstring)::date)::timestamp with time zone, (('2026-12-18'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = a.d)
+              Buffers: shared hit=396
+              ->  Hash Left Join  (cost=32.24..69.96 rows=1000 width=12) (actual time=0.454..0.471 rows=7 loops=1)
+                    Hash Cond: ((((generate_series((('2026-12-12'::cstring)::date)::timestamp with time zone, (('2026-12-18'::cstring)::date)::timestamp with time zone, '1 day'::interval)))::date) = s.d)
+                    Buffers: shared hit=198
+                    ->  Result  (cost=0.00..35.03 rows=1000 width=4) (actual time=0.007..0.017 rows=7 loops=1)
+                          ->  ProjectSet  (cost=0.00..5.03 rows=1000 width=8) (actual time=0.006..0.014 rows=7 loops=1)
+                                ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.000..0.001 rows=1 loops=1)
+                    ->  Hash  (cost=32.23..32.23 rows=1 width=12) (actual time=0.443..0.446 rows=7 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                          Buffers: shared hit=28
-                          ->  Subquery Scan on s  (cost=37.92..37.95 rows=1 width=12) (actual time=0.293..0.312 rows=7 loops=1)
-                                Buffers: shared hit=28
-                                ->  GroupAggregate  (cost=37.92..37.94 rows=1 width=12) (actual time=0.292..0.309 rows=7 loops=1)
+                          Buffers: shared hit=198
+                          ->  Subquery Scan on s  (cost=32.20..32.23 rows=1 width=12) (actual time=0.430..0.442 rows=7 loops=1)
+                                Buffers: shared hit=198
+                                ->  GroupAggregate  (cost=32.20..32.22 rows=1 width=12) (actual time=0.430..0.440 rows=7 loops=1)
                                       Group Key: t.business_day
-                                      Buffers: shared hit=28
-                                      ->  Sort  (cost=37.92..37.92 rows=1 width=12) (actual time=0.281..0.286 rows=56 loops=1)
+                                      Buffers: shared hit=198
+                                      ->  Sort  (cost=32.20..32.20 rows=1 width=12) (actual time=0.422..0.426 rows=56 loops=1)
                                             Sort Key: t.business_day
                                             Sort Method: quicksort  Memory: 26kB
-                                            Buffers: shared hit=28
-                                            ->  Nested Loop  (cost=20.08..37.91 rows=1 width=12) (actual time=0.117..0.263 rows=56 loops=1)
-                                                  Buffers: shared hit=28
-                                                  ->  Hash Join  (cost=19.80..34.34 rows=2 width=16) (actual time=0.071..0.089 rows=9 loops=1)
-                                                        Hash Cond: (a_1.source_code = s_1.code)
-                                                        Buffers: shared hit=2
-                                                        ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=48) (actual time=0.030..0.037 rows=22 loops=1)
-                                                              Buffers: shared hit=1
-                                                        ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.015..0.015 rows=5 loops=1)
-                                                              Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                                              Buffers: shared hit=1
-                                                              ->  Seq Scan on source s_1  (cost=0.00..19.75 rows=4 width=32) (actual time=0.007..0.010 rows=5 loops=1)
-                                                                    Filter: (kind = 'sales'::source_kind)
-                                                                    Rows Removed by Filter: 8
-                                                                    Buffers: shared hit=1
-                                                  ->  Index Scan using daily_total_pkey on daily_total t  (cost=0.28..1.36 rows=42 width=28) (actual time=0.014..0.016 rows=6 loops=9)
-                                                        Index Cond: ((account_id = a_1.id) AND (business_day >= ('2026-12-11'::cstring)::date) AND (business_day <= ('2026-12-17'::cstring)::date))
-                                                        Buffers: shared hit=26
-              ->  Hash  (cost=37.95..37.95 rows=1 width=13) (actual time=0.147..0.148 rows=7 loops=1)
+                                            Buffers: shared hit=198
+                                            ->  Nested Loop  (cost=0.31..32.19 rows=1 width=12) (actual time=0.050..0.396 rows=56 loops=1)
+                                                  Buffers: shared hit=198
+                                                  ->  Nested Loop  (cost=0.16..19.08 rows=43 width=44) (actual time=0.041..0.257 rows=84 loops=1)
+                                                        Buffers: shared hit=30
+                                                        ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=43 width=28) (actual time=0.021..0.186 rows=84 loops=1)
+                                                              Filter: ((business_day >= ('2026-12-12'::cstring)::date) AND (business_day <= ('2026-12-18'::cstring)::date))
+                                                              Rows Removed by Filter: 348
+                                                              Buffers: shared hit=6
+                                                        ->  Memoize  (cost=0.16..1.29 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=84)
+                                                              Cache Key: t.account_id
+                                                              Cache Mode: logical
+                                                              Hits: 72  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                                                              Buffers: shared hit=24
+                                                              ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..1.28 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
+                                                                    Index Cond: (id = t.account_id)
+                                                                    Buffers: shared hit=24
+                                                  ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=84)
+                                                        Index Cond: (code = a_1.source_code)
+                                                        Filter: (kind = 'sales'::source_kind)
+                                                        Rows Removed by Filter: 0
+                                                        Buffers: shared hit=168
+              ->  Hash  (cost=32.23..32.23 rows=1 width=13) (actual time=0.556..0.557 rows=7 loops=1)
                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                    Buffers: shared hit=14
-                    ->  Subquery Scan on a  (cost=37.92..37.95 rows=1 width=13) (actual time=0.122..0.136 rows=7 loops=1)
-                          Buffers: shared hit=14
-                          ->  GroupAggregate  (cost=37.92..37.94 rows=1 width=13) (actual time=0.121..0.134 rows=7 loops=1)
+                    Buffers: shared hit=198
+                    ->  Subquery Scan on a  (cost=32.20..32.23 rows=1 width=13) (actual time=0.542..0.552 rows=7 loops=1)
+                          Buffers: shared hit=198
+                          ->  GroupAggregate  (cost=32.20..32.22 rows=1 width=13) (actual time=0.541..0.551 rows=7 loops=1)
                                 Group Key: t_1.business_day
-                                Buffers: shared hit=14
-                                ->  Sort  (cost=37.92..37.92 rows=1 width=13) (actual time=0.113..0.116 rows=28 loops=1)
+                                Buffers: shared hit=198
+                                ->  Sort  (cost=32.20..32.20 rows=1 width=13) (actual time=0.532..0.535 rows=28 loops=1)
                                       Sort Key: t_1.business_day
                                       Sort Method: quicksort  Memory: 26kB
-                                      Buffers: shared hit=14
-                                      ->  Nested Loop  (cost=20.08..37.91 rows=1 width=13) (actual time=0.059..0.099 rows=28 loops=1)
-                                            Buffers: shared hit=14
-                                            ->  Hash Join  (cost=19.80..34.34 rows=2 width=16) (actual time=0.038..0.047 rows=4 loops=1)
-                                                  Hash Cond: (a_2.source_code = s_2.code)
-                                                  Buffers: shared hit=2
-                                                  ->  Seq Scan on source_account a_2  (cost=0.00..13.60 rows=360 width=48) (actual time=0.017..0.021 rows=22 loops=1)
-                                                        Buffers: shared hit=1
-                                                  ->  Hash  (cost=19.75..19.75 rows=4 width=32) (actual time=0.011..0.011 rows=3 loops=1)
-                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                                        Buffers: shared hit=1
-                                                        ->  Seq Scan on source s_2  (cost=0.00..19.75 rows=4 width=32) (actual time=0.007..0.008 rows=3 loops=1)
-                                                              Filter: (kind = 'ad'::source_kind)
-                                                              Rows Removed by Filter: 10
-                                                              Buffers: shared hit=1
-                                            ->  Index Scan using daily_total_pkey on daily_total t_1  (cost=0.28..1.36 rows=42 width=29) (actual time=0.006..0.009 rows=7 loops=4)
-                                                  Index Cond: ((account_id = a_2.id) AND (business_day >= ('2026-12-11'::cstring)::date) AND (business_day <= ('2026-12-17'::cstring)::date))
-                                                  Buffers: shared hit=12
-Planning Time: 1.403 ms
-Execution Time: 0.886 ms
+                                      Buffers: shared hit=198
+                                      ->  Nested Loop  (cost=0.31..32.19 rows=1 width=13) (actual time=0.044..0.523 rows=28 loops=1)
+                                            Buffers: shared hit=198
+                                            ->  Nested Loop  (cost=0.16..19.08 rows=43 width=45) (actual time=0.013..0.293 rows=84 loops=1)
+                                                  Buffers: shared hit=30
+                                                  ->  Seq Scan on daily_total t_1  (cost=0.00..12.98 rows=43 width=29) (actual time=0.009..0.213 rows=84 loops=1)
+                                                        Filter: ((business_day >= ('2026-12-12'::cstring)::date) AND (business_day <= ('2026-12-18'::cstring)::date))
+                                                        Rows Removed by Filter: 348
+                                                        Buffers: shared hit=6
+                                                  ->  Memoize  (cost=0.16..1.29 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=84)
+                                                        Cache Key: t_1.account_id
+                                                        Cache Mode: logical
+                                                        Hits: 72  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                                                        Buffers: shared hit=24
+                                                        ->  Index Scan using source_account_pkey on source_account a_2  (cost=0.15..1.28 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
+                                                              Index Cond: (id = t_1.account_id)
+                                                              Buffers: shared hit=24
+                                            ->  Index Scan using source_pkey on source s_2  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=0 loops=84)
+                                                  Index Cond: (code = a_2.source_code)
+                                                  Filter: (kind = 'ad'::source_kind)
+                                                  Rows Removed by Filter: 1
+                                                  Buffers: shared hit=168
+Planning Time: 0.569 ms
+Execution Time: 1.190 ms
 ```
 
 </details>
 
 ### SC-2 · 채널별 표(곳마다 매출 · 주문 · 반영 기준 날짜) (`channels`)
 
-쿼리 1/2 · 실행 0.37ms
+쿼리 1/2 · 실행 0.33ms
 
 ```sql
 SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS sales,
@@ -1872,41 +1873,41 @@ WHERE s.kind = 'sales' AND t.business_day BETWEEN $1::date AND $2::date AND TRUE
   WHERE s.kind = 'sales' AND (s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a WHERE a.source_code = s.code AND TRUE)) GROUP BY s.code, s.display_name ORDER BY s.code
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-GroupAggregate  (cost=0.46..5747.03 rows=2 width=92) (actual time=0.294..0.310 rows=5 loops=1)
+GroupAggregate  (cost=0.46..5750.78 rows=2 width=92) (actual time=0.246..0.264 rows=5 loops=1)
   Group Key: s.code
   Buffers: shared hit=57
-  ->  Nested Loop Left Join  (cost=0.46..5746.94 rows=2 width=112) (actual time=0.284..0.294 rows=9 loops=1)
+  ->  Nested Loop Left Join  (cost=0.46..5750.69 rows=2 width=112) (actual time=0.236..0.247 rows=9 loops=1)
         Join Filter: (a.source_code = s.code)
         Rows Removed by Join Filter: 32
         Buffers: shared hit=57
-        ->  Index Scan using source_pkey on source s  (cost=0.15..5718.75 rows=2 width=64) (actual time=0.039..0.042 rows=5 loops=1)
+        ->  Index Scan using source_pkey on source s  (cost=0.15..5718.75 rows=2 width=64) (actual time=0.043..0.046 rows=5 loops=1)
               Filter: ((kind = 'sales'::source_kind) AND ((transport = 'api'::source_transport) OR (ANY (code = (hashed SubPlan 2).col1))))
               Rows Removed by Filter: 8
               Buffers: shared hit=3
               SubPlan 2
-                ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=32) (actual time=0.011..0.014 rows=22 loops=1)
+                ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=32) (actual time=0.011..0.015 rows=22 loops=1)
                       Buffers: shared hit=1
-        ->  Materialize  (cost=0.31..28.16 rows=1 width=48) (actual time=0.008..0.049 rows=8 loops=5)
+        ->  Materialize  (cost=0.31..31.92 rows=1 width=48) (actual time=0.007..0.039 rows=8 loops=5)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.31..28.16 rows=1 width=48) (actual time=0.039..0.238 rows=8 loops=1)
+              ->  Nested Loop  (cost=0.31..31.91 rows=1 width=48) (actual time=0.035..0.188 rows=8 loops=1)
                     Buffers: shared hit=54
-                    ->  Nested Loop  (cost=0.16..24.46 rows=12 width=48) (actual time=0.025..0.211 rows=12 loops=1)
+                    ->  Nested Loop  (cost=0.16..30.03 rows=6 width=48) (actual time=0.028..0.163 rows=12 loops=1)
                           Buffers: shared hit=30
-                          ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=32) (actual time=0.018..0.179 rows=12 loops=1)
-                                Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                                Rows Removed by Filter: 423
+                          ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=32) (actual time=0.020..0.135 rows=12 loops=1)
+                                Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                                Rows Removed by Filter: 420
                                 Buffers: shared hit=6
-                          ->  Memoize  (cost=0.16..3.51 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
+                          ->  Memoize  (cost=0.16..4.84 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
                                 Cache Key: t.account_id
                                 Cache Mode: logical
                                 Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                                 Buffers: shared hit=24
-                                ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..3.50 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=12)
+                                ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..4.83 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=12)
                                       Index Cond: (id = t.account_id)
                                       Buffers: shared hit=24
                     ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=12)
@@ -1916,13 +1917,13 @@ GroupAggregate  (cost=0.46..5747.03 rows=2 width=92) (actual time=0.294..0.310 r
                           Buffers: shared hit=24
 Planning:
   Buffers: shared hit=3
-Planning Time: 0.474 ms
-Execution Time: 0.372 ms
+Planning Time: 0.552 ms
+Execution Time: 0.326 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 0.38ms
+쿼리 2/2 · 실행 0.29ms
 
 ```sql
 SELECT a.source_code, a.watermark,
@@ -1938,31 +1939,31 @@ WHERE TRUE
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop Left Join  (cost=14.71..5323.60 rows=360 width=76) (actual time=0.141..0.322 rows=22 loops=1)
-  Buffers: shared hit=287
-  ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=80) (actual time=0.068..0.074 rows=22 loops=1)
+Nested Loop Left Join  (cost=22.59..8158.60 rows=360 width=76) (actual time=0.070..0.269 rows=22 loops=1)
+  Buffers: shared hit=485
+  ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=80) (actual time=0.011..0.014 rows=22 loops=1)
         Buffers: shared hit=1
-  ->  Limit  (cost=14.71..14.71 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
-        Buffers: shared hit=286
-        ->  Sort  (cost=14.71..14.71 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
+  ->  Limit  (cost=22.59..22.59 rows=1 width=28) (actual time=0.011..0.011 rows=1 loops=22)
+        Buffers: shared hit=484
+        ->  Sort  (cost=22.59..22.59 rows=1 width=28) (actual time=0.011..0.011 rows=1 loops=22)
               Sort Key: collect_job.created_at DESC, collect_job.id DESC
               Sort Method: quicksort  Memory: 25kB
-              Buffers: shared hit=286
-              ->  Seq Scan on collect_job  (cost=0.00..14.70 rows=1 width=28) (actual time=0.003..0.007 rows=1 loops=22)
+              Buffers: shared hit=484
+              ->  Seq Scan on collect_job  (cost=0.00..22.57 rows=1 width=28) (actual time=0.004..0.009 rows=1 loops=22)
                     Filter: (account_id = a.id)
                     Rows Removed by Filter: 21
-                    Buffers: shared hit=286
+                    Buffers: shared hit=484
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.405 ms
-Execution Time: 0.377 ms
+Planning Time: 0.167 ms
+Execution Time: 0.290 ms
 ```
 
 </details>
 
 ### SC-2 · 매체별 표(광고비 · 노출 · 클릭 · 매체 보고 전환 매출) (`ads`)
 
-쿼리 1/2 · 실행 0.65ms
+쿼리 1/2 · 실행 0.27ms
 
 ```sql
 SELECT s.code AS source, s.display_name AS name, coalesce(sum(x.amt), 0)::bigint AS ad,
@@ -1980,63 +1981,61 @@ WHERE s.kind = 'ad' AND t.business_day BETWEEN $3::date AND $4::date AND TRUE) x
   WHERE s.kind = 'ad' AND (s.transport = 'api' OR EXISTS (SELECT 1 FROM source_account a WHERE a.source_code = s.code AND TRUE)) GROUP BY s.code, s.display_name ORDER BY s.code
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-25'` · `$3` = `'2026-12-24'` · `$4` = `'2026-12-24'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-26'` · `$3` = `'2026-12-25'` · `$4` = `'2026-12-25'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-GroupAggregate  (cost=0.46..6493.35 rows=2 width=101) (actual time=0.508..0.548 rows=2 loops=1)
+GroupAggregate  (cost=7.44..5956.51 rows=2 width=101) (actual time=0.133..0.169 rows=2 loops=1)
   Group Key: s.code
-  Buffers: shared hit=106
-  ->  Nested Loop Left Join  (cost=0.46..6493.22 rows=2 width=129) (actual time=0.095..0.533 rows=4 loops=1)
-        Join Filter: (a.source_code = s.code)
-        Rows Removed by Join Filter: 4
-        Buffers: shared hit=106
-        ->  Index Scan using source_pkey on source s  (cost=0.15..5718.75 rows=2 width=64) (actual time=0.015..0.050 rows=2 loops=1)
+  Buffers: shared hit=35
+  ->  Nested Loop Left Join  (cost=7.44..5956.38 rows=2 width=129) (actual time=0.091..0.160 rows=4 loops=1)
+        Buffers: shared hit=35
+        ->  Index Scan using source_pkey on source s  (cost=0.15..5718.75 rows=2 width=64) (actual time=0.019..0.038 rows=2 loops=1)
               Filter: ((kind = 'ad'::source_kind) AND ((transport = 'api'::source_transport) OR (ANY (code = (hashed SubPlan 3).col1))))
               Rows Removed by Filter: 11
               Buffers: shared hit=3
               SubPlan 3
-                ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=32) (actual time=0.009..0.012 rows=22 loops=1)
+                ->  Seq Scan on source_account a_1  (cost=0.00..13.60 rows=360 width=32) (actual time=0.005..0.008 rows=22 loops=1)
                       Buffers: shared hit=1
-        ->  Materialize  (cost=0.31..774.44 rows=1 width=65) (actual time=0.039..0.239 rows=4 loops=2)
-              Buffers: shared hit=103
-              ->  Nested Loop  (cost=0.31..774.44 rows=1 width=65) (actual time=0.075..0.432 rows=4 loops=1)
-                    Buffers: shared hit=103
-                    ->  Nested Loop  (cost=0.16..770.74 rows=12 width=65) (actual time=0.067..0.397 rows=12 loops=1)
-                          Buffers: shared hit=79
-                          ->  Seq Scan on daily_total t  (cost=0.00..760.53 rows=12 width=49) (actual time=0.056..0.337 rows=12 loops=1)
-                                Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                                Rows Removed by Filter: 423
-                                Buffers: shared hit=55
-                                SubPlan 1
-                                  ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.011..0.011 rows=1 loops=12)
-                                        Buffers: shared hit=49
-                                        ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..62.08 rows=37 width=8) (actual time=0.007..0.009 rows=6 loops=12)
-                                              Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day))
-                                              Buffers: shared hit=49
-                          ->  Memoize  (cost=0.16..3.51 rows=1 width=48) (actual time=0.004..0.004 rows=1 loops=12)
-                                Cache Key: t.account_id
-                                Cache Mode: logical
-                                Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
-                                Buffers: shared hit=24
-                                ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..3.50 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
-                                      Index Cond: (id = t.account_id)
-                                      Buffers: shared hit=24
-                    ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=0 loops=12)
-                          Index Cond: (code = a.source_code)
-                          Filter: (kind = 'ad'::source_kind)
-                          Rows Removed by Filter: 1
-                          Buffers: shared hit=24
+        ->  Nested Loop  (cost=7.29..118.81 rows=1 width=65) (actual time=0.043..0.060 rows=2 loops=2)
+              Buffers: shared hit=32
+              ->  Nested Loop  (cost=7.01..12.84 rows=1 width=48) (actual time=0.020..0.022 rows=2 loops=2)
+                    Buffers: shared hit=8
+                    ->  Bitmap Heap Scan on source_account a  (cost=6.85..12.19 rows=2 width=48) (actual time=0.013..0.013 rows=2 loops=2)
+                          Recheck Cond: (source_code = s.code)
+                          Heap Blocks: exact=2
+                          Buffers: shared hit=4
+                          ->  Bitmap Index Scan on source_account_brand_id_source_code_key  (cost=0.00..6.85 rows=2 width=0) (actual time=0.005..0.005 rows=2 loops=2)
+                                Index Cond: (source_code = s.code)
+                                Buffers: shared hit=2
+                    ->  Memoize  (cost=0.16..0.31 rows=1 width=32) (actual time=0.003..0.004 rows=1 loops=4)
+                          Cache Key: a.source_code
+                          Cache Mode: logical
+                          Hits: 2  Misses: 2  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=4
+                          ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=2)
+                                Index Cond: (code = a.source_code)
+                                Filter: (kind = 'ad'::source_kind)
+                                Buffers: shared hit=4
+              ->  Index Scan using daily_total_pkey on daily_total t  (cost=0.28..105.95 rows=2 width=49) (actual time=0.016..0.016 rows=1 loops=4)
+                    Index Cond: ((account_id = a.id) AND (business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                    Buffers: shared hit=24
+                    SubPlan 1
+                      ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.009..0.009 rows=1 loops=4)
+                            Buffers: shared hit=12
+                            ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..52.65 rows=31 width=8) (actual time=0.006..0.007 rows=5 loops=4)
+                                  Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day))
+                                  Buffers: shared hit=12
 Planning:
   Buffers: shared hit=3
-Planning Time: 0.605 ms
-Execution Time: 0.645 ms
+Planning Time: 1.261 ms
+Execution Time: 0.267 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 0.28ms
+쿼리 2/2 · 실행 0.27ms
 
 ```sql
 SELECT a.source_code, a.watermark,
@@ -2052,31 +2051,31 @@ WHERE TRUE
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop Left Join  (cost=14.71..5323.60 rows=360 width=76) (actual time=0.091..0.253 rows=22 loops=1)
-  Buffers: shared hit=287
-  ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=80) (actual time=0.015..0.020 rows=22 loops=1)
+Nested Loop Left Join  (cost=22.59..8158.60 rows=360 width=76) (actual time=0.072..0.245 rows=22 loops=1)
+  Buffers: shared hit=485
+  ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=80) (actual time=0.014..0.017 rows=22 loops=1)
         Buffers: shared hit=1
-  ->  Limit  (cost=14.71..14.71 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
-        Buffers: shared hit=286
-        ->  Sort  (cost=14.71..14.71 rows=1 width=28) (actual time=0.009..0.009 rows=1 loops=22)
+  ->  Limit  (cost=22.59..22.59 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
+        Buffers: shared hit=484
+        ->  Sort  (cost=22.59..22.59 rows=1 width=28) (actual time=0.009..0.009 rows=1 loops=22)
               Sort Key: collect_job.created_at DESC, collect_job.id DESC
               Sort Method: quicksort  Memory: 25kB
-              Buffers: shared hit=286
-              ->  Seq Scan on collect_job  (cost=0.00..14.70 rows=1 width=28) (actual time=0.003..0.007 rows=1 loops=22)
+              Buffers: shared hit=484
+              ->  Seq Scan on collect_job  (cost=0.00..22.57 rows=1 width=28) (actual time=0.003..0.008 rows=1 loops=22)
                     Filter: (account_id = a.id)
                     Rows Removed by Filter: 21
-                    Buffers: shared hit=286
+                    Buffers: shared hit=484
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.215 ms
-Execution Time: 0.281 ms
+Planning Time: 0.192 ms
+Execution Time: 0.266 ms
 ```
 
 </details>
 
 ### SC-2 · 상품별 표 (`products`)
 
-쿼리 1/1 · 실행 1.72ms
+쿼리 1/1 · 실행 3.80ms
 
 ```sql
 SELECT g.group_kind::text AS kind, g.group_key AS key, max(g.group_name) AS name,
@@ -2089,45 +2088,48 @@ GROUP BY g.group_kind, g.group_key
 ORDER BY (g.group_kind = 'none'), sum(g.amount_won) DESC, g.group_key
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=162.37..162.44 rows=28 width=139) (actual time=1.630..1.635 rows=25 loops=1)
+Sort  (cost=185.17..185.23 rows=22 width=138) (actual time=3.714..3.721 rows=25 loops=1)
   Sort Key: ((g.group_kind = 'none'::group_kind)), (sum(g.amount_won)) DESC, g.group_key
   Sort Method: quicksort  Memory: 27kB
-  Buffers: shared hit=106
-  ->  HashAggregate  (cost=160.92..161.69 rows=28 width=139) (actual time=1.500..1.566 rows=25 loops=1)
+  Buffers: shared hit=111
+  ->  GroupAggregate  (cost=183.47..184.68 rows=22 width=138) (actual time=3.384..3.646 rows=25 loops=1)
         Group Key: g.group_kind, g.group_key
-        Batches: 1  Memory Usage: 32kB
-        Buffers: shared hit=98
-        ->  Nested Loop  (cost=0.16..159.82 rows=55 width=49) (actual time=0.077..1.380 rows=58 loops=1)
-              Buffers: shared hit=96
-              ->  Seq Scan on daily_group_total g  (cost=0.00..155.38 rows=55 width=65) (actual time=0.064..1.281 rows=58 loops=1)
-                    Filter: ((group_kind = ANY ('{product,none}'::group_kind[])) AND (business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                    Rows Removed by Filter: 2889
-                    Buffers: shared hit=80
-              ->  Memoize  (cost=0.16..1.05 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=58)
-                    Cache Key: g.account_id
-                    Cache Mode: logical
-                    Hits: 50  Misses: 8  Evictions: 0  Overflows: 0  Memory Usage: 1kB
-                    Buffers: shared hit=16
-                    ->  Index Only Scan using source_account_pkey on source_account a  (cost=0.15..1.04 rows=1 width=16) (actual time=0.004..0.005 rows=1 loops=8)
-                          Index Cond: (id = g.account_id)
-                          Heap Fetches: 8
+        Buffers: shared hit=103
+        ->  Sort  (cost=183.47..183.53 rows=27 width=47) (actual time=3.347..3.356 rows=59 loops=1)
+              Sort Key: g.group_kind, g.group_key
+              Sort Method: quicksort  Memory: 29kB
+              Buffers: shared hit=101
+              ->  Nested Loop  (cost=0.16..182.83 rows=27 width=47) (actual time=0.054..3.264 rows=59 loops=1)
+                    Buffers: shared hit=96
+                    ->  Seq Scan on daily_group_total g  (cost=0.00..174.60 rows=27 width=63) (actual time=0.039..3.139 rows=59 loops=1)
+                          Filter: ((group_kind = ANY ('{product,none}'::group_kind[])) AND (business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 2858
+                          Buffers: shared hit=80
+                    ->  Memoize  (cost=0.16..1.95 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=59)
+                          Cache Key: g.account_id
+                          Cache Mode: logical
+                          Hits: 51  Misses: 8  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                           Buffers: shared hit=16
+                          ->  Index Only Scan using source_account_pkey on source_account a  (cost=0.15..1.94 rows=1 width=16) (actual time=0.006..0.006 rows=1 loops=8)
+                                Index Cond: (id = g.account_id)
+                                Heap Fetches: 8
+                                Buffers: shared hit=16
 Planning:
   Buffers: shared hit=35
-Planning Time: 0.446 ms
-Execution Time: 1.723 ms
+Planning Time: 0.594 ms
+Execution Time: 3.802 ms
 ```
 
 </details>
 
 ### SC-2 · 수집 상태 칸(마지막 성공 · 도는 중 · 재시도 · 끝내 실패) (`collect-state`)
 
-쿼리 1/1 · 실행 0.35ms
+쿼리 1/1 · 실행 0.41ms
 
 ```sql
 SELECT max(a.watermark->>'last_success_at') AS last,
@@ -2142,33 +2144,33 @@ FROM source_account a LEFT JOIN LATERAL (
 <details><summary>실행 계획</summary>
 
 ```text
-Aggregate  (cost=5325.40..5325.42 rows=1 width=44) (actual time=0.303..0.305 rows=1 loops=1)
-  Buffers: shared hit=287
-  ->  Nested Loop Left Join  (cost=14.71..5318.20 rows=360 width=36) (actual time=0.064..0.257 rows=22 loops=1)
-        Buffers: shared hit=287
-        ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=48) (actual time=0.016..0.021 rows=22 loops=1)
+Aggregate  (cost=8160.40..8160.42 rows=1 width=44) (actual time=0.372..0.373 rows=1 loops=1)
+  Buffers: shared hit=485
+  ->  Nested Loop Left Join  (cost=22.59..8153.20 rows=360 width=36) (actual time=0.112..0.332 rows=22 loops=1)
+        Buffers: shared hit=485
+        ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=48) (actual time=0.017..0.020 rows=22 loops=1)
               Buffers: shared hit=1
-        ->  Limit  (cost=14.71..14.71 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
-              Buffers: shared hit=286
-              ->  Sort  (cost=14.71..14.71 rows=1 width=28) (actual time=0.010..0.010 rows=1 loops=22)
+        ->  Limit  (cost=22.59..22.59 rows=1 width=28) (actual time=0.013..0.013 rows=1 loops=22)
+              Buffers: shared hit=484
+              ->  Sort  (cost=22.59..22.59 rows=1 width=28) (actual time=0.012..0.012 rows=1 loops=22)
                     Sort Key: collect_job.created_at DESC, collect_job.id DESC
                     Sort Method: quicksort  Memory: 25kB
-                    Buffers: shared hit=286
-                    ->  Seq Scan on collect_job  (cost=0.00..14.70 rows=1 width=28) (actual time=0.003..0.008 rows=1 loops=22)
+                    Buffers: shared hit=484
+                    ->  Seq Scan on collect_job  (cost=0.00..22.57 rows=1 width=28) (actual time=0.005..0.010 rows=1 loops=22)
                           Filter: (account_id = a.id)
                           Rows Removed by Filter: 21
-                          Buffers: shared hit=286
+                          Buffers: shared hit=484
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.291 ms
-Execution Time: 0.354 ms
+Planning Time: 0.372 ms
+Execution Time: 0.412 ms
 ```
 
 </details>
 
 ### SC-2 · 기간 합 — 브랜드 하나 (`totals-brand`)
 
-쿼리 1/1 · 실행 1.56ms
+쿼리 1/1 · 실행 1.82ms
 
 ```sql
 WITH s AS (
@@ -2217,55 +2219,55 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'` · `$3` = `'b1'` · `$4` = `'2026-12-24'` · `$5` = `'2026-12-24'` · `$6` = `'b1'` · `$7` = `'cogs_rate'` · `$8` = `'fee_rate'` · `$9` = `'shipping_won'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'` · `$3` = `'b1'` · `$4` = `'2026-12-25'` · `$5` = `'2026-12-25'` · `$6` = `'b1'` · `$7` = `'cogs_rate'` · `$8` = `'fee_rate'` · `$9` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=197.55..197.62 rows=1 width=99) (actual time=1.122..1.139 rows=1 loops=1)
-  Buffers: shared hit=102
-  ->  Aggregate  (cost=100.15..100.19 rows=1 width=63) (actual time=0.648..0.662 rows=1 loops=1)
-        Buffers: shared hit=76
-        ->  Nested Loop  (cost=9.68..35.19 rows=1 width=100) (actual time=0.206..0.429 rows=4 loops=1)
+Nested Loop  (cost=176.44..176.51 rows=1 width=99) (actual time=1.015..1.024 rows=1 loops=1)
+  Buffers: shared hit=103
+  ->  Aggregate  (cost=89.63..89.67 rows=1 width=63) (actual time=0.733..0.740 rows=1 loops=1)
+        Buffers: shared hit=77
+        ->  Nested Loop  (cost=4.31..34.04 rows=1 width=100) (actual time=0.199..0.434 rows=4 loops=1)
               Buffers: shared hit=20
-              ->  Hash Join  (cost=9.53..23.81 rows=1 width=100) (actual time=0.150..0.362 rows=6 loops=1)
-                    Hash Cond: (t.account_id = a.id)
+              ->  Nested Loop  (cost=4.16..22.66 rows=1 width=100) (actual time=0.134..0.354 rows=6 loops=1)
+                    Join Filter: (t.account_id = a.id)
+                    Rows Removed by Join Filter: 81
                     Buffers: shared hit=8
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=36) (actual time=0.055..0.257 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=36) (actual time=0.047..0.263 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Hash  (cost=9.50..9.50 rows=2 width=80) (actual time=0.080..0.081 rows=11 loops=1)
-                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    ->  Materialize  (cost=4.16..9.51 rows=2 width=80) (actual time=0.006..0.006 rows=7 loops=12)
                           Buffers: shared hit=2
-                          ->  Bitmap Heap Scan on source_account a  (cost=4.16..9.50 rows=2 width=80) (actual time=0.059..0.062 rows=11 loops=1)
+                          ->  Bitmap Heap Scan on source_account a  (cost=4.16..9.50 rows=2 width=80) (actual time=0.032..0.034 rows=11 loops=1)
                                 Recheck Cond: (brand_id = 'b1'::text)
                                 Heap Blocks: exact=1
                                 Buffers: shared hit=2
-                                ->  Bitmap Index Scan on source_account_brand_id_source_code_key  (cost=0.00..4.16 rows=2 width=0) (actual time=0.044..0.044 rows=11 loops=1)
+                                ->  Bitmap Index Scan on source_account_brand_id_source_code_key  (cost=0.00..4.16 rows=2 width=0) (actual time=0.020..0.020 rows=11 loops=1)
                                       Index Cond: (brand_id = 'b1'::text)
                                       Buffers: shared hit=1
-              ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=32) (actual time=0.009..0.009 rows=1 loops=6)
+              ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=32) (actual time=0.012..0.012 rows=1 loops=6)
                     Index Cond: (code = a.source_code)
                     Filter: (kind = 'sales'::source_kind)
                     Rows Removed by Filter: 0
                     Buffers: shared hit=12
         SubPlan 1
-          ->  Aggregate  (cost=15.81..15.82 rows=1 width=32) (actual time=0.011..0.011 rows=1 loops=4)
-                Buffers: shared hit=8
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..15.79 rows=5 width=8) (actual time=0.009..0.009 rows=0 loops=4)
+          ->  Aggregate  (cost=6.43..6.44 rows=1 width=32) (actual time=0.013..0.013 rows=1 loops=4)
+                Buffers: shared hit=9
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..6.43 rows=1 width=8) (actual time=0.010..0.010 rows=1 loops=4)
                       Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day) AND (status = 'cancelled'::order_status))
-                      Buffers: shared hit=8
+                      Buffers: shared hit=9
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.011..0.011 rows=1 loops=4)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.014..0.015 rows=1 loops=4)
                 Buffers: shared hit=8
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.009..0.009 rows=1 loops=4)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.012..0.012 rows=1 loops=4)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=8
         SubPlan 3
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=4)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.017..0.017 rows=1 loops=4)
                 Buffers: shared hit=8
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=4)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.016..0.016 rows=1 loops=4)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=8
         SubPlan 4
@@ -2281,9 +2283,9 @@ Nested Loop  (cost=197.55..197.62 rows=1 width=99) (actual time=1.122..1.139 row
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=8
         SubPlan 6
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.004 rows=1 loops=4)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=1 loops=4)
                 Buffers: shared hit=8
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=4)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=4)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=8
         SubPlan 7
@@ -2292,25 +2294,25 @@ Nested Loop  (cost=197.55..197.62 rows=1 width=99) (actual time=1.122..1.139 row
                 ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=4)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=8
-  ->  Aggregate  (cost=97.40..97.42 rows=1 width=36) (actual time=0.469..0.470 rows=1 loops=1)
+  ->  Aggregate  (cost=86.81..86.83 rows=1 width=36) (actual time=0.279..0.280 rows=1 loops=1)
         Buffers: shared hit=26
-        ->  Nested Loop  (cost=9.68..35.19 rows=1 width=44) (actual time=0.130..0.400 rows=2 loops=1)
+        ->  Nested Loop  (cost=4.31..34.04 rows=1 width=44) (actual time=0.123..0.245 rows=2 loops=1)
               Buffers: shared hit=20
-              ->  Hash Join  (cost=9.53..23.81 rows=1 width=76) (actual time=0.114..0.359 rows=6 loops=1)
-                    Hash Cond: (t_1.account_id = a_1.id)
+              ->  Nested Loop  (cost=4.16..22.66 rows=1 width=76) (actual time=0.096..0.209 rows=6 loops=1)
+                    Join Filter: (t_1.account_id = a_1.id)
+                    Rows Removed by Join Filter: 81
                     Buffers: shared hit=8
-                    ->  Seq Scan on daily_total t_1  (cost=0.00..14.25 rows=12 width=44) (actual time=0.035..0.273 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t_1  (cost=0.00..12.98 rows=6 width=44) (actual time=0.045..0.157 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Hash  (cost=9.50..9.50 rows=2 width=48) (actual time=0.035..0.036 rows=11 loops=1)
-                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    ->  Materialize  (cost=4.16..9.51 rows=2 width=48) (actual time=0.003..0.003 rows=7 loops=12)
                           Buffers: shared hit=2
-                          ->  Bitmap Heap Scan on source_account a_1  (cost=4.16..9.50 rows=2 width=48) (actual time=0.021..0.023 rows=11 loops=1)
+                          ->  Bitmap Heap Scan on source_account a_1  (cost=4.16..9.50 rows=2 width=48) (actual time=0.019..0.020 rows=11 loops=1)
                                 Recheck Cond: (brand_id = 'b1'::text)
                                 Heap Blocks: exact=1
                                 Buffers: shared hit=2
-                                ->  Bitmap Index Scan on source_account_brand_id_source_code_key  (cost=0.00..4.16 rows=2 width=0) (actual time=0.010..0.010 rows=11 loops=1)
+                                ->  Bitmap Index Scan on source_account_brand_id_source_code_key  (cost=0.00..4.16 rows=2 width=0) (actual time=0.007..0.007 rows=11 loops=1)
                                       Index Cond: (brand_id = 'b1'::text)
                                       Buffers: shared hit=1
               ->  Index Scan using source_pkey on source s_1  (cost=0.15..8.17 rows=1 width=32) (actual time=0.005..0.005 rows=0 loops=6)
@@ -2319,20 +2321,20 @@ Nested Loop  (cost=197.55..197.62 rows=1 width=99) (actual time=1.122..1.139 row
                     Rows Removed by Filter: 1
                     Buffers: shared hit=12
         SubPlan 8
-          ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.025..0.025 rows=1 loops=2)
+          ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.013..0.013 rows=1 loops=2)
                 Buffers: shared hit=6
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..62.08 rows=37 width=8) (actual time=0.016..0.018 rows=5 loops=2)
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..52.65 rows=31 width=8) (actual time=0.009..0.010 rows=5 loops=2)
                       Index Cond: ((account_id = t_1.account_id) AND (business_day = t_1.business_day))
                       Buffers: shared hit=6
-Planning Time: 1.631 ms
-Execution Time: 1.561 ms
+Planning Time: 1.580 ms
+Execution Time: 1.823 ms
 ```
 
 </details>
 
 ### SC-2 · 기간 합 — 상품 거르기(묶음 집계 표) (`totals-product`)
 
-쿼리 1/1 · 실행 1.59ms
+쿼리 1/1 · 실행 1.53ms
 
 ```sql
 WITH s AS (
@@ -2381,41 +2383,41 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'product'` · `$2` = `'A2-05'` · `$3` = `'2026-12-24'` · `$4` = `'2026-12-24'` · `$5` = `'2026-12-24'` · `$6` = `'2026-12-24'` · `$7` = `'cogs_rate'` · `$8` = `'fee_rate'` · `$9` = `'shipping_won'`
+값: `$1` = `'product'` · `$2` = `'A2-05'` · `$3` = `'2026-12-25'` · `$4` = `'2026-12-25'` · `$5` = `'2026-12-25'` · `$6` = `'2026-12-25'` · `$7` = `'cogs_rate'` · `$8` = `'fee_rate'` · `$9` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=323.72..323.79 rows=1 width=99) (actual time=1.282..1.289 rows=1 loops=1)
-  Buffers: shared hit=172
-  ->  Aggregate  (cost=233.34..233.38 rows=1 width=63) (actual time=0.984..0.989 rows=1 loops=1)
-        Buffers: shared hit=106
-        ->  GroupAggregate  (cost=184.15..184.20 rows=1 width=100) (actual time=0.840..0.846 rows=2 loops=1)
+Nested Loop  (cost=342.49..342.56 rows=1 width=99) (actual time=1.086..1.092 rows=1 loops=1)
+  Buffers: shared hit=170
+  ->  Aggregate  (cost=257.81..257.85 rows=1 width=63) (actual time=0.830..0.833 rows=1 loops=1)
+        Buffers: shared hit=104
+        ->  GroupAggregate  (cost=208.62..208.67 rows=1 width=100) (actual time=0.677..0.681 rows=2 loops=1)
               Group Key: g.business_day, a.brand_id, a.source_code
-              Buffers: shared hit=86
-              ->  Sort  (cost=184.15..184.16 rows=1 width=92) (actual time=0.825..0.828 rows=3 loops=1)
+              Buffers: shared hit=84
+              ->  Sort  (cost=208.62..208.62 rows=1 width=92) (actual time=0.664..0.666 rows=2 loops=1)
                     Sort Key: g.business_day, a.brand_id, a.source_code
                     Sort Method: quicksort  Memory: 25kB
-                    Buffers: shared hit=86
-                    ->  Nested Loop  (cost=0.15..184.14 rows=1 width=92) (actual time=0.522..0.790 rows=3 loops=1)
-                          Buffers: shared hit=86
-                          ->  Seq Scan on daily_group_total g  (cost=0.00..175.94 rows=1 width=44) (actual time=0.476..0.739 rows=3 loops=1)
-                                Filter: ((group_key = 'A2-05'::text) AND (business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date) AND (group_kind = ('product'::cstring)::group_kind))
-                                Rows Removed by Filter: 2944
+                    Buffers: shared hit=84
+                    ->  Nested Loop  (cost=0.15..208.61 rows=1 width=92) (actual time=0.177..0.615 rows=2 loops=1)
+                          Buffers: shared hit=84
+                          ->  Seq Scan on daily_group_total g  (cost=0.00..200.40 rows=1 width=44) (actual time=0.155..0.582 rows=2 loops=1)
+                                Filter: ((group_key = 'A2-05'::text) AND (business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date) AND (group_kind = ('product'::cstring)::group_kind))
+                                Rows Removed by Filter: 2915
                                 Buffers: shared hit=80
-                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..8.17 rows=1 width=80) (actual time=0.014..0.015 rows=1 loops=3)
+                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..8.17 rows=1 width=80) (actual time=0.013..0.013 rows=1 loops=2)
                                 Index Cond: (id = g.account_id)
-                                Buffers: shared hit=6
+                                Buffers: shared hit=4
         SubPlan 1
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.016..0.016 rows=0 loops=2)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.020..0.020 rows=0 loops=2)
                 Buffers: shared hit=2
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.014..0.014 rows=0 loops=2)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.018..0.018 rows=0 loops=2)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= g.business_day))
                       Buffers: shared hit=2
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.009..0.009 rows=1 loops=2)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.011..0.011 rows=1 loops=2)
                 Buffers: shared hit=4
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.007..0.007 rows=1 loops=2)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.010..0.010 rows=1 loops=2)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= g.business_day))
                       Buffers: shared hit=4
         SubPlan 3
@@ -2439,25 +2441,25 @@ Nested Loop  (cost=323.72..323.79 rows=1 width=99) (actual time=1.282..1.289 row
         SubPlan 6
           ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=1 loops=2)
                 Buffers: shared hit=4
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=2)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=2)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= g.business_day))
                       Buffers: shared hit=4
-  ->  Aggregate  (cost=90.37..90.39 rows=1 width=36) (actual time=0.295..0.296 rows=1 loops=1)
+  ->  Aggregate  (cost=84.68..84.70 rows=1 width=36) (actual time=0.253..0.255 rows=1 loops=1)
         Buffers: shared hit=66
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=44) (actual time=0.061..0.247 rows=4 loops=1)
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=44) (actual time=0.068..0.209 rows=4 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=76) (actual time=0.043..0.209 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=76) (actual time=0.039..0.174 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=44) (actual time=0.028..0.167 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=44) (actual time=0.023..0.137 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=48) (actual time=0.003..0.003 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=48) (actual time=0.003..0.003 rows=1 loops=12)
                           Cache Key: t.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..3.50 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..4.83 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
                                 Index Cond: (id = t.account_id)
                                 Buffers: shared hit=24
               ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=0 loops=12)
@@ -2466,22 +2468,22 @@ Nested Loop  (cost=323.72..323.79 rows=1 width=99) (actual time=1.282..1.289 row
                     Rows Removed by Filter: 1
                     Buffers: shared hit=24
         SubPlan 7
-          ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.010..0.010 rows=1 loops=4)
+          ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.009..0.009 rows=1 loops=4)
                 Buffers: shared hit=12
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..62.08 rows=37 width=8) (actual time=0.007..0.008 rows=5 loops=4)
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..52.65 rows=31 width=8) (actual time=0.007..0.007 rows=5 loops=4)
                       Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day))
                       Buffers: shared hit=12
 Planning:
   Buffers: shared hit=5
-Planning Time: 1.585 ms
-Execution Time: 1.586 ms
+Planning Time: 1.283 ms
+Execution Time: 1.529 ms
 ```
 
 </details>
 
 ### SC-2 · 기간 합 — 캠페인 거르기(묶음 집계 표) (`totals-campaign`)
 
-쿼리 1/1 · 실행 2.52ms
+쿼리 1/1 · 실행 1.62ms
 
 ```sql
 WITH s AS (
@@ -2531,121 +2533,114 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'` · `$3` = `'G1-01'` · `$4` = `'2026-12-24'` · `$5` = `'2026-12-24'` · `$6` = `'cogs_rate'` · `$7` = `'fee_rate'` · `$8` = `'shipping_won'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'` · `$3` = `'G1-01'` · `$4` = `'2026-12-25'` · `$5` = `'2026-12-25'` · `$6` = `'cogs_rate'` · `$7` = `'fee_rate'` · `$8` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=270.98..271.05 rows=1 width=99) (actual time=1.995..2.016 rows=1 loops=1)
-  Buffers: shared hit=249
-  ->  Aggregate  (cost=93.12..93.16 rows=1 width=63) (actual time=1.094..1.109 rows=1 loops=1)
-        Buffers: shared hit=161
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=100) (actual time=0.232..0.520 rows=8 loops=1)
+Nested Loop  (cost=280.19..280.26 rows=1 width=99) (actual time=1.124..1.128 rows=1 loops=1)
+  Buffers: shared hit=245
+  ->  Aggregate  (cost=87.50..87.54 rows=1 width=63) (actual time=0.527..0.530 rows=1 loops=1)
+        Buffers: shared hit=160
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=100) (actual time=0.066..0.234 rows=8 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=100) (actual time=0.187..0.445 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=100) (actual time=0.052..0.201 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=36) (actual time=0.124..0.316 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=36) (actual time=0.026..0.146 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=80) (actual time=0.009..0.009 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=80) (actual time=0.004..0.004 rows=1 loops=12)
                           Cache Key: t.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..3.50 rows=1 width=80) (actual time=0.006..0.006 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..4.83 rows=1 width=80) (actual time=0.003..0.003 rows=1 loops=12)
                                 Index Cond: (id = t.account_id)
                                 Buffers: shared hit=24
-              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=12)
+              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=12)
                     Index Cond: (code = a.source_code)
                     Filter: (kind = 'sales'::source_kind)
                     Rows Removed by Filter: 0
                     Buffers: shared hit=24
         SubPlan 1
-          ->  Aggregate  (cost=15.81..15.82 rows=1 width=32) (actual time=0.024..0.024 rows=1 loops=8)
-                Buffers: shared hit=19
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..15.79 rows=5 width=8) (actual time=0.019..0.020 rows=1 loops=8)
+          ->  Aggregate  (cost=6.43..6.44 rows=1 width=32) (actual time=0.007..0.007 rows=1 loops=8)
+                Buffers: shared hit=18
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g_1  (cost=0.28..6.43 rows=1 width=8) (actual time=0.006..0.006 rows=1 loops=8)
                       Index Cond: ((account_id = t.account_id) AND (business_day = t.business_day) AND (status = 'cancelled'::order_status))
-                      Buffers: shared hit=19
+                      Buffers: shared hit=18
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.007..0.007 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 3
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.007..0.007 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.006..0.006 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 4
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.007..0.007 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_2  (cost=0.15..8.18 rows=1 width=20) (actual time=0.006..0.006 rows=1 loops=8)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 5
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.004 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.006..0.006 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 6
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.006 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 7
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.005 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
-  ->  Aggregate  (cost=177.86..177.88 rows=1 width=36) (actual time=0.895..0.899 rows=1 loops=1)
-        Buffers: shared hit=88
-        ->  GroupAggregate  (cost=177.77..177.83 rows=1 width=101) (actual time=0.885..0.889 rows=1 loops=1)
+  ->  Aggregate  (cost=192.69..192.72 rows=1 width=36) (actual time=0.595..0.596 rows=1 loops=1)
+        Buffers: shared hit=85
+        ->  GroupAggregate  (cost=192.61..192.66 rows=1 width=101) (actual time=0.592..0.593 rows=1 loops=1)
               Group Key: g.business_day, a_1.brand_id, a_1.source_code
-              Buffers: shared hit=88
-              ->  Sort  (cost=177.77..177.78 rows=1 width=100) (actual time=0.861..0.865 rows=1 loops=1)
+              Buffers: shared hit=85
+              ->  Sort  (cost=192.61..192.61 rows=1 width=100) (actual time=0.587..0.588 rows=1 loops=1)
                     Sort Key: g.business_day, a_1.brand_id, a_1.source_code
                     Sort Method: quicksort  Memory: 25kB
-                    Buffers: shared hit=88
-                    ->  Nested Loop  (cost=14.41..177.76 rows=1 width=100) (actual time=0.310..0.838 rows=1 loops=1)
+                    Buffers: shared hit=85
+                    ->  Nested Loop  (cost=0.42..192.60 rows=1 width=100) (actual time=0.182..0.575 rows=1 loops=1)
                           Join Filter: (g.account_id = a_1.id)
-                          Buffers: shared hit=88
-                          ->  Hash Join  (cost=14.25..176.50 rows=14 width=68) (actual time=0.274..0.799 rows=1 loops=1)
-                                Hash Cond: ((g.account_id = t_1.account_id) AND (g.business_day = t_1.business_day))
-                                Buffers: shared hit=86
-                                ->  Seq Scan on daily_group_total g  (cost=0.00..162.23 rows=3 width=52) (actual time=0.060..0.581 rows=1 loops=1)
-                                      Filter: ((group_kind = 'campaign'::group_kind) AND (group_key = 'G1-01'::text) AND (business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                                      Rows Removed by Filter: 2946
+                          Buffers: shared hit=85
+                          ->  Nested Loop  (cost=0.27..191.55 rows=3 width=68) (actual time=0.125..0.517 rows=1 loops=1)
+                                Buffers: shared hit=83
+                                ->  Seq Scan on daily_group_total g  (cost=0.00..183.20 rows=1 width=52) (actual time=0.052..0.443 rows=1 loops=1)
+                                      Filter: ((group_kind = 'campaign'::group_kind) AND (group_key = 'G1-01'::text) AND (business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                                      Rows Removed by Filter: 2916
                                       Buffers: shared hit=80
-                                ->  Hash  (cost=9.30..9.30 rows=330 width=20) (actual time=0.182..0.183 rows=435 loops=1)
-                                      Buckets: 1024  Batches: 1  Memory Usage: 31kB
-                                      Buffers: shared hit=6
-                                      ->  Seq Scan on daily_total t_1  (cost=0.00..9.30 rows=330 width=20) (actual time=0.014..0.080 rows=435 loops=1)
-                                            Buffers: shared hit=6
-                          ->  Memoize  (cost=0.16..0.32 rows=1 width=80) (actual time=0.031..0.032 rows=1 loops=1)
-                                Cache Key: t_1.account_id
-                                Cache Mode: logical
-                                Hits: 0  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                                ->  Index Only Scan using daily_total_pkey on daily_total t_1  (cost=0.27..8.29 rows=1 width=20) (actual time=0.071..0.071 rows=1 loops=1)
+                                      Index Cond: ((account_id = g.account_id) AND (business_day = g.business_day))
+                                      Heap Fetches: 1
+                                      Buffers: shared hit=3
+                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..0.34 rows=1 width=80) (actual time=0.056..0.056 rows=1 loops=1)
+                                Index Cond: (id = t_1.account_id)
                                 Buffers: shared hit=2
-                                ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..0.31 rows=1 width=80) (actual time=0.026..0.026 rows=1 loops=1)
-                                      Index Cond: (id = t_1.account_id)
-                                      Buffers: shared hit=2
 Planning:
   Buffers: shared hit=17
-Planning Time: 2.491 ms
-Execution Time: 2.519 ms
+Planning Time: 1.523 ms
+Execution Time: 1.618 ms
 ```
 
 </details>
 
 ### SC-2 · 기간 합 — 주문 상태 「정상」 (`totals-status`)
 
-쿼리 1/1 · 실행 1.70ms
+쿼리 1/1 · 실행 0.89ms
 
 ```sql
 WITH s AS (
@@ -2693,46 +2688,46 @@ WITH s AS (
   SELECT * FROM st CROSS JOIN at
 ```
 
-값: `$1` = `'2026-12-24'` · `$2` = `'2026-12-24'` · `$3` = `'2026-12-24'` · `$4` = `'2026-12-24'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
+값: `$1` = `'2026-12-25'` · `$2` = `'2026-12-25'` · `$3` = `'2026-12-25'` · `$4` = `'2026-12-25'` · `$5` = `'cogs_rate'` · `$6` = `'fee_rate'` · `$7` = `'shipping_won'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Nested Loop  (cost=167.67..167.74 rows=1 width=99) (actual time=1.106..1.119 rows=1 loops=1)
+Nested Loop  (cost=165.73..165.80 rows=1 width=99) (actual time=0.663..0.666 rows=1 loops=1)
   Buffers: shared hit=208
-  ->  Aggregate  (cost=77.30..77.33 rows=1 width=63) (actual time=0.730..0.739 rows=1 loops=1)
+  ->  Aggregate  (cost=81.05..81.09 rows=1 width=63) (actual time=0.429..0.432 rows=1 loops=1)
         Buffers: shared hit=142
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=84) (actual time=0.152..0.415 rows=8 loops=1)
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=84) (actual time=0.073..0.249 rows=8 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=84) (actual time=0.118..0.360 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=84) (actual time=0.055..0.209 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t  (cost=0.00..14.25 rows=12 width=36) (actual time=0.057..0.257 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t  (cost=0.00..12.98 rows=6 width=36) (actual time=0.030..0.158 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=80) (actual time=0.008..0.008 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=80) (actual time=0.004..0.004 rows=1 loops=12)
                           Cache Key: t.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..3.50 rows=1 width=80) (actual time=0.006..0.006 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..4.83 rows=1 width=80) (actual time=0.003..0.003 rows=1 loops=12)
                                 Index Cond: (id = t.account_id)
                                 Buffers: shared hit=24
-              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=12)
+              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=12)
                     Index Cond: (code = a.source_code)
                     Filter: (kind = 'sales'::source_kind)
                     Rows Removed by Filter: 0
                     Buffers: shared hit=24
         SubPlan 1
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.012..0.012 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.011..0.011 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 2
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.005..0.005 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_1  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 3
@@ -2742,61 +2737,61 @@ Nested Loop  (cost=167.67..167.74 rows=1 width=99) (actual time=1.106..1.119 row
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 4
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=0 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=8)
                 Buffers: shared hit=12
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=0 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_3  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=8)
                       Index Cond: ((kind = ('cogs_rate'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=12
         SubPlan 5
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
-                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
+                ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_4  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('fee_rate'::cstring)::cost_kind) AND (target = a.source_code) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
         SubPlan 6
-          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=8)
+          ->  Limit  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.003 rows=1 loops=8)
                 Buffers: shared hit=16
                 ->  Index Scan Backward using cost_rate_kind_target_effective_from_key on cost_rate c_5  (cost=0.15..8.18 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=8)
                       Index Cond: ((kind = ('shipping_won'::cstring)::cost_kind) AND (target = a.brand_id) AND (effective_from <= t.business_day))
                       Buffers: shared hit=16
-  ->  Aggregate  (cost=90.37..90.39 rows=1 width=36) (actual time=0.371..0.373 rows=1 loops=1)
+  ->  Aggregate  (cost=84.68..84.70 rows=1 width=36) (actual time=0.232..0.233 rows=1 loops=1)
         Buffers: shared hit=66
-        ->  Nested Loop  (cost=0.31..28.16 rows=1 width=44) (actual time=0.058..0.297 rows=4 loops=1)
+        ->  Nested Loop  (cost=0.31..31.91 rows=1 width=44) (actual time=0.051..0.182 rows=4 loops=1)
               Buffers: shared hit=54
-              ->  Nested Loop  (cost=0.16..24.46 rows=12 width=76) (actual time=0.048..0.258 rows=12 loops=1)
+              ->  Nested Loop  (cost=0.16..30.03 rows=6 width=76) (actual time=0.032..0.157 rows=12 loops=1)
                     Buffers: shared hit=30
-                    ->  Seq Scan on daily_total t_1  (cost=0.00..14.25 rows=12 width=44) (actual time=0.028..0.199 rows=12 loops=1)
-                          Filter: ((business_day >= ('2026-12-24'::cstring)::date) AND (business_day <= ('2026-12-24'::cstring)::date))
-                          Rows Removed by Filter: 423
+                    ->  Seq Scan on daily_total t_1  (cost=0.00..12.98 rows=6 width=44) (actual time=0.022..0.128 rows=12 loops=1)
+                          Filter: ((business_day >= ('2026-12-25'::cstring)::date) AND (business_day <= ('2026-12-25'::cstring)::date))
+                          Rows Removed by Filter: 420
                           Buffers: shared hit=6
-                    ->  Memoize  (cost=0.16..3.51 rows=1 width=48) (actual time=0.004..0.004 rows=1 loops=12)
+                    ->  Memoize  (cost=0.16..4.84 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=12)
                           Cache Key: t_1.account_id
                           Cache Mode: logical
                           Hits: 0  Misses: 12  Evictions: 0  Overflows: 0  Memory Usage: 2kB
                           Buffers: shared hit=24
-                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..3.50 rows=1 width=48) (actual time=0.003..0.003 rows=1 loops=12)
+                          ->  Index Scan using source_account_pkey on source_account a_1  (cost=0.15..4.83 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=12)
                                 Index Cond: (id = t_1.account_id)
                                 Buffers: shared hit=24
-              ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=0 loops=12)
+              ->  Index Scan using source_pkey on source s_1  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=0 loops=12)
                     Index Cond: (code = a_1.source_code)
                     Filter: (kind = 'ad'::source_kind)
                     Rows Removed by Filter: 1
                     Buffers: shared hit=24
         SubPlan 7
-          ->  Aggregate  (cost=62.18..62.19 rows=1 width=32) (actual time=0.015..0.015 rows=1 loops=4)
+          ->  Aggregate  (cost=52.73..52.74 rows=1 width=32) (actual time=0.011..0.011 rows=1 loops=4)
                 Buffers: shared hit=12
-                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..62.08 rows=37 width=8) (actual time=0.011..0.012 rows=5 loops=4)
+                ->  Index Scan using daily_group_total_pkey on daily_group_total g  (cost=0.28..52.65 rows=31 width=8) (actual time=0.009..0.010 rows=5 loops=4)
                       Index Cond: ((account_id = t_1.account_id) AND (business_day = t_1.business_day))
                       Buffers: shared hit=12
-Planning Time: 1.435 ms
-Execution Time: 1.702 ms
+Planning Time: 1.751 ms
+Execution Time: 0.893 ms
 ```
 
 </details>
 
 ### SC-3 · 실행 목록(실행마다 가져온 건수 · 새로 들어감 · 중복 · 옛 판 · 재시도 · 상태) — 전체 수 + 한 쪽 (`runs`)
 
-쿼리 1/2 · 실행 2.98ms
+쿼리 1/2 · 실행 3.07ms
 
 ```sql
 SELECT count(*)::int AS n FROM (
@@ -2866,69 +2861,75 @@ WHERE ($2 = 'all' OR trigger = $2)
 <details><summary>실행 계획</summary>
 
 ```text
-Aggregate  (cost=260.30..260.32 rows=1 width=4) (actual time=2.377..2.387 rows=1 loops=1)
-  Buffers: shared hit=1437
-  ->  CTE Scan on x  (cost=260.17..260.25 rows=4 width=368) (actual time=2.045..2.382 rows=4 loops=1)
-        Buffers: shared hit=1437
+Aggregate  (cost=270.37..270.38 rows=1 width=4) (actual time=2.484..2.492 rows=1 loops=1)
+  Buffers: shared hit=1433
+  ->  CTE Scan on x  (cost=270.24..270.32 rows=4 width=368) (actual time=2.115..2.487 rows=4 loops=1)
+        Buffers: shared hit=1433
         CTE runs
-          ->  GroupAggregate  (cost=47.41..192.66 rows=2 width=244) (actual time=2.027..2.106 rows=2 loops=1)
+          ->  GroupAggregate  (cost=48.43..195.30 rows=2 width=244) (actual time=2.099..2.166 rows=2 loops=1)
                 Group Key: t.id, o.display_name
-                Buffers: shared hit=1409
-                ->  Sort  (cost=47.41..47.42 rows=2 width=148) (actual time=0.215..0.222 rows=22 loops=1)
+                Buffers: shared hit=1396
+                ->  Incremental Sort  (cost=48.43..56.74 rows=2 width=148) (actual time=0.470..0.475 rows=22 loops=1)
                       Sort Key: t.id, o.display_name, (CASE j.status WHEN 'failed_final'::job_status THEN 0 WHEN 'retry_wait'::job_status THEN 1 WHEN 'running'::job_status THEN 2 WHEN 'queued'::job_status THEN 3 WHEN 'cancelled'::job_status THEN 4 ELSE 5 END), j.id
-                      Sort Method: quicksort  Memory: 28kB
-                      Buffers: shared hit=19
-                      ->  Nested Loop Left Join  (cost=16.47..47.40 rows=2 width=148) (actual time=0.056..0.131 rows=22 loops=1)
-                            Buffers: shared hit=16
-                            ->  Hash Right Join  (cost=16.32..31.04 rows=2 width=148) (actual time=0.044..0.086 rows=22 loops=1)
-                                  Hash Cond: (j.trigger_id = t.id)
-                                  Buffers: shared hit=14
-                                  ->  Seq Scan on collect_job j  (cost=0.00..14.36 rows=136 width=72) (actual time=0.005..0.032 rows=22 loops=1)
-                                        Buffers: shared hit=13
-                                  ->  Hash  (cost=16.30..16.30 rows=2 width=92) (actual time=0.026..0.027 rows=2 loops=1)
-                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                      Presorted Key: t.id
+                      Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+                      Buffers: shared hit=28
+                      ->  Nested Loop Left Join  (cost=40.19..56.65 rows=2 width=148) (actual time=0.302..0.348 rows=22 loops=1)
+                            Buffers: shared hit=25
+                            ->  Merge Left Join  (cost=40.04..40.29 rows=2 width=148) (actual time=0.249..0.260 rows=22 loops=1)
+                                  Merge Cond: (t.id = j.trigger_id)
+                                  Buffers: shared hit=23
+                                  ->  Sort  (cost=16.31..16.32 rows=2 width=92) (actual time=0.041..0.042 rows=2 loops=1)
+                                        Sort Key: t.id
+                                        Sort Method: quicksort  Memory: 25kB
                                         Buffers: shared hit=1
-                                        ->  Seq Scan on trigger_log t  (cost=0.00..16.30 rows=2 width=92) (actual time=0.018..0.019 rows=2 loops=1)
+                                        ->  Seq Scan on trigger_log t  (cost=0.00..16.30 rows=2 width=92) (actual time=0.028..0.029 rows=2 loops=1)
                                               Filter: ((kind <> 'rerun'::trigger_kind) AND (received_at >= '-infinity'::timestamp with time zone) AND (received_at < 'infinity'::timestamp with time zone))
                                               Buffers: shared hit=1
-                            ->  Index Scan using operator_pkey on operator o  (cost=0.15..8.17 rows=1 width=64) (actual time=0.001..0.001 rows=0 loops=22)
+                                  ->  Sort  (cost=23.73..23.85 rows=46 width=72) (actual time=0.202..0.204 rows=22 loops=1)
+                                        Sort Key: j.trigger_id
+                                        Sort Method: quicksort  Memory: 26kB
+                                        Buffers: shared hit=22
+                                        ->  Seq Scan on collect_job j  (cost=0.00..22.46 rows=46 width=72) (actual time=0.012..0.071 rows=22 loops=1)
+                                              Buffers: shared hit=22
+                            ->  Index Scan using operator_pkey on operator o  (cost=0.15..8.17 rows=1 width=64) (actual time=0.003..0.003 rows=0 loops=22)
                                   Index Cond: (id = t.operator_id)
                                   Buffers: shared hit=2
                 SubPlan 1
-                  ->  Aggregate  (cost=72.45..72.46 rows=1 width=8) (actual time=0.080..0.080 rows=1 loops=22)
-                        Buffers: shared hit=1386
-                        ->  Seq Scan on job_event e  (cost=0.00..72.45 rows=1 width=0) (actual time=0.079..0.079 rows=0 loops=22)
+                  ->  Aggregate  (cost=69.11..69.12 rows=1 width=8) (actual time=0.071..0.071 rows=1 loops=22)
+                        Buffers: shared hit=1364
+                        ->  Seq Scan on job_event e  (cost=0.00..69.11 rows=1 width=0) (actual time=0.070..0.070 rows=0 loops=22)
                               Filter: ((job_id = j.id) AND (type = 'failed_final'::job_event_type))
-                              Rows Removed by Filter: 506
-                              Buffers: shared hit=1386
+                              Rows Removed by Filter: 497
+                              Buffers: shared hit=1364
         CTE x
-          ->  Append  (cost=0.00..67.52 rows=4 width=368) (actual time=2.041..2.364 rows=4 loops=1)
-                Buffers: shared hit=1437
-                ->  CTE Scan on runs  (cost=0.00..0.12 rows=2 width=368) (actual time=2.040..2.116 rows=2 loops=1)
-                      Buffers: shared hit=1409
-                ->  Nested Loop Left Join  (cost=33.47..67.37 rows=2 width=368) (actual time=0.230..0.244 rows=2 loops=1)
-                      Buffers: shared hit=28
-                      ->  Nested Loop Left Join  (cost=33.32..66.75 rows=2 width=208) (actual time=0.211..0.223 rows=2 loops=1)
-                            Buffers: shared hit=24
-                            ->  Hash Right Join  (cost=33.17..50.39 rows=2 width=208) (actual time=0.152..0.161 rows=2 loops=1)
+          ->  Append  (cost=0.00..74.94 rows=4 width=368) (actual time=2.110..2.473 rows=4 loops=1)
+                Buffers: shared hit=1433
+                ->  CTE Scan on runs  (cost=0.00..0.12 rows=2 width=368) (actual time=2.110..2.177 rows=2 loops=1)
+                      Buffers: shared hit=1396
+                ->  Nested Loop Left Join  (cost=40.90..74.80 rows=2 width=368) (actual time=0.282..0.294 rows=2 loops=1)
+                      Buffers: shared hit=37
+                      ->  Nested Loop Left Join  (cost=40.75..74.17 rows=2 width=208) (actual time=0.268..0.278 rows=2 loops=1)
+                            Buffers: shared hit=33
+                            ->  Hash Right Join  (cost=40.59..57.81 rows=2 width=208) (actual time=0.255..0.263 rows=2 loops=1)
                                   Hash Cond: ((sa.id)::text = COALESCE((a.detail ->> 'accountId'::text), (j_1.account_id)::text))
-                                  Buffers: shared hit=20
-                                  ->  Seq Scan on source_account sa  (cost=0.00..13.60 rows=360 width=80) (actual time=0.005..0.008 rows=22 loops=1)
+                                  Buffers: shared hit=29
+                                  ->  Seq Scan on source_account sa  (cost=0.00..13.60 rows=360 width=80) (actual time=0.007..0.009 rows=22 loops=1)
                                         Buffers: shared hit=1
-                                  ->  Hash  (cost=33.16..33.16 rows=1 width=160) (actual time=0.122..0.124 rows=2 loops=1)
+                                  ->  Hash  (cost=40.58..40.58 rows=1 width=160) (actual time=0.199..0.200 rows=2 loops=1)
                                         Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                        Buffers: shared hit=19
-                                        ->  Nested Loop  (cost=9.72..33.16 rows=1 width=160) (actual time=0.109..0.115 rows=2 loops=1)
-                                              Buffers: shared hit=19
-                                              ->  Hash Right Join  (cost=9.57..24.96 rows=1 width=160) (actual time=0.091..0.095 rows=2 loops=1)
+                                        Buffers: shared hit=28
+                                        ->  Nested Loop  (cost=9.72..40.58 rows=1 width=160) (actual time=0.166..0.172 rows=2 loops=1)
+                                              Buffers: shared hit=28
+                                              ->  Hash Right Join  (cost=9.57..32.39 rows=1 width=160) (actual time=0.153..0.157 rows=2 loops=1)
                                                     Hash Cond: ((j_1.id)::text = (a.detail ->> 'jobId'::text))
-                                                    Buffers: shared hit=15
-                                                    ->  Seq Scan on collect_job j_1  (cost=0.00..14.36 rows=136 width=32) (actual time=0.007..0.025 rows=22 loops=1)
-                                                          Buffers: shared hit=13
-                                                    ->  Hash  (cost=9.56..9.56 rows=1 width=144) (actual time=0.037..0.037 rows=2 loops=1)
+                                                    Buffers: shared hit=24
+                                                    ->  Seq Scan on collect_job j_1  (cost=0.00..22.46 rows=46 width=32) (actual time=0.006..0.029 rows=22 loops=1)
+                                                          Buffers: shared hit=22
+                                                    ->  Hash  (cost=9.56..9.56 rows=1 width=144) (actual time=0.059..0.059 rows=2 loops=1)
                                                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                           Buffers: shared hit=2
-                                                          ->  Bitmap Heap Scan on operator_action a  (cost=4.21..9.56 rows=1 width=144) (actual time=0.030..0.031 rows=2 loops=1)
+                                                          ->  Bitmap Heap Scan on operator_action a  (cost=4.21..9.56 rows=1 width=144) (actual time=0.051..0.052 rows=2 loops=1)
                                                                 Recheck Cond: ((occurred_at >= '-infinity'::timestamp with time zone) AND (occurred_at < 'infinity'::timestamp with time zone))
                                                                 Filter: (kind = ANY ('{job.rerun,job.ack,check.ack,run.cancel,source.pause,source.resume,source.threshold,source.reconnect,source.connect,source.auto_paused,source.secret,file.upload,file.rows,fault.set,fault.clear}'::text[]))
                                                                 Rows Removed by Filter: 9
@@ -2937,24 +2938,24 @@ Aggregate  (cost=260.30..260.32 rows=1 width=4) (actual time=2.377..2.387 rows=1
                                                                 ->  Bitmap Index Scan on operator_action_occurred_at_idx  (cost=0.00..4.17 rows=2 width=0) (actual time=0.009..0.009 rows=11 loops=1)
                                                                       Index Cond: ((occurred_at >= '-infinity'::timestamp with time zone) AND (occurred_at < 'infinity'::timestamp with time zone))
                                                                       Buffers: shared hit=1
-                                              ->  Index Scan using operator_pkey on operator o_1  (cost=0.15..8.17 rows=1 width=64) (actual time=0.008..0.008 rows=1 loops=2)
+                                              ->  Index Scan using operator_pkey on operator o_1  (cost=0.15..8.17 rows=1 width=64) (actual time=0.006..0.006 rows=1 loops=2)
                                                     Index Cond: (id = a.operator_id)
                                                     Buffers: shared hit=4
-                            ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=64) (actual time=0.029..0.029 rows=1 loops=2)
+                            ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=64) (actual time=0.006..0.006 rows=1 loops=2)
                                   Index Cond: (code = COALESCE(sa.source_code, (a.detail ->> 'source'::text)))
                                   Buffers: shared hit=4
-                      ->  Index Scan using brand_pkey on brand b  (cost=0.15..0.30 rows=1 width=64) (actual time=0.006..0.006 rows=1 loops=2)
+                      ->  Index Scan using brand_pkey on brand b  (cost=0.15..0.30 rows=1 width=64) (actual time=0.005..0.005 rows=1 loops=2)
                             Index Cond: (id = sa.brand_id)
                             Buffers: shared hit=4
 Planning:
   Buffers: shared hit=202
-Planning Time: 3.749 ms
-Execution Time: 2.977 ms
+Planning Time: 3.073 ms
+Execution Time: 3.072 ms
 ```
 
 </details>
 
-쿼리 2/2 · 실행 3.22ms
+쿼리 2/2 · 실행 2.58ms
 
 ```sql
 WITH runs AS (
@@ -3023,101 +3024,107 @@ WHERE ($2 = 'all' OR trigger = $2)
 <details><summary>실행 계획</summary>
 
 ```text
-Limit  (cost=260.29..260.30 rows=4 width=368) (actual time=2.679..2.690 rows=4 loops=1)
-  Buffers: shared hit=1430
+Limit  (cost=270.36..270.37 rows=4 width=368) (actual time=2.265..2.278 rows=4 loops=1)
+  Buffers: shared hit=1426
   CTE runs
-    ->  GroupAggregate  (cost=47.41..192.66 rows=2 width=244) (actual time=2.277..2.394 rows=2 loops=1)
+    ->  GroupAggregate  (cost=48.43..195.30 rows=2 width=244) (actual time=1.617..1.706 rows=2 loops=1)
           Group Key: t.id, o.display_name
-          Buffers: shared hit=1402
-          ->  Sort  (cost=47.41..47.42 rows=2 width=148) (actual time=0.255..0.266 rows=22 loops=1)
+          Buffers: shared hit=1389
+          ->  Incremental Sort  (cost=48.43..56.74 rows=2 width=148) (actual time=0.174..0.181 rows=22 loops=1)
                 Sort Key: t.id, o.display_name, (CASE j.status WHEN 'failed_final'::job_status THEN 0 WHEN 'retry_wait'::job_status THEN 1 WHEN 'running'::job_status THEN 2 WHEN 'queued'::job_status THEN 3 WHEN 'cancelled'::job_status THEN 4 ELSE 5 END), j.id
-                Sort Method: quicksort  Memory: 28kB
-                Buffers: shared hit=16
-                ->  Nested Loop Left Join  (cost=16.47..47.40 rows=2 width=148) (actual time=0.097..0.198 rows=22 loops=1)
-                      Buffers: shared hit=16
-                      ->  Hash Right Join  (cost=16.32..31.04 rows=2 width=148) (actual time=0.079..0.148 rows=22 loops=1)
-                            Hash Cond: (j.trigger_id = t.id)
-                            Buffers: shared hit=14
-                            ->  Seq Scan on collect_job j  (cost=0.00..14.36 rows=136 width=72) (actual time=0.010..0.060 rows=22 loops=1)
-                                  Buffers: shared hit=13
-                            ->  Hash  (cost=16.30..16.30 rows=2 width=92) (actual time=0.051..0.052 rows=2 loops=1)
-                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                Presorted Key: t.id
+                Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+                Buffers: shared hit=25
+                ->  Nested Loop Left Join  (cost=40.19..56.65 rows=2 width=148) (actual time=0.099..0.127 rows=22 loops=1)
+                      Buffers: shared hit=25
+                      ->  Merge Left Join  (cost=40.04..40.29 rows=2 width=148) (actual time=0.091..0.100 rows=22 loops=1)
+                            Merge Cond: (t.id = j.trigger_id)
+                            Buffers: shared hit=23
+                            ->  Sort  (cost=16.31..16.32 rows=2 width=92) (actual time=0.024..0.026 rows=2 loops=1)
+                                  Sort Key: t.id
+                                  Sort Method: quicksort  Memory: 25kB
                                   Buffers: shared hit=1
-                                  ->  Seq Scan on trigger_log t  (cost=0.00..16.30 rows=2 width=92) (actual time=0.030..0.032 rows=2 loops=1)
+                                  ->  Seq Scan on trigger_log t  (cost=0.00..16.30 rows=2 width=92) (actual time=0.012..0.014 rows=2 loops=1)
                                         Filter: ((kind <> 'rerun'::trigger_kind) AND (received_at >= '-infinity'::timestamp with time zone) AND (received_at < 'infinity'::timestamp with time zone))
                                         Buffers: shared hit=1
+                            ->  Sort  (cost=23.73..23.85 rows=46 width=72) (actual time=0.061..0.063 rows=22 loops=1)
+                                  Sort Key: j.trigger_id
+                                  Sort Method: quicksort  Memory: 26kB
+                                  Buffers: shared hit=22
+                                  ->  Seq Scan on collect_job j  (cost=0.00..22.46 rows=46 width=72) (actual time=0.006..0.050 rows=22 loops=1)
+                                        Buffers: shared hit=22
                       ->  Index Scan using operator_pkey on operator o  (cost=0.15..8.17 rows=1 width=64) (actual time=0.001..0.001 rows=0 loops=22)
                             Index Cond: (id = t.operator_id)
                             Buffers: shared hit=2
           SubPlan 1
-            ->  Aggregate  (cost=72.45..72.46 rows=1 width=8) (actual time=0.090..0.090 rows=1 loops=22)
-                  Buffers: shared hit=1386
-                  ->  Seq Scan on job_event e  (cost=0.00..72.45 rows=1 width=0) (actual time=0.087..0.087 rows=0 loops=22)
+            ->  Aggregate  (cost=69.11..69.12 rows=1 width=8) (actual time=0.066..0.066 rows=1 loops=22)
+                  Buffers: shared hit=1364
+                  ->  Seq Scan on job_event e  (cost=0.00..69.11 rows=1 width=0) (actual time=0.065..0.065 rows=0 loops=22)
                         Filter: ((job_id = j.id) AND (type = 'failed_final'::job_event_type))
-                        Rows Removed by Filter: 506
-                        Buffers: shared hit=1386
+                        Rows Removed by Filter: 497
+                        Buffers: shared hit=1364
   CTE x
-    ->  Append  (cost=0.00..67.52 rows=4 width=368) (actual time=2.293..2.649 rows=4 loops=1)
-          Buffers: shared hit=1430
-          ->  CTE Scan on runs  (cost=0.00..0.12 rows=2 width=368) (actual time=2.292..2.409 rows=2 loops=1)
-                Buffers: shared hit=1402
-          ->  Nested Loop Left Join  (cost=33.47..67.37 rows=2 width=368) (actual time=0.224..0.236 rows=2 loops=1)
-                Buffers: shared hit=28
-                ->  Nested Loop Left Join  (cost=33.32..66.75 rows=2 width=208) (actual time=0.210..0.220 rows=2 loops=1)
-                      Buffers: shared hit=24
-                      ->  Hash Right Join  (cost=33.17..50.39 rows=2 width=208) (actual time=0.196..0.203 rows=2 loops=1)
+    ->  Append  (cost=0.00..74.94 rows=4 width=368) (actual time=1.634..2.219 rows=4 loops=1)
+          Buffers: shared hit=1426
+          ->  CTE Scan on runs  (cost=0.00..0.12 rows=2 width=368) (actual time=1.633..1.719 rows=2 loops=1)
+                Buffers: shared hit=1389
+          ->  Nested Loop Left Join  (cost=40.90..74.80 rows=2 width=368) (actual time=0.480..0.497 rows=2 loops=1)
+                Buffers: shared hit=37
+                ->  Nested Loop Left Join  (cost=40.75..74.17 rows=2 width=208) (actual time=0.429..0.444 rows=2 loops=1)
+                      Buffers: shared hit=33
+                      ->  Hash Right Join  (cost=40.59..57.81 rows=2 width=208) (actual time=0.338..0.349 rows=2 loops=1)
                             Hash Cond: ((sa.id)::text = COALESCE((a.detail ->> 'accountId'::text), (j_1.account_id)::text))
-                            Buffers: shared hit=20
-                            ->  Seq Scan on source_account sa  (cost=0.00..13.60 rows=360 width=80) (actual time=0.006..0.009 rows=22 loops=1)
+                            Buffers: shared hit=29
+                            ->  Seq Scan on source_account sa  (cost=0.00..13.60 rows=360 width=80) (actual time=0.008..0.011 rows=22 loops=1)
                                   Buffers: shared hit=1
-                            ->  Hash  (cost=33.16..33.16 rows=1 width=160) (actual time=0.150..0.151 rows=2 loops=1)
+                            ->  Hash  (cost=40.58..40.58 rows=1 width=160) (actual time=0.294..0.296 rows=2 loops=1)
                                   Buckets: 1024  Batches: 1  Memory Usage: 9kB
-                                  Buffers: shared hit=19
-                                  ->  Nested Loop  (cost=9.72..33.16 rows=1 width=160) (actual time=0.125..0.131 rows=2 loops=1)
-                                        Buffers: shared hit=19
-                                        ->  Hash Right Join  (cost=9.57..24.96 rows=1 width=160) (actual time=0.100..0.104 rows=2 loops=1)
+                                  Buffers: shared hit=28
+                                  ->  Nested Loop  (cost=9.72..40.58 rows=1 width=160) (actual time=0.251..0.263 rows=2 loops=1)
+                                        Buffers: shared hit=28
+                                        ->  Hash Right Join  (cost=9.57..32.39 rows=1 width=160) (actual time=0.212..0.217 rows=2 loops=1)
                                               Hash Cond: ((j_1.id)::text = (a.detail ->> 'jobId'::text))
-                                              Buffers: shared hit=15
-                                              ->  Seq Scan on collect_job j_1  (cost=0.00..14.36 rows=136 width=32) (actual time=0.010..0.030 rows=22 loops=1)
-                                                    Buffers: shared hit=13
-                                              ->  Hash  (cost=9.56..9.56 rows=1 width=144) (actual time=0.047..0.048 rows=2 loops=1)
+                                              Buffers: shared hit=24
+                                              ->  Seq Scan on collect_job j_1  (cost=0.00..22.46 rows=46 width=32) (actual time=0.013..0.046 rows=22 loops=1)
+                                                    Buffers: shared hit=22
+                                              ->  Hash  (cost=9.56..9.56 rows=1 width=144) (actual time=0.147..0.148 rows=2 loops=1)
                                                     Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                     Buffers: shared hit=2
-                                                    ->  Bitmap Heap Scan on operator_action a  (cost=4.21..9.56 rows=1 width=144) (actual time=0.041..0.042 rows=2 loops=1)
+                                                    ->  Bitmap Heap Scan on operator_action a  (cost=4.21..9.56 rows=1 width=144) (actual time=0.112..0.114 rows=2 loops=1)
                                                           Recheck Cond: ((occurred_at >= '-infinity'::timestamp with time zone) AND (occurred_at < 'infinity'::timestamp with time zone))
                                                           Filter: (kind = ANY ('{job.rerun,job.ack,check.ack,run.cancel,source.pause,source.resume,source.threshold,source.reconnect,source.connect,source.auto_paused,source.secret,file.upload,file.rows,fault.set,fault.clear}'::text[]))
                                                           Rows Removed by Filter: 9
                                                           Heap Blocks: exact=1
                                                           Buffers: shared hit=2
-                                                          ->  Bitmap Index Scan on operator_action_occurred_at_idx  (cost=0.00..4.17 rows=2 width=0) (actual time=0.014..0.014 rows=11 loops=1)
+                                                          ->  Bitmap Index Scan on operator_action_occurred_at_idx  (cost=0.00..4.17 rows=2 width=0) (actual time=0.017..0.017 rows=11 loops=1)
                                                                 Index Cond: ((occurred_at >= '-infinity'::timestamp with time zone) AND (occurred_at < 'infinity'::timestamp with time zone))
                                                                 Buffers: shared hit=1
-                                        ->  Index Scan using operator_pkey on operator o_1  (cost=0.15..8.17 rows=1 width=64) (actual time=0.011..0.011 rows=1 loops=2)
+                                        ->  Index Scan using operator_pkey on operator o_1  (cost=0.15..8.17 rows=1 width=64) (actual time=0.020..0.020 rows=1 loops=2)
                                               Index Cond: (id = a.operator_id)
                                               Buffers: shared hit=4
-                      ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=64) (actual time=0.006..0.006 rows=1 loops=2)
+                      ->  Index Scan using source_pkey on source s  (cost=0.15..8.17 rows=1 width=64) (actual time=0.045..0.045 rows=1 loops=2)
                             Index Cond: (code = COALESCE(sa.source_code, (a.detail ->> 'source'::text)))
                             Buffers: shared hit=4
-                ->  Index Scan using brand_pkey on brand b  (cost=0.15..0.30 rows=1 width=64) (actual time=0.005..0.005 rows=1 loops=2)
+                ->  Index Scan using brand_pkey on brand b  (cost=0.15..0.30 rows=1 width=64) (actual time=0.022..0.022 rows=1 loops=2)
                       Index Cond: (id = sa.brand_id)
                       Buffers: shared hit=4
-  ->  Sort  (cost=0.12..0.13 rows=4 width=368) (actual time=2.676..2.677 rows=4 loops=1)
+  ->  Sort  (cost=0.12..0.13 rows=4 width=368) (actual time=2.264..2.264 rows=4 loops=1)
         Sort Key: x.at DESC, x.type DESC, x.id DESC
         Sort Method: quicksort  Memory: 26kB
-        Buffers: shared hit=1430
-        ->  CTE Scan on x  (cost=0.00..0.08 rows=4 width=368) (actual time=2.297..2.657 rows=4 loops=1)
-              Buffers: shared hit=1430
+        Buffers: shared hit=1426
+        ->  CTE Scan on x  (cost=0.00..0.08 rows=4 width=368) (actual time=1.664..2.251 rows=4 loops=1)
+              Buffers: shared hit=1426
 Planning:
   Buffers: shared hit=7
-Planning Time: 2.101 ms
-Execution Time: 3.222 ms
+Planning Time: 0.984 ms
+Execution Time: 2.583 ms
 ```
 
 </details>
 
 ### SC-3 · 오늘 실행 막대(두 시간 칸마다 작업 수 · 가장 나쁜 결과) (`today-hours`)
 
-쿼리 1/1 · 실행 1.28ms
+쿼리 1/1 · 실행 0.37ms
 
 ```sql
 SELECT (extract(hour FROM created_at AT TIME ZONE 'Asia/Seoul')::int / 2) * 2 AS h, count(*)::int AS n,
@@ -3126,29 +3133,29 @@ SELECT (extract(hour FROM created_at AT TIME ZONE 'Asia/Seoul')::int / 2) * 2 AS
 FROM collect_job WHERE created_at >= $1 GROUP BY 1
 ```
 
-값: `$1` = `'2026-12-24T15:00:00.000Z'`
+값: `$1` = `'2026-12-25T15:00:00.000Z'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-HashAggregate  (cost=19.12..19.14 rows=1 width=11) (actual time=1.213..1.215 rows=1 loops=1)
+HashAggregate  (cost=24.07..24.09 rows=1 width=11) (actual time=0.328..0.329 rows=1 loops=1)
   Group Key: (((EXTRACT(hour FROM (created_at AT TIME ZONE 'Asia/Seoul'::text)))::integer / 2) * 2)
   Batches: 1  Memory Usage: 24kB
-  Buffers: shared hit=13
-  ->  Seq Scan on collect_job  (cost=0.00..16.40 rows=136 width=8) (actual time=1.064..1.145 rows=22 loops=1)
-        Filter: (created_at >= '2026-12-24 15:00:00+00'::timestamp with time zone)
-        Buffers: shared hit=13
+  Buffers: shared hit=22
+  ->  Seq Scan on collect_job  (cost=0.00..23.15 rows=46 width=8) (actual time=0.258..0.313 rows=22 loops=1)
+        Filter: (created_at >= '2026-12-25 15:00:00+00'::timestamp with time zone)
+        Buffers: shared hit=22
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.180 ms
-Execution Time: 1.278 ms
+Planning Time: 0.146 ms
+Execution Time: 0.370 ms
 ```
 
 </details>
 
 ### SC-12 · 운영 지표(끝난 작업의 실패율 · 걸린 시간 중앙값 · 95번째 · 처리 건수 — 합계 · 날별 · 곳별 + 곳의 마지막 상태) — 「최근 30일」로 잼(화면 기본은 「최근 7일」 · 같은 SQL에 기간만 다름) (`metrics`)
 
-쿼리 1/4 · 실행 0.45ms
+쿼리 1/4 · 실행 0.34ms
 
 ```sql
 SELECT
@@ -3170,31 +3177,31 @@ WHERE j.kind <> 'file'
   AND (coalesce(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $2::date) x
 ```
 
-값: `$1` = `'2026-11-26'` · `$2` = `'2026-12-25'`
+값: `$1` = `'2026-11-27'` · `$2` = `'2026-12-26'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Aggregate  (cost=45.60..45.64 rows=1 width=32) (actual time=0.350..0.352 rows=1 loops=1)
-  Buffers: shared hit=108
-  ->  Nested Loop  (cost=18.40..45.54 rows=1 width=24) (actual time=0.080..0.224 rows=21 loops=1)
-        Buffers: shared hit=98
-        ->  Nested Loop  (cost=18.25..40.93 rows=15 width=56) (actual time=0.070..0.175 rows=21 loops=1)
-              Buffers: shared hit=56
-              ->  Hash Left Join  (cost=18.10..33.16 rows=15 width=40) (actual time=0.059..0.129 rows=21 loops=1)
+Aggregate  (cost=48.49..48.52 rows=1 width=32) (actual time=0.273..0.275 rows=1 loops=1)
+  Buffers: shared hit=117
+  ->  Nested Loop  (cost=18.40..48.42 rows=1 width=24) (actual time=0.052..0.185 rows=21 loops=1)
+        Buffers: shared hit=107
+        ->  Nested Loop  (cost=18.25..46.84 rows=5 width=56) (actual time=0.042..0.142 rows=21 loops=1)
+              Buffers: shared hit=65
+              ->  Hash Left Join  (cost=18.10..40.80 rows=5 width=40) (actual time=0.036..0.107 rows=21 loops=1)
                     Hash Cond: (j.trigger_id = t.id)
-                    Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-26'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-25'::cstring)::date))
-                    Buffers: shared hit=14
-                    ->  Seq Scan on collect_job j  (cost=0.00..14.70 rows=136 width=64) (actual time=0.018..0.048 rows=21 loops=1)
+                    Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-27'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-26'::cstring)::date))
+                    Buffers: shared hit=23
+                    ->  Seq Scan on collect_job j  (cost=0.00..22.57 rows=46 width=64) (actual time=0.011..0.049 rows=21 loops=1)
                           Filter: (kind <> 'file'::job_kind)
                           Rows Removed by Filter: 1
-                          Buffers: shared hit=13
-                    ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.012..0.013 rows=2 loops=1)
+                          Buffers: shared hit=22
+                    ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.007..0.007 rows=2 loops=1)
                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
                           Buffers: shared hit=1
-                          ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.007..0.008 rows=2 loops=1)
+                          ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.004..0.004 rows=2 loops=1)
                                 Buffers: shared hit=1
-              ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..0.52 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=21)
+              ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..1.21 rows=1 width=48) (actual time=0.001..0.001 rows=1 loops=21)
                     Index Cond: (id = j.account_id)
                     Buffers: shared hit=42
         ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=21)
@@ -3203,13 +3210,13 @@ Aggregate  (cost=45.60..45.64 rows=1 width=32) (actual time=0.350..0.352 rows=1 
               Buffers: shared hit=42
 Planning:
   Buffers: shared hit=12
-Planning Time: 0.545 ms
-Execution Time: 0.450 ms
+Planning Time: 0.449 ms
+Execution Time: 0.337 ms
 ```
 
 </details>
 
-쿼리 2/4 · 실행 1.10ms
+쿼리 2/4 · 실행 0.51ms
 
 ```sql
 SELECT d.day::date::text AS day, c.jobs, c.failed, c.fetched, c.p50, c.p95
@@ -3232,64 +3239,64 @@ WHERE j.kind <> 'file'
      ORDER BY d.day
 ```
 
-값: `$1` = `'2026-11-26'` · `$2` = `'2026-12-25'`
+값: `$1` = `'2026-11-27'` · `$2` = `'2026-12-26'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-Sort  (cost=115.83..118.33 rows=1000 width=68) (actual time=0.939..0.950 rows=30 loops=1)
+Sort  (cost=118.71..121.21 rows=1000 width=68) (actual time=0.410..0.414 rows=30 loops=1)
   Sort Key: d.day
   Sort Method: quicksort  Memory: 26kB
-  Buffers: shared hit=98
-  ->  Hash Left Join  (cost=45.69..66.00 rows=1000 width=68) (actual time=0.898..0.929 rows=30 loops=1)
+  Buffers: shared hit=107
+  ->  Hash Left Join  (cost=48.57..68.89 rows=1000 width=68) (actual time=0.385..0.401 rows=30 loops=1)
         Hash Cond: ((d.day)::date = c.day)
-        Buffers: shared hit=98
-        ->  Function Scan on generate_series d  (cost=0.02..10.02 rows=1000 width=8) (actual time=0.029..0.034 rows=30 loops=1)
-        ->  Hash  (cost=45.66..45.66 rows=1 width=32) (actual time=0.850..0.857 rows=1 loops=1)
+        Buffers: shared hit=107
+        ->  Function Scan on generate_series d  (cost=0.02..10.02 rows=1000 width=8) (actual time=0.022..0.024 rows=30 loops=1)
+        ->  Hash  (cost=48.54..48.54 rows=1 width=32) (actual time=0.318..0.319 rows=1 loops=1)
               Buckets: 1024  Batches: 1  Memory Usage: 9kB
-              Buffers: shared hit=98
-              ->  Subquery Scan on c  (cost=45.55..45.66 rows=1 width=32) (actual time=0.701..0.712 rows=1 loops=1)
-                    Buffers: shared hit=98
-                    ->  GroupAggregate  (cost=45.55..45.65 rows=1 width=32) (actual time=0.700..0.708 rows=1 loops=1)
+              Buffers: shared hit=107
+              ->  Subquery Scan on c  (cost=48.44..48.54 rows=1 width=32) (actual time=0.313..0.315 rows=1 loops=1)
+                    Buffers: shared hit=107
+                    ->  GroupAggregate  (cost=48.44..48.53 rows=1 width=32) (actual time=0.313..0.314 rows=1 loops=1)
                           Group Key: (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date)
-                          Buffers: shared hit=98
-                          ->  Sort  (cost=45.55..45.56 rows=1 width=28) (actual time=0.327..0.337 rows=21 loops=1)
+                          Buffers: shared hit=107
+                          ->  Sort  (cost=48.44..48.44 rows=1 width=28) (actual time=0.248..0.251 rows=21 loops=1)
                                 Sort Key: (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date)
                                 Sort Method: quicksort  Memory: 25kB
-                                Buffers: shared hit=98
-                                ->  Nested Loop  (cost=18.40..45.54 rows=1 width=28) (actual time=0.142..0.322 rows=21 loops=1)
-                                      Buffers: shared hit=98
-                                      ->  Nested Loop  (cost=18.25..40.93 rows=15 width=72) (actual time=0.119..0.239 rows=21 loops=1)
-                                            Buffers: shared hit=56
-                                            ->  Hash Left Join  (cost=18.10..33.16 rows=15 width=56) (actual time=0.095..0.175 rows=21 loops=1)
+                                Buffers: shared hit=107
+                                ->  Nested Loop  (cost=18.40..48.43 rows=1 width=28) (actual time=0.097..0.242 rows=21 loops=1)
+                                      Buffers: shared hit=107
+                                      ->  Nested Loop  (cost=18.25..46.84 rows=5 width=72) (actual time=0.078..0.181 rows=21 loops=1)
+                                            Buffers: shared hit=65
+                                            ->  Hash Left Join  (cost=18.10..40.80 rows=5 width=56) (actual time=0.055..0.129 rows=21 loops=1)
                                                   Hash Cond: (j.trigger_id = t.id)
-                                                  Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-26'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-25'::cstring)::date))
-                                                  Buffers: shared hit=14
-                                                  ->  Seq Scan on collect_job j  (cost=0.00..14.70 rows=136 width=64) (actual time=0.019..0.053 rows=21 loops=1)
+                                                  Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-27'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-26'::cstring)::date))
+                                                  Buffers: shared hit=23
+                                                  ->  Seq Scan on collect_job j  (cost=0.00..22.57 rows=46 width=64) (actual time=0.015..0.056 rows=21 loops=1)
                                                         Filter: (kind <> 'file'::job_kind)
                                                         Rows Removed by Filter: 1
-                                                        Buffers: shared hit=13
-                                                  ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.014..0.015 rows=2 loops=1)
+                                                        Buffers: shared hit=22
+                                                  ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.025..0.025 rows=2 loops=1)
                                                         Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                                         Buffers: shared hit=1
-                                                        ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.007..0.009 rows=2 loops=1)
+                                                        ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.004..0.004 rows=2 loops=1)
                                                               Buffers: shared hit=1
-                                            ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..0.52 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=21)
+                                            ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..1.21 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=21)
                                                   Index Cond: (id = j.account_id)
                                                   Buffers: shared hit=42
-                                      ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=21)
+                                      ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=21)
                                             Index Cond: (code = a.source_code)
                                             Filter: (transport = 'api'::source_transport)
                                             Buffers: shared hit=42
 Planning:
   Buffers: shared hit=6
-Planning Time: 0.701 ms
-Execution Time: 1.102 ms
+Planning Time: 0.625 ms
+Execution Time: 0.512 ms
 ```
 
 </details>
 
-쿼리 3/4 · 실행 0.43ms
+쿼리 3/4 · 실행 0.39ms
 
 ```sql
 SELECT source_code,
@@ -3309,51 +3316,51 @@ WHERE j.kind <> 'file'
   AND (coalesce(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul')::date BETWEEN $1::date AND $2::date) x GROUP BY source_code
 ```
 
-값: `$1` = `'2026-11-26'` · `$2` = `'2026-12-25'`
+값: `$1` = `'2026-11-27'` · `$2` = `'2026-12-26'`
 
 <details><summary>실행 계획</summary>
 
 ```text
-GroupAggregate  (cost=45.55..45.64 rows=1 width=60) (actual time=0.306..0.360 rows=11 loops=1)
+GroupAggregate  (cost=48.43..48.52 rows=1 width=60) (actual time=0.280..0.333 rows=11 loops=1)
   Group Key: a.source_code
-  Buffers: shared hit=98
-  ->  Sort  (cost=45.55..45.55 rows=1 width=56) (actual time=0.259..0.262 rows=21 loops=1)
+  Buffers: shared hit=107
+  ->  Sort  (cost=48.43..48.44 rows=1 width=56) (actual time=0.241..0.243 rows=21 loops=1)
         Sort Key: a.source_code
         Sort Method: quicksort  Memory: 26kB
-        Buffers: shared hit=98
-        ->  Nested Loop  (cost=18.40..45.54 rows=1 width=56) (actual time=0.088..0.207 rows=21 loops=1)
-              Buffers: shared hit=98
-              ->  Nested Loop  (cost=18.25..40.93 rows=15 width=56) (actual time=0.072..0.159 rows=21 loops=1)
-                    Buffers: shared hit=56
-                    ->  Hash Left Join  (cost=18.10..33.16 rows=15 width=40) (actual time=0.051..0.110 rows=21 loops=1)
+        Buffers: shared hit=107
+        ->  Nested Loop  (cost=18.40..48.42 rows=1 width=56) (actual time=0.076..0.223 rows=21 loops=1)
+              Buffers: shared hit=107
+              ->  Nested Loop  (cost=18.25..46.84 rows=5 width=56) (actual time=0.052..0.161 rows=21 loops=1)
+                    Buffers: shared hit=65
+                    ->  Hash Left Join  (cost=18.10..40.80 rows=5 width=40) (actual time=0.039..0.116 rows=21 loops=1)
                           Hash Cond: (j.trigger_id = t.id)
-                          Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-26'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-25'::cstring)::date))
-                          Buffers: shared hit=14
-                          ->  Seq Scan on collect_job j  (cost=0.00..14.70 rows=136 width=64) (actual time=0.013..0.041 rows=21 loops=1)
+                          Filter: ((((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date >= ('2026-11-27'::cstring)::date) AND (((COALESCE(t.received_at, j.created_at) AT TIME ZONE 'Asia/Seoul'::text))::date <= ('2026-12-26'::cstring)::date))
+                          Buffers: shared hit=23
+                          ->  Seq Scan on collect_job j  (cost=0.00..22.57 rows=46 width=64) (actual time=0.013..0.054 rows=21 loops=1)
                                 Filter: (kind <> 'file'::job_kind)
                                 Rows Removed by Filter: 1
-                                Buffers: shared hit=13
-                          ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.011..0.011 rows=2 loops=1)
+                                Buffers: shared hit=22
+                          ->  Hash  (cost=13.60..13.60 rows=360 width=24) (actual time=0.007..0.007 rows=2 loops=1)
                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                 Buffers: shared hit=1
-                                ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.005..0.005 rows=2 loops=1)
+                                ->  Seq Scan on trigger_log t  (cost=0.00..13.60 rows=360 width=24) (actual time=0.004..0.004 rows=2 loops=1)
                                       Buffers: shared hit=1
-                    ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..0.52 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=21)
+                    ->  Index Scan using source_account_pkey on source_account a  (cost=0.15..1.21 rows=1 width=48) (actual time=0.002..0.002 rows=1 loops=21)
                           Index Cond: (id = j.account_id)
                           Buffers: shared hit=42
-              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=21)
+              ->  Index Scan using source_pkey on source s  (cost=0.15..0.30 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=21)
                     Index Cond: (code = a.source_code)
                     Filter: (transport = 'api'::source_transport)
                     Buffers: shared hit=42
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.387 ms
-Execution Time: 0.428 ms
+Planning Time: 0.356 ms
+Execution Time: 0.389 ms
 ```
 
 </details>
 
-쿼리 4/4 · 실행 0.54ms
+쿼리 4/4 · 실행 0.34ms
 
 ```sql
 SELECT a.source_code,
@@ -3373,41 +3380,41 @@ GROUP BY a.source_code
 <details><summary>실행 계획</summary>
 
 ```text
-GroupAggregate  (cost=5358.75..5368.85 rows=200 width=43) (actual time=0.416..0.429 rows=12 loops=1)
+GroupAggregate  (cost=8193.75..8203.85 rows=200 width=43) (actual time=0.288..0.298 rows=12 loops=1)
   Group Key: a.source_code
-  Buffers: shared hit=291
-  ->  Sort  (cost=5358.75..5359.65 rows=360 width=52) (actual time=0.400..0.403 rows=22 loops=1)
+  Buffers: shared hit=489
+  ->  Sort  (cost=8193.75..8194.65 rows=360 width=52) (actual time=0.281..0.283 rows=22 loops=1)
         Sort Key: a.source_code
         Sort Method: quicksort  Memory: 26kB
-        Buffers: shared hit=291
-        ->  Nested Loop Left Join  (cost=14.87..5343.47 rows=360 width=52) (actual time=0.167..0.370 rows=22 loops=1)
-              Buffers: shared hit=291
-              ->  Nested Loop  (cost=14.71..5318.20 rows=360 width=60) (actual time=0.093..0.276 rows=22 loops=1)
-                    Buffers: shared hit=287
-                    ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=48) (actual time=0.032..0.039 rows=22 loops=1)
+        Buffers: shared hit=489
+        ->  Nested Loop Left Join  (cost=22.74..8178.47 rows=360 width=52) (actual time=0.078..0.261 rows=22 loops=1)
+              Buffers: shared hit=489
+              ->  Nested Loop  (cost=22.59..8153.20 rows=360 width=60) (actual time=0.063..0.235 rows=22 loops=1)
+                    Buffers: shared hit=485
+                    ->  Seq Scan on source_account a  (cost=0.00..13.60 rows=360 width=48) (actual time=0.013..0.016 rows=22 loops=1)
                           Buffers: shared hit=1
-                    ->  Limit  (cost=14.71..14.71 rows=1 width=44) (actual time=0.010..0.010 rows=1 loops=22)
-                          Buffers: shared hit=286
-                          ->  Sort  (cost=14.71..14.71 rows=1 width=44) (actual time=0.010..0.010 rows=1 loops=22)
+                    ->  Limit  (cost=22.59..22.59 rows=1 width=44) (actual time=0.009..0.010 rows=1 loops=22)
+                          Buffers: shared hit=484
+                          ->  Sort  (cost=22.59..22.59 rows=1 width=44) (actual time=0.009..0.009 rows=1 loops=22)
                                 Sort Key: collect_job.created_at DESC, collect_job.id DESC
                                 Sort Method: quicksort  Memory: 25kB
-                                Buffers: shared hit=286
-                                ->  Seq Scan on collect_job  (cost=0.00..14.70 rows=1 width=44) (actual time=0.003..0.008 rows=1 loops=22)
+                                Buffers: shared hit=484
+                                ->  Seq Scan on collect_job  (cost=0.00..22.57 rows=1 width=44) (actual time=0.003..0.008 rows=1 loops=22)
                                       Filter: (account_id = a.id)
                                       Rows Removed by Filter: 21
-                                      Buffers: shared hit=286
-              ->  Memoize  (cost=0.16..8.18 rows=1 width=24) (actual time=0.004..0.004 rows=1 loops=22)
+                                      Buffers: shared hit=484
+              ->  Memoize  (cost=0.16..8.18 rows=1 width=24) (actual time=0.001..0.001 rows=1 loops=22)
                     Cache Key: collect_job.trigger_id
                     Cache Mode: logical
                     Hits: 20  Misses: 2  Evictions: 0  Overflows: 0  Memory Usage: 1kB
                     Buffers: shared hit=4
-                    ->  Index Scan using trigger_log_pkey on trigger_log t  (cost=0.15..8.17 rows=1 width=24) (actual time=0.037..0.037 rows=1 loops=2)
+                    ->  Index Scan using trigger_log_pkey on trigger_log t  (cost=0.15..8.17 rows=1 width=24) (actual time=0.006..0.006 rows=1 loops=2)
                           Index Cond: (id = collect_job.trigger_id)
                           Buffers: shared hit=4
 Planning:
   Buffers: shared hit=1
-Planning Time: 0.461 ms
-Execution Time: 0.543 ms
+Planning Time: 0.225 ms
+Execution Time: 0.338 ms
 ```
 
 </details>
