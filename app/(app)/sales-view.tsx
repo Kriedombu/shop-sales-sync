@@ -125,7 +125,7 @@ const shortRange = (r: { from: string; to: string }, today: string) =>
     ? shortDay(r.from, today)
     : dateRangeText(r.from, r.to, { style: "short", today })
 
-/** 비교 기간의 이름 — 증감 글 「지난 7일보다」 · 그래프 「지난 기간 매출」 */
+/** 비교 기간의 이름 — 증감 글 「직전 7일보다」 · 그래프 「지난 기간 매출」 */
 const compareName = (q: SalesQuery) =>
   q.compare === "yoy" ? F.compares.yoy : F.compares.prev
 

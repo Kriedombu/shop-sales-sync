@@ -360,13 +360,13 @@ export const COPY = {
           reported_roas: "매체 보고 ROAS",
         },
         times: (v: string) => `${v}배`,
-        /** 증감 글이 견주는 기간 — 「▲ 8.4% 지난 7일보다」(시안 B · 셋 다 받침으로 끝나 「과」) */
+        /** 증감 글이 견주는 기간 — 「▲ 8.4% 직전 7일보다」(시안 B는 「지난 7일보다」 — 고른 기간 이름 「지난 7일」과 같아 무엇과 견주는지 헷갈림: 블랙박스 9회차 · 셋 다 받침으로 끝나 「과」) */
         than: (compare: "prev" | "yoy", days: number) =>
           compare === "yoy"
             ? "작년 같은 기간"
             : days === 1
               ? "전날"
-              : `지난 ${days}일`,
+              : `직전 ${days}일`,
         up: (pct: string, than: string) => `▲ ${pct}% ${than}보다`,
         down: (pct: string, than: string) => `▼ ${pct}% ${than}보다`,
         flat: (than: string) => `${than}${waGwa(than)} 같음`,
@@ -637,6 +637,9 @@ export const COPY = {
           .join(" · "),
       waiting: (n: number) =>
         `끝나지 않은 작업 ${n}개는 다음 실행에서 이어 받습니다.`,
+      /** 진행 · 끝 요약 띠가 어느 실행의 것인지(블랙박스 9회차 — 누르지 않았는데 「1개 중 1개 끝」이 떠 내가 돌린 것처럼 보임 · 명세 「예약이 깨웠음, 작업 3개 중 2개 끝」) */
+      lastRun: (at: string, trigger: string) =>
+        `마지막 실행 ${at} · ${trigger}`,
       trigger: {
         cron: "예약",
         manual: "지금 수집",

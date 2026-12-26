@@ -201,6 +201,7 @@ export function CollectView(p: CollectViewProps) {
     danger ?? dialogDone ?? (notYetSeen ? pressInfo : status) ?? pressInfo
   const description =
     [
+      main === status && last ? C.lastRun(last.at, last.trigger) : null,
       main === pressInfo ? (pressInfo?.description ?? null) : null,
       main !== pressInfo && pressInfo ? pressInfo.title : null,
       main === dialogDone ? (dialogDone?.description ?? null) : null,
