@@ -37,6 +37,8 @@ export const COPY = {
     count: "건",
     person: "명",
     sec: "초",
+    pct: "%",
+    times: "번",
     min: "분",
     hour: "시간",
     man: "만",

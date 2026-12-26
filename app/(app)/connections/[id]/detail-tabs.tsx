@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import {
   Alert,
+  AmountInput,
   Button,
   ButtonLink,
   CellText,
@@ -19,7 +20,6 @@ import {
   FilterPick,
   FormSection,
   Pagination,
-  QuantityField,
   Stack,
   StatusBadge,
   TextLink,
@@ -240,6 +240,7 @@ export function SettingsTab({
 }) {
   const base = `/connections/${conn.id}`
   const [threshold, setThreshold] = useState(conn.threshold)
+  const [touched, setTouched] = useState(false)
   const [saving, startSave] = useTransition()
   const [saveError, setSaveError] = useState<string | null>(null)
   const [resyncOpen, setResyncOpen] = useState(false)
@@ -332,17 +333,18 @@ export function SettingsTab({
         </span>
       </FormSection>
       <FormSection title={S.auto} description={S.autoHelp}>
-        <QuantityField
+        {/* 횟수는 자유로운 수 — QuantityField는 주문 수량 부품이라 고침 · 낭독 글이 「주문 수량 · 묶음」(블랙박스 10회차 · R-369) */}
+        <AmountInput
           label={S.autoLabel}
-          showLabel
-          value={threshold}
-          minValue={AUTO_PAUSE_MIN}
-          maxValue={AUTO_PAUSE_MAX}
+          unit={COPY.unit.times}
+          width="quarter"
+          value={Number.isNaN(threshold) ? null : threshold}
           onChange={(v) => {
-            setThreshold(v)
+            setThreshold(v ?? NaN)
             setSaveError(null)
           }}
-          onEmpty={() => S.autoRange}
+          onBlur={() => setTouched(true)}
+          errorMessage={touched && bad ? S.autoRange : undefined}
           isDisabled={viewer}
           isPending={saving}
         />

@@ -57,3 +57,30 @@ describe("README · 명세 · 화면 글이 같은 사실을 같게 적음 (R-36
     )
   })
 })
+
+// R-369(블랙박스 10회차) — README의 길 안내가 실제 링크 · 경로와 다르던 꼴(9회차에 화면을 보지 않고 쓴 글)
+describe("README 길 안내 = 실제 링크 · 경로 (R-369)", () => {
+  it("「다시 연결」은 따로 된 쪽 — README가 적은 경로가 있고 연결 상세 단추가 그리로 감", () => {
+    const readme = read("README.md")
+    expect(readme).toContain(
+      "「다시 연결」 단추(따로 된 쪽 `/connections/〈연결〉/reconnect`로 감",
+    )
+    expect(read("app/(app)/connections/[id]/reconnect/page.tsx")).toMatch(
+      /export default/,
+    )
+    expect(read("app/(app)/connections/[id]/detail-tabs.tsx")).toContain(
+      "<ButtonLink href={`${base}/reconnect`}",
+    )
+  })
+  it("시나리오 ③ 쪽별 「신규」: 쪽 표는 수집 로그 서랍(?job=)에만 — 연결 「수집 기록」 줄은 사건 줄 쪽으로 감", () => {
+    const readme = read("README.md")
+    expect(readme).toContain("작업 서랍(`/collect?job=…`)의 쪽 표")
+    expect(readme).toContain(
+      "쪽 표가 없는 사건 줄 쪽 `/collect/jobs/…`로 갑니다",
+    )
+    // 연결 「수집 기록」 줄 링크가 바뀌면 README도 함께 고친다
+    expect(read("app/(app)/connections/[id]/detail-tabs.tsx")).toContain(
+      '<TextLink href={`/collect/jobs/${r.id}`} variant="cell">',
+    )
+  })
+})

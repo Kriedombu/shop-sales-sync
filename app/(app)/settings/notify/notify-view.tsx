@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import {
   Alert,
+  AmountInput,
   Button,
   ButtonLink,
   CheckboxGroup,
@@ -17,7 +18,6 @@ import {
   Field,
   FormPage,
   FormSection,
-  QuantityField,
   Row,
   Select,
   Stack,
@@ -29,6 +29,9 @@ import { makeInbox, saveNotify } from "@/app/(app)/client-actions"
 
 const N = COPY.screens.notify
 const PCT = { min: 5, max: 500 } as const
+/** 범위 안 정수(서버 검사 lib/notify/settings.ts isInt와 같은 규칙) */
+const inRange = (v: number, r: { min: number; max: number }) =>
+  Number.isInteger(v) && v >= r.min && v <= r.max
 const HOURS = Array.from({ length: 24 }, (_, h) => ({
   value: String(h),
   label: N.report.hourOption(h),
@@ -373,19 +376,24 @@ function NotifyForm({
               errorMessage={errs["anomaly.metric"]}
               width="fit"
             />
-            <QuantityField
+            {/* 퍼센트는 자유로운 수 — QuantityField는 주문 수량 부품이라 고침 글이 「주문 수량 · 묶음」(블랙박스 10회차 · R-369) */}
+            <AmountInput
               id="notify-pct"
               label={N.anomaly.pct}
-              showLabel
-              value={pct}
-              minValue={PCT.min}
-              maxValue={PCT.max}
-              step={5}
+              unit={COPY.unit.pct}
+              width="quarter"
+              value={Number.isNaN(pct) ? null : pct}
               onChange={(v) => {
-                setPct(v)
+                setPct(v ?? NaN)
                 clear("anomaly.pct")
               }}
-              onEmpty={() => N.anomaly.pctRange(PCT.min, PCT.max)}
+              onBlur={() => {
+                if (!inRange(pct, PCT))
+                  setErrs((e) => ({
+                    ...e,
+                    "anomaly.pct": N.anomaly.pctRange(PCT.min, PCT.max),
+                  }))
+              }}
               errorMessage={errs["anomaly.pct"]}
             />
           </Stack>

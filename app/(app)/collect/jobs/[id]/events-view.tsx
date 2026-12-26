@@ -76,7 +76,12 @@ const COLS: Column<EventRow>[] = [
     label: E.cols.request,
     cell: (r) => <CellText maxWidth="9rem">{r.requestId}</CellText>,
   },
-  { id: "tenant", label: E.cols.tenant, cell: (r) => r.tenant, isNowrap: true },
+  {
+    id: "tenant",
+    label: E.cols.tenant,
+    cell: (r) => COPY.frame.tenant(r.tenant),
+    isNowrap: true,
+  },
   {
     id: "job",
     label: E.cols.job,

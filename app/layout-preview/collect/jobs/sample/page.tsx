@@ -92,7 +92,7 @@ const COLS: Column<Ev>[] = [
     isNumeric: true,
   },
   { id: "req", label: "요청 ID", cell: (e) => e.req },
-  { id: "tenant", label: "고객사 ID", cell: () => "a", isNowrap: true },
+  { id: "tenant", label: "고객사", cell: () => "고객사 A", isNowrap: true },
   { id: "job", label: "작업 ID", cell: () => JOB.slice(0, 8), isNowrap: true },
   {
     id: "recovered",
