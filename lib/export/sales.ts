@@ -12,11 +12,13 @@ import {
   type RowState,
   type SalesQuery,
   type SalesTable,
+  trendMarks,
 } from "../sales/query"
 import {
   tableAds,
   tableChannels,
   tableProducts,
+  tableReflected,
   tableTrend,
 } from "../sales/view"
 import { COST_SHEET_HEADERS } from "../settings/sheet"
@@ -35,6 +37,8 @@ const state = (s: RowState) =>
       ? C.rowEmpty[s]
       : C.states[s]
 const yes = (b: boolean) => (b ? C.provisional : null)
+/** 추이 줄 「잠정」 칸 하나 — 매출 · 광고비 어느 쪽이든 잠정이면 */
+const anyMark = (m: { sales: boolean; ad: boolean }) => m.sales || m.ad
 /** 받은 줄이 없는 칸은 빈칸 — 화면 「—」와 같음(0원과 가름 · R-359) */
 const had = <V>(has: boolean, v: V) => (has ? v : null)
 
@@ -106,7 +110,10 @@ export async function salesTable(
       ),
     }
   }
-  const rows = await tableTrend(s.db, q, today)
+  const [rows, reflected] = await Promise.all([
+    tableTrend(s.db, q, today),
+    tableReflected(s.db, q, today),
+  ])
   const k = C.daily.cols
   const compare = q.compare === "none" ? null : C.filter.compares[q.compare]
   return {
@@ -135,7 +142,8 @@ export async function salesTable(
       oneSidedOf(q) || !r.hasSales || !r.hasAd
         ? null
         : ratio2(BigInt(r.sales), BigInt(r.adCost)),
-      yes(r.provisional),
+      // 화면 일별 표와 같은 판정 — 매출 · 광고비 어느 쪽이든 잠정이면(R-367)
+      yes(anyMark(trendMarks(r, reflected))),
       ...(compare ? [r.compareFrom, r.compareTo, r.compareSales] : []),
     ]),
   }

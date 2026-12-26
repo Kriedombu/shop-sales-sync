@@ -8,11 +8,12 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest"
 import { COPY, sourceName } from "../../app/copy"
 import { toCsv, toXlsx } from "../../lib/export/file"
 import { costTable, SALES_TABLES, salesTable } from "../../lib/export/sales"
-import { parseSalesQuery } from "../../lib/sales/query"
+import { parseSalesQuery, trendMarks } from "../../lib/sales/query"
 import {
   tableAds,
   tableChannels,
   tableProducts,
+  tableReflected,
   tableTrend,
 } from "../../lib/sales/view"
 import { parseCsv, readCostSheet } from "../../lib/settings/sheet"
@@ -119,6 +120,27 @@ describe("통합 매출 표 넷 — 파일 숫자 = 화면 숫자(T-53)", () => 
     ])
     expect(daily.rows.map((r) => r.slice(-3))).toEqual(
       trend.map((v) => [v.compareFrom, v.compareTo, v.compareSales]),
+    )
+  })
+
+  it("T-53 내보낸 일 · 주 · 월 표의 「잠정」 칸 = 화면 판정 — 반영 기준 뒤 날의 매출도 잠정(R-367)", async () => {
+    const daily = await salesTable(admin, "daily", Q, TODAY)
+    const trend = await tableTrend(db, Q, TODAY)
+    const reflected = await tableReflected(db, Q, TODAY)
+    const col = daily.headers.indexOf(COPY.screens.sales.provisional)
+    expect(col).toBeGreaterThan(-1)
+    // 씨앗: 브랜드 b2 판매 곳은 12.01까지 반영 → 12.02 줄의 매출은 받는 중(광고비 잠정은 아님) — 옛 판정(광고비 잠정 · 오늘)이면 빈칸
+    expect(reflected).toBe("2026-12-01")
+    const day2 = trend.find((v) => v.from === "2026-12-02")
+    expect(day2?.provisional).toBe(false)
+    expect(daily.rows.map((r) => r[col])).toEqual(
+      trend.map((v) => {
+        const m = trendMarks(v, reflected)
+        return m.sales || m.ad ? COPY.screens.sales.provisional : null
+      }),
+    )
+    expect(daily.rows.find((r) => r[0] === "2026-12-02")?.[col]).toBe(
+      COPY.screens.sales.provisional,
     )
   })
 

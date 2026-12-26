@@ -55,6 +55,7 @@ import {
   SALES_TABLES,
   ratio2,
   toSearch,
+  trendMarks,
   type FilterKey,
   type SalesQuery,
 } from "@/lib/sales/query"
@@ -601,8 +602,9 @@ function dailyCols(
   reflected: string | null,
   filters: Pick<SalesQuery, FilterKey>,
 ): Column<Row<TrendView>>[] {
-  const pending = (r: TrendView) =>
-    pendingOf(reflected, r.from, r.to) !== "none"
+  // 「잠정」은 내보낸 파일 · 그래프와 같은 함수(R-367) — 빈 칸의 「반영 전」도 같은 매출 쪽 판정
+  const mark = (r: TrendView) => trendMarks(r, reflected)
+  const pending = (r: TrendView) => mark(r).sales
   // 걸린 쪽 칸만 「이 상품 · 이 캠페인 줄 없음」(R-359) — 캠페인 + 상품이면 두 쪽 모두(R-364)
   const oneSided = oneSidedOf(filters)
   const salesWhy = filters.product ? "product" : null
@@ -622,7 +624,7 @@ function dailyCols(
       cell: (r) =>
         !r.hasSales ? (
           dayEmpty(pending(r), salesWhy)
-        ) : !pending(r) ? (
+        ) : !mark(r).sales ? (
           won(r.sales)
         ) : (
           <>
@@ -637,7 +639,7 @@ function dailyCols(
       cell: (r) =>
         !r.hasAd ? (
           dayEmpty(pending(r), adWhy)
-        ) : r.provisional ? (
+        ) : mark(r).ad ? (
           <>
             {won(r.adCost)} <Provisional />
           </>
@@ -1144,7 +1146,10 @@ export function SalesView({
                   .filter((r) => r.hasSales)
                   .map((r) => ({
                     label: r.label,
-                    range: r.range,
+                    range: C.chart.point(
+                      r.range,
+                      trendMarks(r, data.reflected).sales,
+                    ),
                     value: r.sales,
                   }))}
                 // 비교 선은 비교 기간의 모든 칸에 받은 줄이 있을 때만 — 빈 칸을 0원 점으로 그리지 않음(R-366 · kui AreaChart는 빈 점을 받지 않음 · K-24)
@@ -1279,6 +1284,10 @@ export function SalesView({
             {someEmpty(data.trend, (r) => !r.hasSales || !r.hasAd)
               ? ` · ${C.rowEmpty.note}`
               : null}
+            {/* 한쪽에만 걸리는 거르기면 ROAS 칸이 모두 「—」 — 지표 칸과 같은 까닭을 표 위에(R-367) */}
+            {((k) => (k ? ` · ${T.oneSided[k](C.daily.cols.roas)}` : null))(
+              oneSidedOf(q),
+            )}
           </>
         }
         action={

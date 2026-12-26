@@ -282,6 +282,19 @@ export const tableAds = (db: Db, query: SalesQuery, today: string) => {
   )
 }
 
+/** 반영 기준(곳 표 둘을 다 읽었을 때 받은 적 있는 곳 가운데 가장 이른 날) — 화면 머리 · 수집 상태 칸 · 내보낸 파일 「잠정」이 같은 값(R-354 · R-367) */
+export const reflectedOfTables = (
+  channels: readonly ChannelView[],
+  ads: readonly AdView[],
+) => reflectedOfSources([...channels, ...ads]).earliest
+
+/** 내보낸 파일용 — 화면과 같은 곳 표 둘로 반영 기준을 셈(R-367) */
+export const tableReflected = (db: Db, query: SalesQuery, today: string) =>
+  Promise.all([
+    tableChannels(db, query, today),
+    tableAds(db, query, today),
+  ]).then(([c, a]) => reflectedOfTables(c, a))
+
 export const tableProducts = (db: Db, query: SalesQuery) =>
   R.products(db, query).then((rows) =>
     rows.map((r): ProductView => ({
@@ -382,10 +395,10 @@ export async function loadSales(
   ])
 
   // 「○○까지 반영됨」 — 받은 적 있는 곳 가운데 가장 이른 날(다 받은 날까지만 믿을 수 있음 · 수집 상태 칸과 같은 함수 — R-354)
-  const { earliest } = reflectedOfSources([
-    ...(channels.ok ? channels.data : []),
-    ...(ads.ok ? ads.data : []),
-  ])
+  const earliest = reflectedOfTables(
+    channels.ok ? channels.data : [],
+    ads.ok ? ads.data : [],
+  )
 
   return {
     today,

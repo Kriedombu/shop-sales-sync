@@ -329,3 +329,17 @@ export function pendingOf(
   if (reflected === null || to <= reflected) return "none"
   return from > reflected ? "all" : "tail"
 }
+
+/**
+ * 추이 한 줄(일 · 주 · 월 묶음)의 「잠정」 — 매출은 반영 기준 뒤 날이 들면(받는 중) · 광고비는 매체가 준 잠정 값이거나 오늘이 들면(R-341).
+ * 화면 일별 표 · 그래프(숨은 표 · 툴팁) · 내보낸 파일이 이 함수 하나로 가른다(R-367 — 고치기 전에는 화면만 매출 잠정을 셌다)
+ */
+export function trendMarks(
+  r: { from: string; to: string; provisional: boolean },
+  reflected: string | null,
+): { sales: boolean; ad: boolean } {
+  return {
+    sales: pendingOf(reflected, r.from, r.to) !== "none",
+    ad: r.provisional,
+  }
+}

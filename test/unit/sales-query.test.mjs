@@ -10,6 +10,7 @@ import {
   MIXED_METRICS,
   missingSideOf,
   oneSidedOf,
+  trendMarks,
   parseSalesQuery,
   rowStateOf,
   ratio2,
@@ -401,5 +402,28 @@ describe("지표마다 쓰는 쪽 · 곳 줄 상태 칸 (R-366)", () => {
         "campaign",
       ),
     ).toBe("campaign")
+  })
+})
+
+describe("T-45 trendMarks — 추이 줄 「잠정」 판정 하나(R-367)", () => {
+  /** @param {string} from @param {string} to */
+  const row = (from, to, provisional = false) => ({ from, to, provisional })
+  it("매출: 반영 기준 뒤 날이 들면 잠정 · 반영 기준까지면 아님 · 반영 기준이 없으면 아님", () => {
+    expect(trendMarks(row("2026-12-25", "2026-12-25"), "2026-12-24")).toEqual({
+      sales: true,
+      ad: false,
+    })
+    expect(
+      trendMarks(row("2026-12-21", "2026-12-25"), "2026-12-24").sales,
+    ).toBe(true)
+    expect(
+      trendMarks(row("2026-12-24", "2026-12-24"), "2026-12-24").sales,
+    ).toBe(false)
+    expect(trendMarks(row("2026-12-25", "2026-12-25"), null).sales).toBe(false)
+  })
+  it("광고비: 매체가 준 잠정 값(오늘 포함)만 — 매출 판정과 따로", () => {
+    expect(
+      trendMarks(row("2026-12-24", "2026-12-24", true), "2026-12-24"),
+    ).toEqual({ sales: false, ad: true })
   })
 })

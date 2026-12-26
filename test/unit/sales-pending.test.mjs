@@ -61,14 +61,17 @@ describe("비용 칸 안내는 칸 이름을 담음(R-339)", () => {
   })
 })
 
-/** 화면이 잠정 판단을 pendingOf 하나로 하는지 — 띠 · 칸 증감 · 일별 표 셋(옛 꼴: 띠 조건을 그 자리에서 다시 씀) @param {string} src */
+/** 화면이 잠정 판단을 pendingOf 하나로 하는지 — 띠 · 칸 증감 · 일별 표 셋(옛 꼴: 띠 조건을 그 자리에서 다시 씀).
+ *  일별 표 · 그래프는 pendingOf를 부르는 trendMarks로(R-367 — 내보낸 파일과 같은 판정) @param {string} src */
 export function pendingViolations(src) {
   const bad = []
   if (/q\.from <= data\.reflected/.test(src))
     bad.push("띠 조건을 그 자리에서 씀")
-  const uses = (src.match(/pendingOf\(/g) ?? []).length
+  const uses = (src.match(/(?:pendingOf|trendMarks)\(/g) ?? []).length
   if (uses < 3)
-    bad.push(`pendingOf 쓰는 곳 ${uses}(띠 · 칸 · 일별 표 셋이어야)`)
+    bad.push(
+      `pendingOf · trendMarks 쓰는 곳 ${uses}(띠 · 칸 · 일별 표 셋이어야)`,
+    )
   return bad
 }
 

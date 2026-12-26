@@ -62,7 +62,7 @@ describe("R-359 받은 줄 없는 표 칸", () => {
   it("내보내기 표 셋의 숫자 칸은 had(…)로 감쌈 — 화면 「—」 = 파일 빈칸", () => {
     const rows = [
       between(EXPORT, 'if (table === "channels")', 'if (table === "products")'),
-      between(EXPORT, "const rows = await tableTrend", "/** 비용 한 종류"),
+      between(EXPORT, "tableTrend(s.db, q, today)", "/** 비용 한 종류"),
     ].join("\n")
     expect(unwrappedCells(rows)).toEqual([])
     expect(rows.match(/had\(/g)?.length ?? 0).toBeGreaterThanOrEqual(8)

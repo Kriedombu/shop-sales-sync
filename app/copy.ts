@@ -470,6 +470,9 @@ export const COPY = {
           curRange: string,
         ) => `${name}(${prevRange}) 합 ${prev} → 이번(${curRange}) ${cur}`,
         sumNoCompare: (cur: string) => `이번 기간 합 ${cur}`,
+        /** 점 이름(툴팁 제목 · 화면 낭독기 숨은 표의 줄 머리) — 받는 중인 날은 일별 표처럼 「잠정」을 붙임(R-367) */
+        point: (range: string, provisional: boolean) =>
+          provisional ? `${range}(잠정)` : range,
       },
       status: {
         title: "수집 상태",
@@ -567,10 +570,11 @@ export const COPY = {
       },
       daily: {
         title: "일 · 주 · 월",
-        description: "주는 월요일 시작(한국 날짜)",
+        // 기간 앞뒤의 주 · 월 칸은 기간에 든 날만(하루를 고르고 주로 묶으면 첫 칸이 이틀일 수 있음 — 블랙박스 8회차 · R-367)
+        description: "주는 월요일 시작(한국 날짜) · 앞뒤 칸은 기간에 든 날만",
         /** 가장 긴 기간을 골랐을 때(시안 B 많음 상태) */
         descriptionMax: (max: number) =>
-          `${max}일 — 기간은 ${max}일까지 고를 수 있습니다 · 주는 월요일 시작`,
+          `${max}일 — 기간은 ${max}일까지 고를 수 있습니다 · 주는 월요일 시작 · 앞뒤 칸은 기간에 든 날만`,
         group: "묶음 단위",
         groups: { day: "일", week: "주", month: "월" },
         label: (g: string) => `${g}별 매출과 광고비`,
