@@ -700,7 +700,10 @@ describe("T-51 말로 묻고 답을 받는다 — 답의 숫자 = 같은 기간 
       seven,
     )
     expect(out.ok).toBe(true)
-    expect(out.result.total.sales).toBe(Number(tB.sales))
+    // 받은 매출 줄이 없으면 0이 아니라 null(R-366 — 화면 지표 칸과 같은 규칙)
+    expect(out.result.total.sales).toBe(
+      tB.salesRows > 0 ? Number(tB.sales) : null,
+    )
     // A의 브랜드 이름을 넣어도 B에 없으면 「없는 브랜드」
     const brandsA = await q(URL_A, "SELECT name FROM brand ORDER BY id")
     const brandsB = (await q(env.DATABASE_URL_B, "SELECT name FROM brand")).map(

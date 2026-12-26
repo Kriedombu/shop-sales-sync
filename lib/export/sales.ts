@@ -8,6 +8,8 @@ import type { Session } from "../auth/session-core"
 import {
   oneSidedOf,
   ratio2,
+  rowStateOf,
+  type RowState,
   type SalesQuery,
   type SalesTable,
 } from "../sales/query"
@@ -25,7 +27,13 @@ const H = COST_SHEET_HEADERS
 export { SALES_TABLES, type SalesTable } from "../sales/query"
 
 const C = COPY.screens.sales
-const state = (s: keyof typeof C.states) => C.states[s]
+/** 상태 칸 글 — 화면 배지와 같은 글(rowStateOf · R-366) */
+const state = (s: RowState) =>
+  s === "notYet"
+    ? C.notYet
+    : s === "none" || s === "product" || s === "campaign"
+      ? C.rowEmpty[s]
+      : C.states[s]
 const yes = (b: boolean) => (b ? C.provisional : null)
 /** 받은 줄이 없는 칸은 빈칸 — 화면 「—」와 같음(0원과 가름 · R-359) */
 const had = <V>(has: boolean, v: V) => (has ? v : null)
@@ -53,7 +61,7 @@ export async function salesTable(
         had(r.hasData, r.sales),
         had(r.hasData, r.orders),
         r.reflected,
-        state(r.status),
+        state(rowStateOf(r, q, "product")),
       ]),
     }
   }
@@ -80,7 +88,7 @@ export async function salesTable(
         had(r.hasData, r.reportedRoas),
         yes(r.provisional),
         r.reflected,
-        state(r.status),
+        state(rowStateOf(r, q, "campaign")),
       ]),
     }
   }

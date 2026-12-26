@@ -45,11 +45,13 @@ import {
   MAX_DAYS,
   MIXED_METRICS,
   filtersOn,
+  missingSideOf,
   oneSidedOf,
   comparePeriod,
   pendingOf,
   presetsOf,
   reflectedOfSources,
+  rowStateOf,
   SALES_TABLES,
   ratio2,
   toSearch,
@@ -151,31 +153,25 @@ const StateBadge = ({ s }: { s: SourceState }) => (
   <StatusBadge tone={STATE_TONE[s]}>{C.states[s]}</StatusBadge>
 )
 const NotYet = () => <StatusBadge tone="info">{C.notYet}</StatusBadge>
-/** 상태 칸 — 정상이어도 반영 기준이 고른 기간 끝보다 앞이면 「반영 전」(README 시나리오 ① 빈 까닭) */
-const sourceState = (
-  r: { status: SourceState; reflected: string | null },
-  to: string,
-) =>
-  r.status === "ok" && r.reflected !== null && r.reflected < to ? (
-    <NotYet />
-  ) : (
-    <StateBadge s={r.status} />
-  )
 type EmptyWhy = "none" | "product" | "campaign"
 /** 받은 줄이 없는 표 칸의 까닭 배지(R-359 — 「0원」 대신 「—」와 까닭 하나) */
 const RowEmpty = ({ why }: { why: EmptyWhy }) => (
   <StatusBadge tone="neutral">{C.rowEmpty[why]}</StatusBadge>
 )
-/** 곳 줄의 상태 칸 — 받은 줄이 없으면 까닭 하나: 끝내 실패 · 반영 전 · 거르기에 걸림 · 데이터 없음(R-359) */
+/** 곳 줄의 상태 칸 — 판정은 내보내기 파일과 같은 함수(rowStateOf · R-359 · R-366) */
 const rowState = (
   r: { hasData: boolean; status: SourceState; reflected: string | null },
   q: SalesQuery,
   filter: "product" | "campaign",
 ) => {
-  if (r.hasData) return sourceState(r, q.to)
-  if (r.status === "failed") return <StateBadge s="failed" />
-  if (r.reflected !== null && r.reflected < q.from) return <NotYet />
-  return <RowEmpty why={q[filter] ? filter : "none"} />
+  const k = rowStateOf(r, q, filter)
+  return k === "notYet" ? (
+    <NotYet />
+  ) : k === "none" || k === "product" || k === "campaign" ? (
+    <RowEmpty why={k} />
+  ) : (
+    <StateBadge s={k} />
+  )
 }
 /** 일별 표 칸이 비었을 때의 까닭 — 반영 전 날 · 거르기에 걸림 · 데이터 없음(R-359) */
 const dayEmpty = (pending: boolean, filtered: EmptyWhy | null) => (
@@ -336,24 +332,39 @@ const emptyWhy = (q: SalesQuery, reach: Reach) =>
       : T.empty.notYet(shortDay(reach.reflected, reach.today))
     : T.empty.none
 
+/** 비교 기간의 모든 칸에 받은 매출 줄이 있는가(추이 머리 합 · 비교 선 — R-366) */
+const compareFull = (rows: readonly { compareSales: number | null }[]) =>
+  rows.length > 0 && rows.every((r) => r.compareSales !== null)
+
+/** 받은 줄이 없는 칸 — 0원 · ▼100% 대신 「—」와 까닭 하나(간이 손익은 「손익계산서가 아닙니다」도 늘) */
+function emptyTile(id: MetricId, label: string, why: string): StatTile {
+  const lines = id === "simple_profit" ? [why, T.simpleNote] : [why]
+  const hint = (
+    <Stack gap="tight">
+      {lines.map((l, i) => (
+        <span key={i}>{l}</span>
+      ))}
+    </Stack>
+  )
+  const href = TILE_HREF[id]
+  // 빈 글 값은 「—」(kui StatTile) · 숫자 칸은 null → 「—」
+  return MONEY.includes(id)
+    ? { id, label, value: null, unit: U.won, hint, href }
+    : { id, label, value: "", hint, href }
+}
+
 function tileOf(
   id: TileId,
   s: SummaryView,
   q: SalesQuery,
   days: number,
   role: SalesViewData["role"],
-  reach: Reach,
+  reach: Record<"all" | "sales" | "ad", Reach>,
 ): StatTile {
   const label = T.names[id]
   // 이번 기간에 받은 줄이 없으면 0원 · ▼100% 대신 「—」와 까닭 하나(README 시나리오 ① · 블랙박스 채점 1회차)
-  if (!s.hasData && id !== "target") {
-    const hint = <span>{emptyWhy(q, reach)}</span>
-    const href = TILE_HREF[id]
-    // 빈 글 값은 「—」(kui StatTile) · 숫자 칸은 null → 「—」
-    return MONEY.includes(id)
-      ? { id, label, value: null, unit: U.won, hint, href }
-      : { id, label, value: "", hint, href }
-  }
+  if (!s.hasData && id !== "target")
+    return emptyTile(id, label, emptyWhy(q, reach.all))
   if (id === "target") {
     const t = targetTile(s, role)
     return {
@@ -370,6 +381,10 @@ function tileOf(
   // 한쪽에만 걸리는 거르기: 섞은 칸은 「—」와 까닭 · 거르지 않은 쪽 칸은 「전체」라고 밝힘(R-349)
   const mixed =
     s.oneSided !== null && (MIXED_METRICS as readonly string[]).includes(id)
+  // 지표가 쓰는 쪽에 받은 줄이 없으면(오늘 하루의 광고비 등) 그 쪽 까닭 — 거르기 까닭이 먼저(R-366)
+  const gone = mixed ? null : missingSideOf(id as MetricId, s.has)
+  if (gone && !missingCosts)
+    return emptyTile(id as MetricId, label, emptyWhy(q, reach[gone]))
   if (mixed && s.oneSided) lines.push(T.oneSided[s.oneSided](label))
   else if (missingCosts)
     lines.push(role === "admin" ? T.noCosts(label) : T.noCostsViewer(label))
@@ -378,7 +393,7 @@ function tileOf(
     // 받는 중인 날이 든 기간의 증감은 잠정(R-341)
     if (ch)
       lines.push(
-        pendingOf(reach.reflected, q.from, q.to) === "none"
+        pendingOf(reach.all.reflected, q.from, q.to) === "none"
           ? ch
           : C.partial.change(ch),
       )
@@ -833,10 +848,26 @@ export function SalesView({
     ...(data.ads.ok ? data.ads.data : []),
   ]
   const st = data.status.ok ? data.status.data : null
-  const reach: Reach = {
+  const reachAll: Reach = {
     reflected: data.reflected,
     failed: (st?.failed ?? 0) > 0,
     today,
+  }
+  // 쪽마다 까닭 — 매출은 판매 곳 표 · 광고비는 매체 표의 반영 기준 · 끝내 실패(R-366)
+  const reachOf = (
+    p: Part<{ status: SourceState; reflected: string | null; name: string }[]>,
+  ): Reach =>
+    p.ok
+      ? {
+          reflected: reflectedOfSources(p.data).earliest,
+          failed: p.data.some((r) => r.status === "failed"),
+          today,
+        }
+      : reachAll
+  const reach = {
+    all: reachAll,
+    sales: reachOf(data.channels),
+    ad: reachOf(data.ads),
   }
   // 표에 받은 줄이 없는 칸이 있으면 표 위에 「—」의 뜻 한 줄(R-359)
   const someEmpty = <V,>(p: Part<V[]>, empty: (r: V) => boolean) =>
@@ -1065,7 +1096,8 @@ export function SalesView({
                   const cur = rows.some((r) => r.hasSales)
                     ? wonShort(rows.reduce((a, r) => a + r.sales, 0))
                     : C.none
-                  const prev = rows.some((r) => r.compareSales !== null)
+                  // 비교 기간에 받은 줄이 없는 칸이 하나라도 있으면 합을 「—」(빈 칸을 0원으로 더해 덜 세지 않음 · R-366)
+                  const prev = compareFull(rows)
                     ? wonShort(
                         rows.reduce((a, r) => a + (r.compareSales ?? 0), 0),
                       )
@@ -1093,7 +1125,10 @@ export function SalesView({
             // 추이 기간에 받은 매출 줄이 없으면 0원 선 대신 지표 칸과 같은 까닭(R-359)
             !rows.some((r) => r.hasSales) ? (
               <EmptyState
-                title={emptyWhy({ ...q, from: rows[0]?.from ?? q.from }, reach)}
+                title={emptyWhy(
+                  { ...q, from: rows[0]?.from ?? q.from },
+                  reach.sales,
+                )}
                 level={3}
                 variant="line"
               />
@@ -1112,8 +1147,9 @@ export function SalesView({
                     range: r.range,
                     value: r.sales,
                   }))}
+                // 비교 선은 비교 기간의 모든 칸에 받은 줄이 있을 때만 — 빈 칸을 0원 점으로 그리지 않음(R-366 · kui AreaChart는 빈 점을 받지 않음 · K-24)
                 compare={
-                  hasCompare && cmp
+                  hasCompare && cmp && compareFull(rows)
                     ? {
                         name: C.chart.compare(cmp),
                         data: rows

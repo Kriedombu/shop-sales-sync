@@ -1576,7 +1576,8 @@ export const COPY = {
         /** 배포 뒤 확인이 시험으로 실행한 뒤 모의 예산을 데모 처음 값으로 되돌림(R-348 — 기록과 지금 예산이 어긋나 보이지 않게) */
         restored: (at: string) =>
           `배포 뒤 확인이 시험으로 실행한 제안입니다 — ${at}에 매체 예산을 데모 처음 값으로 되돌렸습니다`,
-        alreadyNote: "다른 관리자가 먼저 처리했거나 24시간이 지났습니다.",
+        alreadyNote:
+          "다른 관리자가 먼저 처리했거나, 24시간이 지났거나, 근거 날이 지나 새 제안으로 바뀌었습니다.",
         mediaErrorNote:
           "매체 예산은 그대로입니다. 잠시 뒤 다시 물어 새 제안을 받으십시오.",
         changedNote: (now: string) =>
@@ -1748,6 +1749,9 @@ export const COPY = {
           rejectedBy: (who: string, at: string) => `거절 — ${who} · ${at}`,
           rejectNote: (n: string) => `거절 까닭: ${n}`,
           expired: "24시간 안에 결정하지 않아 만료",
+          /** 근거 날로 만료(R-360) — 카드 글과 같은 까닭(R-366 — 서랍이 늘 「24시간」이라 적던 것) */
+          superseded: (day: string) =>
+            `근거 날이 지나 만료 — ${day} 급증으로 새 제안`,
           waiting: "관리자의 결정을 기다립니다",
           requestId: "매체 요청 ID",
           budget: "일 예산",

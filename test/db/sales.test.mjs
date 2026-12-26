@@ -325,6 +325,65 @@ describe("통합 매출 숫자 — 비용 없음", () => {
     expect(day.every((r) => r.compareSales === null)).toBe(true)
   })
 
+  it("T-62 매출 줄만 있고 광고 줄은 없는 날 — 광고비 · ROAS · 간이 손익 · 매체 보고 ROAS · 비교 증감 · 목표 진도는 0원으로 셈하지 않고 null(R-366)", async () => {
+    // 고치기 전: 지표 칸은 두 쪽 줄 수를 더한 「받은 줄 있음」 하나로만 봐 오늘 하루(매출만 받음)의 광고비가 「0원 ▼100.0%」 · 간이 손익 = 매출이었다(블랙박스 7회차)
+    // 브랜드 b2는 씨앗에 12-01 하루만 두 쪽이 있음 — 12-02 · 11-29에 매출 줄만 넣어 「매출만 받은 날」을 만든다
+    const acc = await accountId(URL_A, "b2", "mall-p")
+    for (const day of ["2026-12-02", "2026-11-29"])
+      await q(
+        URL_A,
+        "INSERT INTO daily_total (account_id, business_day, amount_won, item_count) VALUES ($1::uuid, $2::date, 9000, 1)",
+        [acc, day],
+      )
+    try {
+      const s = await summary(
+        db,
+        query({ from: "2026-12-02", to: "2026-12-02", brand: "b2" }),
+      )
+      expect(s.has).toEqual({ sales: true, ad: false })
+      expect(s.metrics.sales.value).toBe(9000n)
+      for (const k of /** @type {const} */ ([
+        "ad_cost",
+        "roas",
+        "simple_profit",
+        "reported_roas",
+      ]))
+        expect([k, s.metrics[k]]).toEqual([k, { value: null, change: null }])
+      // 앞 날(12-01)은 두 쪽 다 있음 — 매출 증감은 냄
+      expect(s.metrics.sales.change).not.toBeNull()
+      // 목표 진도(달 1일부터 기간 끝): 11월의 b2는 매출 줄(11-29)만 — 광고비 실적 · 진도 null(0원 · 0% 아님)
+      await setTarget(admin, "seed", {
+        brand: "b2",
+        month: "2026-11",
+        metric: "ad_cost",
+        value: 100000,
+      })
+      await setTarget(admin, "seed", {
+        brand: "b2",
+        month: "2026-11",
+        metric: "sales",
+        value: 100000,
+      })
+      const tg = await targetProgress(
+        db,
+        query({ from: "2026-11-29", to: "2026-11-29", brand: "b2" }),
+      )
+      expect(
+        tg.map((t) => [t.metric, t.actual === null, t.pct === null]),
+      ).toEqual([
+        ["sales", false, false],
+        ["ad_cost", true, true],
+      ])
+    } finally {
+      await q(
+        URL_A,
+        "DELETE FROM daily_total WHERE account_id = $1::uuid AND business_day IN (DATE '2026-12-02', DATE '2026-11-29')",
+        [acc],
+      )
+      await resetSettings(URL_A)
+    }
+  })
+
   it("곳의 상태는 계정마다 가장 최근 작업 — 앞서 끝내 실패했어도 뒤에 끝나면 정상 (T-62)", async () => {
     const acc = await accountId(URL_A, "b1", "mall-l")
     const qq = query({ from: "2026-12-01", to: "2026-12-02", brand: "b1" })

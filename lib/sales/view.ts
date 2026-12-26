@@ -57,6 +57,8 @@ export type TargetView = {
 
 export type SummaryView = {
   hasData: boolean
+  /** 쪽마다 받은 줄이 있는지 — 없는 쪽을 쓰는 지표 칸은 「—」와 그 쪽 까닭(METRIC_SIDES · R-366) */
+  has: { sales: boolean; ad: boolean }
   noCosts: boolean
   /** 한쪽에만 걸리는 거르기(R-349) — 섞은 지표 칸은 「—」와 까닭 */
   oneSided: FilterKey | null
@@ -334,6 +336,7 @@ export async function loadSales(
       Promise.all([R.summary(db, query), R.targetProgress(db, query)]).then(
         ([sm, tg]): SummaryView => ({
           hasData: sm.hasData,
+          has: sm.has,
           noCosts: sm.noCosts,
           oneSided: sm.oneSided,
           compare: sm.compare,

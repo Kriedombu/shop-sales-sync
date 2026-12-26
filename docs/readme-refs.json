@@ -190,7 +190,7 @@
  "lib/collect/run.mjs:248-248": [
   "  for (let i = 0; i <= DUPLICATE_PAGE_RETRIES; i++) {"
  ],
- "lib/collect/sources.mjs:609-621": [
+ "lib/collect/sources.mjs:611-623": [
   "    }))",
   "    if (r.status === 400 && obj(r.body).error === \"cursor_expired\") {",
   "      // 그 기간을 처음부터(한 작업에 한 번 — 두 번째면 실패 · E18)",
@@ -205,7 +205,7 @@
   "          cur: null,",
   "          restarts: Number(cur.restarts) + 1,"
  ],
- "lib/collect/sources.mjs:563-563": [
+ "lib/collect/sources.mjs:565-565": [
   "    const last = items.length < size || page * size >= total"
  ],
  "lib/collect/config.mjs:5-6": [
@@ -291,7 +291,7 @@
   "  // 정말 도는 작업은 임대가 있어 다시 가져가지 않으므로 새 작업 · 겹친 처리는 0",
   "  runAfter(s, requestId)"
  ],
- "lib/sales/view.ts:204-204": [
+ "lib/sales/view.ts:206-206": [
   "const STALE_MS = 24 * 3600_000"
  ],
  "lib/collect/queue.mjs:56-56": [
@@ -373,10 +373,10 @@
  "lib/collect/config.mjs:42-42": [
   "export const OFFSET_OVERLAP = 20"
  ],
- "lib/collect/sources.mjs:698-698": [
+ "lib/collect/sources.mjs:700-700": [
   "          offset: offset + 100 - OFFSET_OVERLAP,"
  ],
- "lib/collect/sources.mjs:704-712": [
+ "lib/collect/sources.mjs:706-714": [
   "    const gap =",
   "      last && firstTotal - total > OFFSET_OVERLAP",
   "        ? {",
@@ -390,33 +390,33 @@
  "lib/collect/config.mjs:40-40": [
   "export const INCREMENTAL_REWIND_MS = 5 * 60_000"
  ],
- "lib/sales/read.ts:235-235": [
+ "lib/sales/read.ts:254-254": [
   "    simple_profit: won(t.sales - t.adCost),"
  ],
  "app/copy.ts:398-399": [
   "        simpleNote:",
   "          \"원가 · 채널 수수료 · 배송비 · 인건비는 넣지 않았습니다. 손익계산서가 아닙니다.\","
  ],
- "app/(app)/sales-view.tsx:396-396": [
+ "app/(app)/sales-view.tsx:411-411": [
   "  if ((id === \"net_profit\" || id === \"contribution\") && !s.noCosts) {"
  ],
- "lib/sales/read.ts:234-234": [
+ "lib/sales/read.ts:253-253": [
   "    roas: ratio2(t.sales, t.adCost),"
  ],
- "lib/sales/read.ts:230-230": [
+ "lib/sales/read.ts:249-249": [
   "  const contribution = t.sales - t.cogs - t.fee - t.shipping"
  ],
  "app/copy.ts:608-608": [
   "            \"매출 − 원가 − 판매 수수료 − 배송비(비용 · 목표 화면에서 넣은 값 · 그날 적용 값).\","
  ],
- "app/(app)/sales-view.tsx:397-401": [
+ "app/(app)/sales-view.tsx:412-416": [
   "    const miss = ([\"cogs\", \"fee\", \"shipping\"] as const)",
   "      .filter((k) => s.missing[k])",
   "      .map((k) => T.costNames[k])",
   "    if (miss.length) lines.push(T.missing(miss.join(\" · \")))",
   "  }"
  ],
- "lib/sales/read.ts:236-237": [
+ "lib/sales/read.ts:255-256": [
   "    contribution: noCosts ? null : won(contribution),",
   "    net_profit: noCosts ? null : won(contribution - t.adCost),"
  ],

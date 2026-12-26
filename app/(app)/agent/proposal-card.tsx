@@ -145,7 +145,12 @@ function Outcome({ p }: { p: ProposalView }) {
         tone="info"
         title={
           r.superseded
-            ? P.supersededNote(dateText(r.superseded))
+            ? P.supersededNote(
+                dateText(r.superseded, {
+                  style: "monthDay",
+                  today: p.createdAt,
+                }),
+              )
             : P.expiredNote
         }
       />
@@ -324,7 +329,13 @@ export function ProposalCard({
             value: <strong>{won(p.proposedWon)}</strong>,
             note: P.vsNow(pctText(p.currentWon, p.proposedWon)),
           },
-          { label: P.spendOn(dateText(ev.day)), value: won(ev.spendWon) },
+          // 근거 이름표 「12월 24일 광고비」(명세 SC-10 · README — 해가 다르면 연도까지 · R-366)
+          {
+            label: P.spendOn(
+              dateText(ev.day, { style: "monthDay", today: p.createdAt }),
+            ),
+            value: won(ev.spendWon),
+          },
           { label: P.avg7, value: won(ev.avg7Won) },
           {
             label: P.ratio,

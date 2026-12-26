@@ -100,7 +100,7 @@ const METRIC_LABEL: Record<MetricKey, string> = {
 }
 const show = (m: MetricKey, v: unknown) =>
   v === null || v === undefined
-    ? "—(광고비가 0이라 계산하지 않음)"
+    ? "—(받은 줄이 없거나 광고비가 0이라 계산하지 않음)" // 받은 줄 없는 쪽은 null(R-366)
     : m === "roas"
       ? `${v}배`
       : won(v)

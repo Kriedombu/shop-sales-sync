@@ -6,8 +6,12 @@ import {
   divRound,
   FILTER_SIDE,
   filtersOn,
+  METRIC_SIDES,
+  MIXED_METRICS,
+  missingSideOf,
   oneSidedOf,
   parseSalesQuery,
+  rowStateOf,
   ratio2,
   toSearch,
   trendPeriod,
@@ -336,5 +340,66 @@ describe("더 거르기의 쪽 (R-349 · R-364)", () => {
     expect(
       filtersOn({ campaign: "G1-C1", product: "A1-01", status: "normal" }),
     ).toEqual({ sales: ["product", "status"], ad: ["campaign"] })
+  })
+})
+
+describe("지표마다 쓰는 쪽 · 곳 줄 상태 칸 (R-366)", () => {
+  it("두 쪽을 다 쓰는 지표 = MIXED_METRICS · 한쪽 지표는 그 쪽만", () => {
+    const both = Object.entries(METRIC_SIDES)
+      .filter(([, v]) => v.length === 2)
+      .map(([k]) => k)
+      .sort()
+    expect(both).toEqual([...MIXED_METRICS].sort())
+    expect(METRIC_SIDES.ad_cost).toEqual(["ad"])
+    expect(METRIC_SIDES.reported_roas).toEqual(["ad"])
+    expect(METRIC_SIDES.contribution).toEqual(["sales"])
+  })
+  it("받은 줄이 없는 쪽을 쓰는 지표만 그 쪽을 돌려줌", () => {
+    const has = { sales: true, ad: false }
+    expect(missingSideOf("sales", has)).toBeNull()
+    expect(missingSideOf("ad_cost", has)).toBe("ad")
+    expect(missingSideOf("roas", has)).toBe("ad")
+    expect(missingSideOf("roas", { sales: false, ad: false })).toBe("sales")
+    expect(missingSideOf("simple_profit", { sales: true, ad: true })).toBeNull()
+  })
+  it("상태 칸: 받은 줄 있음 → 작업 상태(정상이어도 기간 끝 앞이면 반영 전) · 없음 → 끝내 실패 · 반영 전 · 거르기 · 데이터 없음", () => {
+    const q = {
+      from: "2026-12-10",
+      to: "2026-12-16",
+      product: null,
+      campaign: null,
+    }
+    const r = (
+      /** @type {Partial<{ hasData: boolean, status: any, reflected: string | null }>} */ o,
+    ) => ({
+      hasData: true,
+      status: /** @type {const} */ ("ok"),
+      reflected: "2026-12-16",
+      ...o,
+    })
+    expect(rowStateOf(r({}), q, "product")).toBe("ok")
+    expect(rowStateOf(r({ reflected: "2026-12-15" }), q, "product")).toBe(
+      "notYet",
+    )
+    expect(
+      rowStateOf(r({ status: "retry", reflected: "2026-12-15" }), q, "product"),
+    ).toBe("retry")
+    expect(
+      rowStateOf(r({ hasData: false, status: "failed" }), q, "product"),
+    ).toBe("failed")
+    expect(
+      rowStateOf(r({ hasData: false, reflected: "2026-12-09" }), q, "product"),
+    ).toBe("notYet")
+    expect(rowStateOf(r({ hasData: false }), q, "product")).toBe("none")
+    expect(
+      rowStateOf(r({ hasData: false }), { ...q, product: "A1-01" }, "product"),
+    ).toBe("product")
+    expect(
+      rowStateOf(
+        r({ hasData: false }),
+        { ...q, campaign: "G1-01" },
+        "campaign",
+      ),
+    ).toBe("campaign")
   })
 })

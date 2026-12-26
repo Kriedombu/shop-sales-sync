@@ -9,6 +9,7 @@ import type { ReactNode } from "react"
 import {
   CodeBlock,
   CopyButton,
+  dateText,
   DetailList,
   Disclosure,
   Drawer,
@@ -148,12 +149,20 @@ function decisionEntries(p: ProposalView): Entry[] {
       summary: S.waiting,
     })
   else if (p.status === "expired")
+    // 근거 날로 만료한 제안은 그 까닭 · 그때 시각(옛 줄은 시각이 없어 「—」) — 24시간 만료 예정 시각을 쓰지 않음(R-366)
     out.push({
       id: `d${p.id}`,
       kind: "warning",
       title: S.decision,
-      at: p.expiresAt,
-      summary: S.expired,
+      at: p.result?.superseded ? (p.result.supersededAt ?? null) : p.expiresAt,
+      summary: p.result?.superseded
+        ? S.superseded(
+            dateText(p.result.superseded, {
+              style: "monthDay",
+              today: p.createdAt,
+            }),
+          )
+        : S.expired,
     })
   else if (p.status === "rejected")
     out.push({

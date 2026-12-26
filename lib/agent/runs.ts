@@ -104,6 +104,8 @@ export type ProposalView = {
     restored?: { at: string; by: string }
     /** 같은 캠페인의 새 급증 날이 근거 날보다 뒤라 만료(제안 도구 · R-360) — 그 새 급증 날 */
     superseded?: string
+    /** 근거 날로 만료로 적은 시각(R-366) — 그 전에 만료된 줄에는 없음(서랍 결정 칸 시각 「—」) */
+    supersededAt?: string
   } | null
   errorType: "budget_changed" | "media_error" | "media_unreachable" | null
 }

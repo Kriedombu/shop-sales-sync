@@ -4,7 +4,8 @@
 //   끝내 실패 · 재시도 대기 · 받는 중은 그 계정의 가장 최근 작업(SC-2 곳 표와 같은 기준 — lib/sales/read.ts)
 // - 데이터 늦음 = API 곳의 반영 기준 날짜가 어제(한국)보다 앞 — 한국 08:00 전에는 그저께보다 앞(반영 기준이 끝난 날까지라 06시 예약 전에는 그저께가 정상)(README 「이 문서가 정한 값」 · 협업 J-25)
 // - 자격 증명은 클라이언트 ID와 비밀 끝 4자만 내보낸다(비밀 · 토큰은 화면으로 넘기지 않음)
-import { addDays, kstDay, kstStart } from "../collect/time.mjs"
+import { addDays, kstDay, kstStart, utcDay } from "../collect/time.mjs"
+import { ADAPTERS } from "../collect/sources.mjs"
 import type { Session } from "../auth/session-core"
 import { BRAND_NAME } from "../db/brand.mjs"
 import { isUuid } from "../ops/common"
@@ -58,26 +59,35 @@ LEFT JOIN LATERAL (
 
 const ORDER = ` ORDER BY s.transport, a.brand_id NULLS LAST, a.source_code, a.display_name NULLS FIRST, a.id`
 
-/**
- * 어제가 반영돼 있어야 하는 때 — 반영 기준은 끝난 날까지라(lib/collect/time.mjs doneDay) 06시 예약 전에는 그저께가 정상.
- * 06시 예약(무료 플랜은 그 시 안 아무 때나 불림)이 돈 뒤 한 시간 여유 = 한국 08:00부터
- */
-const yesterdayDue = (now: number) =>
-  new Date(now + 9 * 3600_000).getUTCHours() >= 8
+/** 예약(한국 06 · 18시 — 무료 플랜은 그 시 안 아무 때나 불림) 뒤 여유 — 그 시 끝 + 한 시간 */
+const SCHEDULE_SLACK_MS = 2 * 3600_000
 
-function stateOf(
-  r: Raw,
-  reflected: string | null,
-  today: string,
-  now: number,
-): ConnState {
+/** now 앞 마지막 예약 시각(한국 06 · 18시) */
+function lastScheduleBefore(now: number): number {
+  const today = kstDay(now)
+  const slots = [-6, 6, 18].map((h) => kstStart(today) + h * 3600_000)
+  return slots.filter((t) => t <= now).at(-1) as number
+}
+
+/**
+ * 다 받았어야 할 마지막 날 — 반영 기준은 끝난 날까지라(lib/collect/time.mjs doneDay) 마지막 예약 때 그 곳 날짜의 전날.
+ * 한국 날짜인 곳: 06시 예약 + 여유(08:00)부터 어제 · 그 전은 그저께(앞 규칙과 같음).
+ * UTC 날짜인 곳(매체 G — 명세 N4): 06시 예약 때 UTC 날짜는 한국 어제라 그저께까지만 받을 수 있고 18시 예약 + 여유(20:00)부터 어제.
+ * 앞에는 모든 곳을 한국 날짜로 견줘 매체 G가 날마다 08 – 20시에 「데이터 늦음」으로 보였다(R-366 · 블랙박스 7회차)
+ */
+export function dueDay(now: number, utcBasis: boolean): string {
+  const t = lastScheduleBefore(now - SCHEDULE_SLACK_MS)
+  return addDays(utcBasis ? utcDay(t) : kstDay(t), -1)
+}
+
+function stateOf(r: Raw, reflected: string | null, now: number): ConnState {
   if (r.paused_at) return "paused"
   if (r.job_status === "failed_final") return "failed"
   if (r.job_status === "retry_wait") return "retry"
   if (r.job_status === "queued" || r.job_status === "running") return "running"
   if (r.transport === "file") return reflected ? "ok" : "never"
   if (!reflected) return "never"
-  const due = yesterdayDue(now) ? addDays(today, -1) : addDays(today, -2)
+  const due = dueDay(now, ADAPTERS[r.source_code]?.dayBasis === "utc")
   return reflected < due ? "late" : "ok"
 }
 
@@ -85,7 +95,7 @@ function rowOf(r: Raw, now: number): ConnectionRow {
   const today = kstDay(now)
   const w = r.watermark ?? {}
   const reflected = reflectedThrough(w, today)
-  const state = stateOf(r, reflected, today, now)
+  const state = stateOf(r, reflected, now)
   const nextAt =
     r.transport === "file" || state === "paused"
       ? null

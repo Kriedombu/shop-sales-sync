@@ -181,8 +181,12 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
           : sales === null || ad === null
             ? null
             : Number(sales - ad)
+  // 받은 줄이 없는 쪽은 0원이 아니라 null(R-366 — 화면 지표 칸과 같은 규칙)
   const total = Object.fromEntries(
-    ms.map((m) => [m, val(m, t.sales, t.adCost)]),
+    ms.map((m) => [
+      m,
+      val(m, t.salesRows > 0 ? t.sales : null, t.adRows > 0 ? t.adCost : null),
+    ]),
   )
   const ev = (
     m: MetricKey,
@@ -208,12 +212,12 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
   let note: string | null = null
   if (g === "day") {
     const r = await ctx.db.$queryRaw<
-      { d: string; sales: bigint; ad: bigint }[]
+      { d: string; sales: bigint | null; ad: bigint | null }[]
     >`
       WITH days AS (SELECT generate_series(${from}::date, ${to}::date, interval '1 day')::date AS d),
       s AS (SELECT d, sum(amt)::bigint AS sales FROM (${salesRows(q, p)}) x GROUP BY d),
       a AS (SELECT d, sum(amt)::bigint AS ad FROM (${adRows(q, p)}) y GROUP BY d)
-      SELECT d::text AS d, coalesce(s.sales, 0)::bigint AS sales, coalesce(a.ad, 0)::bigint AS ad
+      SELECT d::text AS d, s.sales, a.ad
       FROM days LEFT JOIN s USING (d) LEFT JOIN a USING (d) ORDER BY d`
     rows = r.map((x) => ({
       day: x.d,
@@ -224,9 +228,9 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
         evidence.push(ev(m, val(m, x.sales, x.ad), x.d, x.d, x.d, x.d))
   } else if (g === "channel") {
     const r = await ctx.db.$queryRaw<
-      { source: string; name: string; kind: string; amt: bigint }[]
+      { source: string; name: string; kind: string; amt: bigint | null }[]
     >`
-      SELECT s.code AS source, s.display_name AS name, s.kind::text AS kind, coalesce(sum(x.amt), 0)::bigint AS amt
+      SELECT s.code AS source, s.display_name AS name, s.kind::text AS kind, sum(x.amt)::bigint AS amt
       FROM source s LEFT JOIN (
         SELECT source_code, amt FROM (${salesRows(q, p)}) a1
         UNION ALL SELECT source_code, amt FROM (${adRows(q, p)}) a2
@@ -246,7 +250,7 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
       .map((x) => ({
         source: x.source,
         name: x.name,
-        [x.kind === "sales" ? "sales" : "ad_cost"]: Number(x.amt),
+        [x.kind === "sales" ? "sales" : "ad_cost"]: n(x.amt),
       }))
     for (const x of r)
       if (
@@ -257,7 +261,7 @@ async function readMetrics(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
         evidence.push(
           ev(
             x.kind === "sales" ? "sales" : "ad_cost",
-            Number(x.amt),
+            n(x.amt),
             x.source,
             x.name,
           ),
@@ -402,11 +406,12 @@ async function proposeTool(ctx: ToolCtx, input: unknown): Promise<ToolOut> {
   const evidence: Evidence[] = []
   const existing = async () => {
     // 만료된 대기 제안은 먼저 만료로 적는다(24시간 — 읽을 때 판정). 근거 날이 이번 급증 날보다 앞인 대기 제안도
-    // 만료로 — 다시 보이면 하루 낡은 근거로 승인된다(블랙박스 5회차 · R-360). 그때는 결과에 새 급증 날(superseded)
+    // 만료로 — 다시 보이면 하루 낡은 근거로 승인된다(블랙박스 5회차 · R-360). 그때는 결과에 새 급증 날(superseded)과
+    // 만료로 적은 시각(supersededAt — 기록 서랍 결정 칸이 24시간 만료 예정 시각을 쓰지 않게 · R-366)
     await ctx.db.$executeRaw`
       UPDATE agent_proposal SET status = 'expired',
         result = CASE WHEN expires_at > now()
-          THEN coalesce(result, '{}'::jsonb) || jsonb_build_object('superseded', ${spike.day}::text)
+          THEN coalesce(result, '{}'::jsonb) || jsonb_build_object('superseded', ${spike.day}::text, 'supersededAt', now())
           ELSE result END
       WHERE account_id = ${spike.accountId}::uuid AND campaign_id = ${campaign}
         AND status = 'pending' AND (expires_at <= now() OR evidence->>'day' < ${spike.day})`

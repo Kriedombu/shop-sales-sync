@@ -665,12 +665,14 @@ describe("T-85 · E44 · E50 같은 캠페인 대기 제안 · 질문 속 지시
     expect(out.result.proposalId).not.toBe(old.proposalId)
     const rows = await q(
       URL_A,
-      "SELECT id::text AS id, status::text AS s, result->>'superseded' AS sup, evidence->>'day' AS day FROM agent_proposal WHERE id IN ($1::uuid, $2::uuid)",
+      "SELECT id::text AS id, status::text AS s, result->>'superseded' AS sup, (result->>'supersededAt') IS NOT NULL AS sat, evidence->>'day' AS day FROM agent_proposal WHERE id IN ($1::uuid, $2::uuid)",
       [old.proposalId, out.result.proposalId],
     )
+    // 만료로 적은 시각도 남김 — 기록 서랍 결정 칸이 24시간 만료 예정 시각(미래)을 쓰지 않게(R-366)
     expect(rows.find((r) => r.id === old.proposalId)).toMatchObject({
       s: "expired",
       sup: YESTERDAY,
+      sat: true,
     })
     expect(rows.find((r) => r.id === out.result.proposalId)).toMatchObject({
       s: "pending",

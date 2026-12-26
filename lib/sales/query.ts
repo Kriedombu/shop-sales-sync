@@ -148,6 +148,64 @@ export function filtersOn(
 }
 export const MIXED_METRICS = ["roas", "simple_profit", "net_profit"] as const
 
+/** 지표 칸 여덟 */
+export type MetricKey =
+  | "sales"
+  | "ad_cost"
+  | "roas"
+  | "simple_profit"
+  | "net_profit"
+  | "contribution"
+  | "breakeven_roas"
+  | "reported_roas"
+
+/**
+ * 지표마다 쓰는 쪽(R-366 — 블랙박스 7회차): 그 쪽에 받은 줄이 없으면 그 지표는 0원으로 셈하지 않고 「—」와 그 쪽 까닭.
+ * 오늘 하루처럼 매출 줄은 있고 광고 줄은 아직 없을 때 광고비 「0원 ▼100%」 · 간이 손익 = 매출이 되던 것을 막는다.
+ * 지표를 더하면 이 표에 쪽을 정하지 않는 한 타입 검사가 막는다 · 둘 다 쓰는 것 = MIXED_METRICS(단위 시험이 견줌)
+ */
+export const METRIC_SIDES = {
+  sales: ["sales"],
+  ad_cost: ["ad"],
+  roas: ["sales", "ad"],
+  simple_profit: ["sales", "ad"],
+  net_profit: ["sales", "ad"],
+  contribution: ["sales"],
+  breakeven_roas: ["sales"],
+  reported_roas: ["ad"],
+} as const satisfies Record<MetricKey, readonly ("sales" | "ad")[]>
+
+/** 받은 줄이 없는 쪽(지표가 쓰는 쪽 가운데 첫째) · 다 있으면 null */
+export function missingSideOf(
+  m: MetricKey,
+  has: Record<"sales" | "ad", boolean>,
+): "sales" | "ad" | null {
+  return METRIC_SIDES[m].find((k) => !has[k]) ?? null
+}
+
+/**
+ * 곳 줄의 상태 칸(화면 표 · 내보내기 파일이 같은 함수 — T-53 · R-366).
+ * 받은 줄이 있으면 작업 상태 — 정상이어도 반영 기준이 고른 기간 끝보다 앞이면 「반영 전」(README 시나리오 ①).
+ * 받은 줄이 없으면 까닭 하나: 끝내 실패 · 반영 전 · 거르기에 걸림 · 데이터 없음(R-359).
+ * 앞에는 파일이 작업 상태만 써서 화면 「반영 전 · 데이터 없음」 줄이 파일에는 「정상」으로 나갔다
+ */
+export type SourceStatusKey = "ok" | "running" | "retry" | "failed"
+export type RowState =
+  SourceStatusKey | "notYet" | "none" | "product" | "campaign"
+export function rowStateOf(
+  r: { hasData: boolean; status: SourceStatusKey; reflected: string | null },
+  q: Pick<SalesQuery, "from" | "to" | "product" | "campaign">,
+  filter: "product" | "campaign",
+): RowState {
+  if (r.hasData)
+    return r.status === "ok" && r.reflected !== null && r.reflected < q.to
+      ? "notYet"
+      : r.status
+  if (r.status === "failed") return "failed"
+  if (r.reflected !== null && r.reflected < q.from) return "notYet"
+  return q[filter] ? filter : "none"
+}
+
 /** 비교 기간: 바로 앞 같은 길이 · 지난해 같은 날짜(2월 29일은 28일) · 없음 */
 export function comparePeriod(
   q: Pick<SalesQuery, "from" | "to" | "compare">,

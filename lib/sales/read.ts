@@ -11,13 +11,16 @@ import {
   changePct,
   comparePeriod,
   daysBetween,
+  missingSideOf,
   MIXED_METRICS,
   oneSidedOf,
   ratio2,
   trendPeriod,
   vatExcl,
   type FilterKey,
+  type MetricKey,
   type SalesQuery,
+  type SourceStatusKey,
 } from "./query"
 
 type Q = Pick<SalesQuery, "brand" | "campaign" | "product" | "status">
@@ -101,6 +104,9 @@ const costAt = (kind: string, target: Prisma.Sql) => Prisma.sql`
 export type Totals = {
   /** 그 기간에 집계 줄이 있는지(비교 기간 「—」 판정) */
   rows: number
+  /** 쪽마다 받은 줄 수 — 없는 쪽의 지표는 0원이 아니라 「—」(METRIC_SIDES · R-366) */
+  salesRows: number
+  adRows: number
   sales: bigint
   orders: bigint
   cancelledCount: bigint
@@ -169,6 +175,8 @@ export async function totals(
   const z = (v: bigint | null) => v ?? 0n
   return {
     rows: r.sales_rows + r.ad_rows,
+    salesRows: r.sales_rows,
+    adRows: r.ad_rows,
     sales: z(r.sales),
     orders: z(r.orders),
     cancelledCount: z(r.cancelled),
@@ -201,19 +209,11 @@ export type Summary = {
   hasData: boolean
   /** 비용을 하나도 넣지 않음(공헌이익 · 순이익 · 손익분기 칸 대신 SC-7 링크) */
   noCosts: boolean
+  /** 쪽마다 받은 줄이 있는지 — 없는 쪽을 쓰는 지표 칸은 「—」와 그 쪽 까닭(R-366) */
+  has: Record<"sales" | "ad", boolean>
   /** 한쪽에만 걸리는 거르기(캠페인 · 상품 · 주문 상태 — FILTER_SIDE) — 섞은 지표는 null(R-349 · R-364) */
   oneSided: FilterKey | null
-  metrics: Record<
-    | "sales"
-    | "ad_cost"
-    | "roas"
-    | "simple_profit"
-    | "net_profit"
-    | "contribution"
-    | "breakeven_roas"
-    | "reported_roas",
-    Metric
-  >
+  metrics: Record<MetricKey, Metric>
   costs: {
     cogs: bigint
     fee: bigint
@@ -224,8 +224,27 @@ export type Summary = {
   orders: bigint
 }
 
-/** 지표 칸 값(부가세 · 비율 정의 — data-model.md 표) */
-function metricValues(t: Totals, vat: SalesQuery["vat"], noCosts: boolean) {
+/** 지표 칸 값(부가세 · 비율 정의 — data-model.md 표) · 받은 줄이 없는 쪽을 쓰는 지표는 null(METRIC_SIDES · R-366) */
+function metricValues(
+  t: Totals,
+  vat: SalesQuery["vat"],
+  noCosts: boolean,
+): Record<MetricKey, bigint | string | null> {
+  const has = { sales: t.salesRows > 0, ad: t.adRows > 0 }
+  const v = rawMetricValues(t, vat, noCosts)
+  return Object.fromEntries(
+    (Object.keys(v) as MetricKey[]).map((k) => [
+      k,
+      missingSideOf(k, has) ? null : v[k],
+    ]),
+  ) as Record<MetricKey, bigint | string | null>
+}
+
+function rawMetricValues(
+  t: Totals,
+  vat: SalesQuery["vat"],
+  noCosts: boolean,
+): Record<MetricKey, bigint | string | null> {
   const won = (v: bigint) => (vat === "excl" ? vatExcl(v) : v)
   const contribution = t.sales - t.cogs - t.fee - t.shipping
   return {
@@ -265,7 +284,7 @@ export async function summary(
   const noCosts = anyCost[0].n === 0
   const cur = metricValues(t, q.vat, noCosts)
   const prev = c && c.rows > 0 ? metricValues(c, q.vat, noCosts) : null
-  const keys = Object.keys(cur) as (keyof typeof cur)[]
+  const keys = Object.keys(cur) as MetricKey[]
   const oneSided = oneSidedOf(q)
   const mixed = (k: string) =>
     oneSided !== null && (MIXED_METRICS as readonly string[]).includes(k)
@@ -282,6 +301,7 @@ export async function summary(
     period,
     compare: cmp,
     hasData: t.rows > 0,
+    has: { sales: t.salesRows > 0, ad: t.adRows > 0 },
     noCosts,
     oneSided,
     metrics,
@@ -415,7 +435,8 @@ export async function trend(
   }))
 }
 
-export type SourceStatus = "ok" | "running" | "retry" | "failed"
+/** 곳 작업 상태 — 표 상태 칸 판정(rowStateOf)과 같은 꼴 */
+export type SourceStatus = SourceStatusKey
 
 type AccountState = {
   source_code: string
@@ -799,7 +820,9 @@ export async function targetProgress(
     if (mine.length !== ids.length) continue // 전체는 두 브랜드 목표가 모두 있어야
     if (metric === "roas") {
       if (ids.length !== 1) continue // 비율은 합하지 않음
-      const actual = ratio2(t.sales, t.adCost)
+      // 받은 줄이 없는 쪽이 있으면 진도를 내지 않음(0으로 셈하지 않음 · R-366)
+      const actual =
+        t.salesRows > 0 && t.adRows > 0 ? ratio2(t.sales, t.adCost) : null
       const target100 = BigInt(Math.round(Number(mine[0].value) * 100))
       out.push({
         metric,
@@ -817,12 +840,13 @@ export async function targetProgress(
     // 금액 목표는 원 정수(소수 둘째 자리 .00) — 부가세 포함 기준으로 넣음
     const target = mine.reduce((a, x) => a + BigInt(x.value.split(".")[0]), 0n)
     const actual = metric === "sales" ? t.sales : t.adCost
+    const got = (metric === "sales" ? t.salesRows : t.adRows) > 0
     out.push({
       metric,
       month: month.slice(0, 7),
-      actual: won(actual),
+      actual: got ? won(actual) : null,
       target: String(won(target)),
-      pct: progress(actual, target),
+      pct: got ? progress(actual, target) : null,
     })
   }
   return out

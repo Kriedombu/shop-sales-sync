@@ -102,3 +102,25 @@ describe("R-359 받은 줄 없는 표 칸", () => {
     ).toEqual(["r.sales,"])
   })
 })
+
+// 재현 R-366(블랙박스 7회차): R-359 고침은 표 · 추이 · 내보내기에만 쪽마다 줄 여부를 넣고 지표 칸은 두 쪽을 더한 hasData 하나로 봐
+//   오늘 하루(매출만 받음)의 광고비가 「0원 ▼100.0%」 · 비교 선은 빈 칸을 0원 점 · 파일 상태 칸은 작업 상태만(화면 「반영 전」 ↔ 파일 「정상」)
+describe("R-366 지표 칸 · 비교 선 · 파일 상태 칸도 받은 줄 여부를 거침", () => {
+  it("지표 칸은 지표가 쓰는 쪽(METRIC_SIDES)에 받은 줄이 없으면 그 쪽 까닭 칸", () => {
+    const tile = between(VIEW, "function tileOf(", "\nfunction ")
+    expect(tile).toMatch(
+      /missingSideOf\(id as MetricId, s\.has\)[\s\S]{0,120}emptyTile\(id as MetricId, label, emptyWhy\(q, reach\[gone\]\)\)/,
+    )
+  })
+  it("추이 비교 선 · 머리 합은 비교 칸이 모두 받은 줄일 때만(빈 칸을 0원 점으로 그리지 않음)", () => {
+    const chart = between(VIEW, "<ChartCard", "</ChartCard>")
+    expect(chart).toContain("hasCompare && cmp && compareFull(rows)")
+    expect(chart).toContain("const prev = compareFull(rows)")
+  })
+  it("파일 상태 칸은 화면과 같은 rowStateOf — 작업 상태만 쓰지 않음", () => {
+    expect(EXPORT).toContain('state(rowStateOf(r, q, "product"))')
+    expect(EXPORT).toContain('state(rowStateOf(r, q, "campaign"))')
+    expect(EXPORT).not.toContain("state(r.status)")
+    expect(VIEW).toContain("const k = rowStateOf(r, q, filter)")
+  })
+})

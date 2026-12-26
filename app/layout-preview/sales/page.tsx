@@ -93,6 +93,7 @@ function sample(state: string | undefined): SalesViewData {
     }),
     summary: ok({
       hasData: true,
+      has: { sales: true, ad: true },
       noCosts: noCost,
       oneSided: null,
       compare: { from: addDays(q.from, -days), to: addDays(q.from, -1) },
